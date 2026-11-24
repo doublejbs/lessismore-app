@@ -1,8 +1,10 @@
 import { observer } from 'mobx-react-lite';
-import { FC, useCallback } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { FC, useCallback, useRef, useState } from 'react';
+import { View, StyleSheet, Platform } from 'react-native';
+import { EdgeInsets, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { AcgLayout } from '@/constants/DesignTokens';
+import { TAB_BAR_HEIGHT } from '@/constants/TabBar';
 import SearchWarehouse from '@/model/search/SearchWarehouse';
 import Bag from '@/model/bag/Bag';
 import { GearAddContext } from '@/model/gear/GearAddContext';
@@ -14,9 +16,10 @@ import FeedView from '../feed/FeedView';
 import FeedFilterBarView from '../feed/FeedFilterBarView';
 import SearchResultContentView from './SearchResultContentView';
 import SearchEmptyCustomAddView from './SearchEmptyCustomAddView';
+import SearchCustomAddBarView from './SearchCustomAddBarView';
 import useSearchEmptyCustomAdd from './useSearchEmptyCustomAdd';
 
-// SR-12: 결과 그리드 칸의 계측 이름 — SR-11 빈 상태(`search_empty_custom_add`)와 나눠 어느 자리가 쓰이는지 본다.
+// SR-12: 결과 하단 바의 계측 이름 — SR-11 빈 상태(`search_empty_custom_add`)와 나눠 어느 자리가 쓰이는지 본다.
 const LIST_CUSTOM_ADD_CLICK_ELEMENT = 'search_list_custom_add';
 
 interface Props {
@@ -42,6 +45,29 @@ const getCustomAddOptions = (gearAddContext: GearAddContext | undefined) => {
   }
 };
 
+/**
+ * SR-12 하단 바가 키보드 없이 비워야 하는 높이(이 뷰 바닥 기준).
+ *
+ * - 탐색 탭(컨텍스트 없음): iOS는 결과가 탭바 뒤로 흐르는 edge-to-edge라(`SearchPageView` IOS_EDGES)
+ *   이 뷰 바닥이 화면 바닥이다 → 세이프에어리어 + 탭바 높이(`CampSiteMapView` 현재 위치 버튼과 같은 셈).
+ *   Android·웹은 JS 탭바 위에서 이 뷰가 끝나고 `Layout`이 하단 세이프에어리어를 이미 넣는다 → 0.
+ * - `/search` 모달: `Layout` 없이 시트 바닥까지 그린다 → 세이프에어리어만.
+ */
+const getBarBottomClearance = (
+  gearAddContext: GearAddContext | undefined,
+  insets: EdgeInsets
+) => {
+  if (gearAddContext) {
+    return insets.bottom;
+  }
+
+  if (Platform.OS === 'ios') {
+    return insets.bottom + TAB_BAR_HEIGHT;
+  }
+
+  return 0;
+};
+
 const SearchResultView: FC<Props> = ({
   searchWarehouse,
   bag,
@@ -53,10 +79,25 @@ const SearchResultView: FC<Props> = ({
   const isEmpty = searchWarehouse.isEmpty();
   const canLoadMore = searchWarehouse.canLoadMore();
   const result = searchWarehouse.getResult();
+  const insets = useSafeAreaInsets();
+  // SR-12: 하단 바 높이(+간격). 결과 그리드 끝 여백에 더해 마지막 줄 장비가 바에 가리지 않게 한다.
+  const [barHeight, setBarHeight] = useState(0);
+  // SR-12: 하단 바 부모(`resultContainer`) 바닥의 화면 Y — 바가 키보드와 겹치는 양을 센다.
+  // 회전·시트 이동·창 resize로 자리가 바뀌면 onLayout이 다시 오므로 그때마다 다시 잰다.
+  const resultContainerRef = useRef<View>(null);
+  const [containerBottomY, setContainerBottomY] = useState<number | null>(
+    null
+  );
+
+  const handleResultContainerLayout = () => {
+    resultContainerRef.current?.measureInWindow((_x, y, _width, height) => {
+      setContainerBottomY(y + height);
+    });
+  };
   // SR-11: 컨텍스트 미지정 = 탐색 탭, Warehouse = `/search` 폴백, Bag = `/search?bagId=`.
   const customAddOptions = getCustomAddOptions(gearAddContext);
   const handlePressCustomAdd = useSearchEmptyCustomAdd(customAddOptions);
-  // SR-12: 결과 그리드 칸은 목적지·게이트가 같고 계측 이름만 나눈다(어느 자리가 쓰이는지 보려고).
+  // SR-12: 결과 하단 바는 목적지·게이트가 같고 계측 이름만 나눈다(어느 자리가 쓰이는지 보려고).
   const handlePressListCustomAdd = useSearchEmptyCustomAdd({
     ...customAddOptions,
     clickElement: LIST_CUSTOM_ADD_CLICK_ELEMENT,
@@ -95,11 +136,21 @@ const SearchResultView: FC<Props> = ({
     );
   }
 
+  // SR-12: 결과 그리드가 그려지는 동안만 하단 바를 띄운다. 결과 유무로만 갈라 디바운스·요청 중
+  // 직전 결과가 남아 있는 구간에도 그대로 두고(깜빡임 방지), 0건 빈 상태(SR-11)와 담기 모드(OB-13)엔 두지 않는다.
+  // 패딩 없는 바깥 컨테이너에 띄운다 — 좌우를 화면 패딩에 맞춰 그리드 정렬선과 같게 한다.
+  const isEmptyStateShown = isEmpty && searchWarehouse.isSettled();
+  const isCustomAddBarShown =
+    !isEmptyStateShown &&
+    keyword.trim().length > 0 &&
+    result.length > 0 &&
+    gearAddContext?.mode !== GearAddMode.Pick;
+
   const render = () => {
     switch (true) {
       // 빈 상태 문구는 **검색이 끝난 뒤에만** 띄운다(`isSettled`) — 디바운스 대기 중이거나
       // 요청이 진행 중일 때의 빈 결과는 "없다"는 뜻이 아니다.
-      case isEmpty && searchWarehouse.isSettled(): {
+      case isEmptyStateShown: {
         // SR-11: 검색어가 있으면 피드(`인기 순위` 라임 포함)가 내려가 있어 빈 상태 버튼이
         // 이 화면의 유일한 액션이다 — 라임 주 액션으로 둔다.
         return (
@@ -123,11 +174,7 @@ const SearchResultView: FC<Props> = ({
             searchWarehouse={searchWarehouse}
             bag={bag}
             gearAddContext={gearAddContext}
-            onPressCustomAdd={
-              gearAddContext?.mode === GearAddMode.Pick
-                ? undefined
-                : handlePressListCustomAdd
-            }
+            extraBottomPadding={isCustomAddBarShown ? barHeight : 0}
           >
             {children}
           </SearchResultContentView>
@@ -138,9 +185,22 @@ const SearchResultView: FC<Props> = ({
 
   // 검색 승계(SR-1): 검색 결과 위에도 필터 바를 유지 노출한다(정렬은 검색 미적용이라 숨김).
   return (
-    <View style={styles.resultContainer}>
+    <View
+      ref={resultContainerRef}
+      style={styles.resultContainer}
+      onLayout={handleResultContainerLayout}
+    >
       {feed ? <FeedFilterBarView feed={feed} showSort={false} /> : null}
       <View style={styles.container}>{render()}</View>
+      {isCustomAddBarShown ? (
+        <SearchCustomAddBarView
+          query={keyword}
+          onPressAdd={handlePressListCustomAdd}
+          bottomClearance={getBarBottomClearance(gearAddContext, insets)}
+          containerBottomY={containerBottomY}
+          onHeightChange={setBarHeight}
+        />
+      ) : null}
     </View>
   );
 };
