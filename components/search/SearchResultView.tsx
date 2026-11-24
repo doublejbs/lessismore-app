@@ -16,6 +16,9 @@ import SearchResultContentView from './SearchResultContentView';
 import SearchEmptyCustomAddView from './SearchEmptyCustomAddView';
 import useSearchEmptyCustomAdd from './useSearchEmptyCustomAdd';
 
+// SR-12: 결과 그리드 칸의 계측 이름 — SR-11 빈 상태(`search_empty_custom_add`)와 나눠 어느 자리가 쓰이는지 본다.
+const LIST_CUSTOM_ADD_CLICK_ELEMENT = 'search_list_custom_add';
+
 interface Props {
   searchWarehouse: SearchWarehouse;
   bag: Bag;
@@ -51,9 +54,13 @@ const SearchResultView: FC<Props> = ({
   const canLoadMore = searchWarehouse.canLoadMore();
   const result = searchWarehouse.getResult();
   // SR-11: 컨텍스트 미지정 = 탐색 탭, Warehouse = `/search` 폴백, Bag = `/search?bagId=`.
-  const handlePressCustomAdd = useSearchEmptyCustomAdd(
-    getCustomAddOptions(gearAddContext)
-  );
+  const customAddOptions = getCustomAddOptions(gearAddContext);
+  const handlePressCustomAdd = useSearchEmptyCustomAdd(customAddOptions);
+  // SR-12: 결과 그리드 칸은 목적지·게이트가 같고 계측 이름만 나눈다(어느 자리가 쓰이는지 보려고).
+  const handlePressListCustomAdd = useSearchEmptyCustomAdd({
+    ...customAddOptions,
+    clickElement: LIST_CUSTOM_ADD_CLICK_ELEMENT,
+  });
 
   /**
    * SR-1: 화면 포커스 복귀 시 현재 키워드로 재검색해 보유 배지를 맞춘다.
@@ -116,6 +123,11 @@ const SearchResultView: FC<Props> = ({
             searchWarehouse={searchWarehouse}
             bag={bag}
             gearAddContext={gearAddContext}
+            onPressCustomAdd={
+              gearAddContext?.mode === GearAddMode.Pick
+                ? undefined
+                : handlePressListCustomAdd
+            }
           >
             {children}
           </SearchResultContentView>

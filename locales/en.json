@@ -700,6 +700,10 @@
       "button": "Add manually",
       "subtitleNoAdd": "Try a different search term"
     },
+    "listCustomAdd": {
+      "hint": "Can't find your gear?",
+      "accessibilityLabel": "Add '{{query}}' manually"
+    },
     "rank": {
       "title": "Popular gear",
       "empty": "No gear has been added yet",

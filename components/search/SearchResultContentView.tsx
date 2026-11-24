@@ -1,4 +1,4 @@
-import { FC, useCallback } from 'react';
+import { FC, useCallback, useMemo } from 'react';
 import {
   FlatList,
   ListRenderItemInfo,
@@ -18,9 +18,14 @@ import FeedSkeletonView from '@/components/feed/FeedSkeletonView';
 import { AcgLayout } from '@/constants/DesignTokens';
 import AdPlacement from '@/model/ads/AdPlacement';
 import AdListEntryKind from '@/model/ads/AdListEntryKind';
-import { AdListEntry } from '@/model/ads/AdListEntry';
+import SearchResultEntryKind from '@/model/search/SearchResultEntryKind';
+import {
+  SearchResultEntry,
+  insertSearchCustomAddEntry,
+} from '@/model/search/SearchResultEntry';
 import FeedAdCellView from '@/components/ads/FeedAdCellView';
 import useAdSlotListState from '@/components/ads/useAdSlotListState';
+import SearchListCustomAddCellView from './SearchListCustomAddCellView';
 
 // SR-2: 피드 그리드(FD-2)와 **같은 간격**을 쓴다. 같은 탭 안에서 키워드 유무로만 갈리는 목록이라
 // 간격이 다르면 검색어를 넣는 순간 레이아웃이 흔들린다.
@@ -36,6 +41,8 @@ interface Props {
   searchWarehouse: SearchWarehouse;
   bag: Bag;
   gearAddContext?: GearAddContext | undefined;
+  // SR-12: 결과 그리드 안 `직접 추가` 칸의 동작. 없으면 칸을 끼우지 않는다.
+  onPressCustomAdd?: ((query: string) => void) | undefined;
   children?: React.ReactNode;
 }
 
@@ -51,6 +58,9 @@ interface Props {
 // 광고 자리는 이 뷰의 수명과 함께한다 — 검색어가 바뀌면 접힌 자리·보이는 범위를 되돌리고(`resetKey`),
 // 받은 광고는 같은 순번 자리에 남는다(자리는 항목 순번으로만 정해진다). 결과가 없어 이 뷰가 내려가면
 // 모두 해제된다.
+//
+// SR-12: 장비 4개(2행) 뒤에 `직접 추가` 칸을 한 번 끼운다(담기 모드는 부모가 핸들러를 안 넘긴다). 결과가 있으면 SR-11 빈 상태가
+// 안 뜨므로, 비슷한 장비만 뜨는 검색에서도 직접 추가로 가는 길이 첫 화면 분량 안에 있게 한다.
 const SearchResultContentView: FC<Props> = ({
   result,
   canLoadMore,
@@ -59,10 +69,12 @@ const SearchResultContentView: FC<Props> = ({
   children,
   bag,
   gearAddContext,
+  onPressCustomAdd,
 }) => {
   const isLoading = searchWarehouse.isLoading();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+  const keyword = searchWarehouse.getKeyword();
   const { slotList, viewabilityConfig, handleViewableItemsChanged } =
     useAdSlotListState({
       placement: AdPlacement.Search,
@@ -70,11 +82,19 @@ const SearchResultContentView: FC<Props> = ({
       columnCount: COLUMN_COUNT,
       enabled: !gearAddContext,
       // 검색어가 바뀌면 결과가 통째로 바뀐다 — 지난 결과에서 접힌 자리를 되돌린다.
-      resetKey: searchWarehouse.getKeyword(),
+      resetKey: keyword,
     });
   // 같은 항목·같은 광고면 같은 배열이다(`AdSlotList.getEntries` 캐시) — FlatList `data`가 렌더마다
   // 바뀌지 않는다. 결과 배열이 바뀌거나 제자리에서 늘면(더 보기) 새로 끼운다.
-  const entries = slotList.getEntries(result);
+  const adEntries = slotList.getEntries(result);
+  // 검색어(trim 후)가 있을 때만 칸을 둔다(SR-12). 담기 모드 판정은 부모가 핸들러 유무로 맡는다.
+  const isCustomAddShown =
+    !!onPressCustomAdd && keyword.trim().length > 0;
+  // 광고 목록이 같으면 같은 배열을 유지한다 — FlatList `data`가 렌더마다 바뀌지 않게.
+  const entries = useMemo<readonly SearchResultEntry<Gear>[]>(
+    () => (isCustomAddShown ? insertSearchCustomAddEntry(adEntries) : adEntries),
+    [adEntries, isCustomAddShown]
+  );
   // 칸 폭을 한 열로 고정한다(FeedView와 같은 셈). 광고가 끼면 칸 수의 홀짝이 바뀌어 마지막 줄에
   // 홀로 남은 셀이 화면 폭 전체로 늘어날 수 있다. 좌우 여백은 부모(`SearchResultView`)가 두른다.
   // 정수로 내린다 — 광고 셀 폭에 소수점이 남으면 AdMob 검사기가 "광고 요소가 광고 뷰 밖"으로
@@ -93,7 +113,23 @@ const SearchResultContentView: FC<Props> = ({
       : AcgLayout.scrollBottom;
 
   const renderItem = useCallback(
-    ({ item: entry }: ListRenderItemInfo<AdListEntry<Gear>>) => {
+    ({ item: entry }: ListRenderItemInfo<SearchResultEntry<Gear>>) => {
+      if (entry.kind === SearchResultEntryKind.CustomAdd) {
+        // 칸 표시 조건(`isCustomAddShown`)이 핸들러 존재를 보장하지만 타입으로는 다시 거른다.
+        if (!onPressCustomAdd) {
+          return null;
+        }
+
+        return (
+          <View style={[styles.cell, { maxWidth: cellWidth }]}>
+            <SearchListCustomAddCellView
+              query={keyword}
+              onPressAdd={onPressCustomAdd}
+            />
+          </View>
+        );
+      }
+
       if (entry.kind === AdListEntryKind.Ad) {
         const nativeAd = slotList.getAd(entry.slotIndex);
 
@@ -115,10 +151,22 @@ const SearchResultContentView: FC<Props> = ({
         </View>
       );
     },
-    [searchWarehouse, bag, gearAddContext, slotList, cellWidth]
+    [
+      searchWarehouse,
+      bag,
+      gearAddContext,
+      slotList,
+      cellWidth,
+      keyword,
+      onPressCustomAdd,
+    ]
   );
 
-  const keyExtractor = useCallback((entry: AdListEntry<Gear>) => {
+  const keyExtractor = useCallback((entry: SearchResultEntry<Gear>) => {
+    if (entry.kind === SearchResultEntryKind.CustomAdd) {
+      return 'custom-add';
+    }
+
     if (entry.kind === AdListEntryKind.Ad) {
       return `ad-${entry.slotIndex}`;
     }

@@ -688,6 +688,10 @@
       "button": "직접 추가",
       "subtitleNoAdd": "다른 검색어로 찾아보세요"
     },
+    "listCustomAdd": {
+      "hint": "찾는 장비가 없나요?",
+      "accessibilityLabel": "'{{query}}' 직접 추가"
+    },
     "rank": {
       "title": "인기 장비 순위",
       "empty": "아직 등록된 장비가 없어요",

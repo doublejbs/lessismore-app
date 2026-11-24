@@ -688,6 +688,10 @@
       "button": "直接追加",
       "subtitleNoAdd": "別のキーワードで探してみてください"
     },
+    "listCustomAdd": {
+      "hint": "お探しの装備が見つかりませんか？",
+      "accessibilityLabel": "「{{query}}」を直接追加"
+    },
     "rank": {
       "title": "人気ギアランキング",
       "empty": "登録されたギアがありません",
