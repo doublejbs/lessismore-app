@@ -1,5 +1,5 @@
 import { observer } from 'mobx-react-lite';
-import { FC, useCallback, useRef, useState } from 'react';
+import { FC, useCallback, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { EdgeInsets, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -81,18 +81,6 @@ const SearchResultView: FC<Props> = ({
   const insets = useSafeAreaInsets();
   // SR-12: 플로팅 버튼 높이(+간격). 결과 그리드 끝 여백에 더해 마지막 줄 장비의 `+`가 버튼에 가리지 않게 한다.
   const [floatingButtonHeight, setFloatingButtonHeight] = useState(0);
-  // SR-12: 플로팅 버튼 부모(`resultContainer`) 바닥의 화면 Y — 버튼이 키보드와 겹치는 양을 센다.
-  // 회전·시트 이동·창 resize로 자리가 바뀌면 onLayout이 다시 오므로 그때마다 다시 잰다.
-  const resultContainerRef = useRef<View>(null);
-  const [containerBottomY, setContainerBottomY] = useState<number | null>(
-    null
-  );
-
-  const handleResultContainerLayout = () => {
-    resultContainerRef.current?.measureInWindow((_x, y, _width, height) => {
-      setContainerBottomY(y + height);
-    });
-  };
   // SR-11: 컨텍스트 미지정 = 탐색 탭, Warehouse = `/search` 폴백, Bag = `/search?bagId=`.
   const customAddOptions = getCustomAddOptions(gearAddContext);
   const handlePressCustomAdd = useSearchEmptyCustomAdd(customAddOptions);
@@ -184,11 +172,7 @@ const SearchResultView: FC<Props> = ({
 
   // 검색 승계(SR-1): 검색 결과 위에도 필터 바를 유지 노출한다(정렬은 검색 미적용이라 숨김).
   return (
-    <View
-      ref={resultContainerRef}
-      style={styles.resultContainer}
-      onLayout={handleResultContainerLayout}
-    >
+    <View style={styles.resultContainer}>
       {feed ? <FeedFilterBarView feed={feed} showSort={false} /> : null}
       <View style={styles.container}>{render()}</View>
       {isCustomAddButtonShown ? (
@@ -196,7 +180,6 @@ const SearchResultView: FC<Props> = ({
           query={keyword}
           onPressAdd={handlePressListCustomAdd}
           bottomClearance={getFloatingButtonBottom(gearAddContext, insets)}
-          containerBottomY={containerBottomY}
           onHeightChange={setFloatingButtonHeight}
         />
       ) : null}
