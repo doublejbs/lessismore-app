@@ -689,8 +689,7 @@
       "subtitleNoAdd": "別のキーワードで探してみてください"
     },
     "listCustomAdd": {
-      "hint": "お探しの装備が見つかりませんか？",
-      "accessibilityLabel": "「{{query}}」を直接追加"
+      "button": "ない装備を追加"
     },
     "rank": {
       "title": "人気ギアランキング",

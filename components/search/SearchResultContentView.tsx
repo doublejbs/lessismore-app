@@ -36,7 +36,7 @@ interface Props {
   searchWarehouse: SearchWarehouse;
   bag: Bag;
   gearAddContext?: GearAddContext | undefined;
-  // SR-12: 결과 위에 하단 바가 떠 있을 때 그 높이+간격. 마지막 줄 장비가 바에 가리지 않게 목록 끝을 더 비운다.
+  // SR-12: 결과 위에 플로팅 버튼이 떠 있을 때 그 높이+간격. 마지막 줄 장비가 버튼에 가리지 않게 목록 끝을 더 비운다.
   extraBottomPadding?: number | undefined;
   children?: React.ReactNode;
 }

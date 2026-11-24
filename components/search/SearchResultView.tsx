@@ -1,10 +1,13 @@
 import { observer } from 'mobx-react-lite';
 import { FC, useCallback, useRef, useState } from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { EdgeInsets, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { AcgLayout } from '@/constants/DesignTokens';
-import { TAB_BAR_HEIGHT } from '@/constants/TabBar';
+import {
+  FLOATING_ACTION_BOTTOM_OFFSET,
+  getFloatingActionBottom,
+} from '@/constants/FloatingAction';
 import SearchWarehouse from '@/model/search/SearchWarehouse';
 import Bag from '@/model/bag/Bag';
 import { GearAddContext } from '@/model/gear/GearAddContext';
@@ -16,10 +19,10 @@ import FeedView from '../feed/FeedView';
 import FeedFilterBarView from '../feed/FeedFilterBarView';
 import SearchResultContentView from './SearchResultContentView';
 import SearchEmptyCustomAddView from './SearchEmptyCustomAddView';
-import SearchCustomAddBarView from './SearchCustomAddBarView';
+import SearchCustomAddFloatingButtonView from './SearchCustomAddFloatingButtonView';
 import useSearchEmptyCustomAdd from './useSearchEmptyCustomAdd';
 
-// SR-12: 결과 하단 바의 계측 이름 — SR-11 빈 상태(`search_empty_custom_add`)와 나눠 어느 자리가 쓰이는지 본다.
+// SR-12: 결과 플로팅 버튼의 계측 이름 — SR-11 빈 상태(`search_empty_custom_add`)와 나눠 어느 자리가 쓰이는지 본다.
 const LIST_CUSTOM_ADD_CLICK_ELEMENT = 'search_list_custom_add';
 
 interface Props {
@@ -46,26 +49,22 @@ const getCustomAddOptions = (gearAddContext: GearAddContext | undefined) => {
 };
 
 /**
- * SR-12 하단 바가 키보드 없이 비워야 하는 높이(이 뷰 바닥 기준).
+ * SR-12 플로팅 버튼의 키보드 없을 때 하단 위치(이 뷰 바닥 기준).
  *
- * - 탐색 탭(컨텍스트 없음): iOS는 결과가 탭바 뒤로 흐르는 edge-to-edge라(`SearchPageView` IOS_EDGES)
- *   이 뷰 바닥이 화면 바닥이다 → 세이프에어리어 + 탭바 높이(`CampSiteMapView` 현재 위치 버튼과 같은 셈).
- *   Android·웹은 JS 탭바 위에서 이 뷰가 끝나고 `Layout`이 하단 세이프에어리어를 이미 넣는다 → 0.
- * - `/search` 모달: `Layout` 없이 시트 바닥까지 그린다 → 세이프에어리어만.
+ * - 탐색 탭(컨텍스트 없음): 창고 `장비 추가`(`AddButtonView`)·배낭 `추가`(`BagAddView`)와 **같은 셈**
+ *   (`getFloatingActionBottom`)을 그대로 쓴다 — 탭을 옮겨도 우측 하단 추가 버튼의 높이가 같아야 한다.
+ *   세 화면 모두 iOS는 하단 세이프에어리어를 뺀 edge-to-edge `Layout`이라(`SearchPageView` IOS_EDGES) 기준이 같다.
+ * - `/search` 모달: `Layout`·탭바 없이 시트 바닥까지 그린다 → 세이프에어리어 + 같은 간격(플랫폼 공통).
  */
-const getBarBottomClearance = (
+const getFloatingButtonBottom = (
   gearAddContext: GearAddContext | undefined,
   insets: EdgeInsets
 ) => {
   if (gearAddContext) {
-    return insets.bottom;
+    return insets.bottom + FLOATING_ACTION_BOTTOM_OFFSET;
   }
 
-  if (Platform.OS === 'ios') {
-    return insets.bottom + TAB_BAR_HEIGHT;
-  }
-
-  return 0;
+  return getFloatingActionBottom(insets.bottom);
 };
 
 const SearchResultView: FC<Props> = ({
@@ -80,9 +79,9 @@ const SearchResultView: FC<Props> = ({
   const canLoadMore = searchWarehouse.canLoadMore();
   const result = searchWarehouse.getResult();
   const insets = useSafeAreaInsets();
-  // SR-12: 하단 바 높이(+간격). 결과 그리드 끝 여백에 더해 마지막 줄 장비가 바에 가리지 않게 한다.
-  const [barHeight, setBarHeight] = useState(0);
-  // SR-12: 하단 바 부모(`resultContainer`) 바닥의 화면 Y — 바가 키보드와 겹치는 양을 센다.
+  // SR-12: 플로팅 버튼 높이(+간격). 결과 그리드 끝 여백에 더해 마지막 줄 장비의 `+`가 버튼에 가리지 않게 한다.
+  const [floatingButtonHeight, setFloatingButtonHeight] = useState(0);
+  // SR-12: 플로팅 버튼 부모(`resultContainer`) 바닥의 화면 Y — 버튼이 키보드와 겹치는 양을 센다.
   // 회전·시트 이동·창 resize로 자리가 바뀌면 onLayout이 다시 오므로 그때마다 다시 잰다.
   const resultContainerRef = useRef<View>(null);
   const [containerBottomY, setContainerBottomY] = useState<number | null>(
@@ -97,7 +96,7 @@ const SearchResultView: FC<Props> = ({
   // SR-11: 컨텍스트 미지정 = 탐색 탭, Warehouse = `/search` 폴백, Bag = `/search?bagId=`.
   const customAddOptions = getCustomAddOptions(gearAddContext);
   const handlePressCustomAdd = useSearchEmptyCustomAdd(customAddOptions);
-  // SR-12: 결과 하단 바는 목적지·게이트가 같고 계측 이름만 나눈다(어느 자리가 쓰이는지 보려고).
+  // SR-12: 결과 플로팅 버튼은 목적지·게이트가 같고 계측 이름만 나눈다(어느 자리가 쓰이는지 보려고).
   const handlePressListCustomAdd = useSearchEmptyCustomAdd({
     ...customAddOptions,
     clickElement: LIST_CUSTOM_ADD_CLICK_ELEMENT,
@@ -136,11 +135,11 @@ const SearchResultView: FC<Props> = ({
     );
   }
 
-  // SR-12: 결과 그리드가 그려지는 동안만 하단 바를 띄운다. 결과 유무로만 갈라 디바운스·요청 중
+  // SR-12: 결과 그리드가 그려지는 동안만 플로팅 버튼을 띄운다. 결과 유무로만 갈라 디바운스·요청 중
   // 직전 결과가 남아 있는 구간에도 그대로 두고(깜빡임 방지), 0건 빈 상태(SR-11)와 담기 모드(OB-13)엔 두지 않는다.
-  // 패딩 없는 바깥 컨테이너에 띄운다 — 좌우를 화면 패딩에 맞춰 그리드 정렬선과 같게 한다.
+  // 패딩 없는 바깥 컨테이너에 띄운다 — 오른쪽을 화면 패딩에 맞춰 그리드 정렬선과 같게 한다.
   const isEmptyStateShown = isEmpty && searchWarehouse.isSettled();
-  const isCustomAddBarShown =
+  const isCustomAddButtonShown =
     !isEmptyStateShown &&
     keyword.trim().length > 0 &&
     result.length > 0 &&
@@ -174,7 +173,7 @@ const SearchResultView: FC<Props> = ({
             searchWarehouse={searchWarehouse}
             bag={bag}
             gearAddContext={gearAddContext}
-            extraBottomPadding={isCustomAddBarShown ? barHeight : 0}
+            extraBottomPadding={isCustomAddButtonShown ? floatingButtonHeight : 0}
           >
             {children}
           </SearchResultContentView>
@@ -192,13 +191,13 @@ const SearchResultView: FC<Props> = ({
     >
       {feed ? <FeedFilterBarView feed={feed} showSort={false} /> : null}
       <View style={styles.container}>{render()}</View>
-      {isCustomAddBarShown ? (
-        <SearchCustomAddBarView
+      {isCustomAddButtonShown ? (
+        <SearchCustomAddFloatingButtonView
           query={keyword}
           onPressAdd={handlePressListCustomAdd}
-          bottomClearance={getBarBottomClearance(gearAddContext, insets)}
+          bottomClearance={getFloatingButtonBottom(gearAddContext, insets)}
           containerBottomY={containerBottomY}
-          onHeightChange={setBarHeight}
+          onHeightChange={setFloatingButtonHeight}
         />
       ) : null}
     </View>
