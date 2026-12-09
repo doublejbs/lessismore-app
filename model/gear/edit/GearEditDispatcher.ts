@@ -21,6 +21,11 @@ class GearEditDispatcher {
     await this.gearStore.update(gear);
   }
 
+  // 장비 메모 저장(GE-9) — 빈 값이면 필드를 지운다.
+  public async saveMemo(gearId: string, memo: string) {
+    await this.gearStore.saveMemo(gearId, memo);
+  }
+
   public async updateBagWeight(
     bags: string[],
     previousWeight: string,

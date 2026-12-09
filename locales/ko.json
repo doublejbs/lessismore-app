@@ -521,9 +521,12 @@
     "productName": "제품명",
     "brand": "브랜드",
     "category": "카테고리",
-    "weight": "무게(g)"
+    "weight": "무게(g)",
+    "memo": "메모",
+    "memoPlaceholder": "상태, 구매일, 가격 등 자유롭게 적어 주세요"
   },
   "gearDetail": {
+    "memo": "메모",
     "share": "공유",
     "invalidAccess": "잘못된 접근입니다. {{id}} {{error}}",
     "edit": "수정하기",

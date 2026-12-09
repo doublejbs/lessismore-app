@@ -521,9 +521,12 @@
     "productName": "製品名",
     "brand": "ブランド",
     "category": "カテゴリー",
-    "weight": "重量(g)"
+    "weight": "重量(g)",
+    "memo": "メモ",
+    "memoPlaceholder": "状態・購入日・価格など自由に"
   },
   "gearDetail": {
+    "memo": "メモ",
     "share": "共有",
     "invalidAccess": "不正なアクセスです。{{id}} {{error}}",
     "edit": "編集",

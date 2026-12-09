@@ -76,6 +76,9 @@ class GearEdit extends AbstractGearEdit {
   private gear: Gear | null = null;
   @observable private initialized = false;
   @observable private initialWeight = '';
+  // 장비 메모 입력값과 진입 시 원래 값(GE-9). 원래 값과 다를 때만 저장한다.
+  @observable private memo = '';
+  private initialMemo = '';
   private onRegister: (gear: Gear) => Promise<void> = async () => {};
 
   private constructor(
@@ -101,6 +104,9 @@ class GearEdit extends AbstractGearEdit {
       // 세분 카테고리는 그룹(GearFilter)으로 매핑해 선택한다(DM-4).
       this.selectFilterWith(this.gear.getGroupCategory());
       this.setColor(this.gear.getColor());
+      // 기존 메모를 프리필한다(GE-9).
+      this.setMemo(this.gear.getMemo());
+      this.initialMemo = this.gear.getMemo();
       this.setInitialized(true);
     }
   }
@@ -119,6 +125,9 @@ class GearEdit extends AbstractGearEdit {
       korean: this.gear?.getCompanyKorean() ?? '',
     });
 
+    // 메모는 앞뒤 공백을 지워 저장한다(GE-9).
+    const trimmedMemo = this.memo.trim();
+
     const updatedGear = new Gear(
       this.gear?.getId() ?? '',
       nameValues.canonical,
@@ -135,10 +144,16 @@ class GearEdit extends AbstractGearEdit {
       companyValues.korean,
       nameValues.korean,
       // 기존 gear에서 재구성 — specs/size 등 신규 필드를 보존한다.
-      this.gear?.getExtra() ?? {}
+      // 메모는 새 값으로 바꿔 담는다 — getData()에는 들어가지 않으므로 표시용이다(GE-9).
+      { ...(this.gear?.getExtra() ?? {}), memo: trimmedMemo }
     );
 
     await this.dispatcher.update(updatedGear);
+
+    // 메모는 getData()와 별도로 사용자 장비 문서에만 쓴다 — 바뀌었을 때만(GE-9, DM-3).
+    if (trimmedMemo !== this.initialMemo) {
+      await this.dispatcher.saveMemo(updatedGear.getId(), trimmedMemo);
+    }
 
     if (this.initialWeight !== updatedGear.getWeight()) {
       await this.dispatcher.updateBagWeight(
@@ -153,6 +168,15 @@ class GearEdit extends AbstractGearEdit {
     app.getAnalyticsManager()?.logClick('gear_save', { mode: 'edit' });
 
     return updatedGear;
+  }
+
+  public getMemo() {
+    return this.memo;
+  }
+
+  @action
+  public setMemo(memo: string) {
+    this.memo = memo;
   }
 
   @action

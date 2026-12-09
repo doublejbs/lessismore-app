@@ -15,6 +15,7 @@ import WarehouseDetail from '../../model/warehouse-detail/WarehouseDetail';
 import WarehouseDetailBasicInfoView from './WarehouseDetailBasicInfoView';
 import WarehouseDetailInformationView from './WarehouseDetailInformationView';
 import WarehouseDetailSpecsView from './WarehouseDetailSpecsView';
+import WarehouseDetailMemoView from './WarehouseDetailMemoView';
 import WarehouseDetailPurchaseView from './WarehouseDetailPurchaseView';
 import WarehouseDetailUsageHeroView from './WarehouseDetailUsageHeroView';
 import WarehouseDetailDeclutterBannerView from './WarehouseDetailDeclutterBannerView';
@@ -242,6 +243,8 @@ const WarehouseDetailView: FC<Props> = ({ warehouseDetail }) => {
                 <WarehouseDetailInformationView gear={gear} />
               )}
             </View>
+            {/* 장비 메모(GD-14) — 본인 창고 장비만, 기본 정보 바로 아래 */}
+            {isAdded && <WarehouseDetailMemoView gear={gear} />}
             {/* 카테고리별 스펙 표(GD-8) — 기본 정보 아래, 배낭 기록/최저가 위 */}
             <WarehouseDetailSpecsView gear={gear} />
             {isAdded && (

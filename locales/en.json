@@ -531,9 +531,12 @@
     "productName": "Product name",
     "brand": "Brand",
     "category": "Category",
-    "weight": "Weight (g)"
+    "weight": "Weight (g)",
+    "memo": "Memo",
+    "memoPlaceholder": "Condition, purchase date, price — anything"
   },
   "gearDetail": {
+    "memo": "Memo",
     "share": "Share",
     "invalidAccess": "Invalid access. {{id}} {{error}}",
     "edit": "Edit",

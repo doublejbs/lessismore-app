@@ -16,6 +16,8 @@ export interface GearExtra {
   groupId?: string;
   specs?: Record<string, string | number | boolean>;
   imageUrl?: string;
+  // 사용자 장비 메모(GE-9, DM-3). 본인 경로(toOwnerGearExtra)에서만 채운다.
+  memo?: string;
 }
 
 const isNonEmptyString = (value: unknown): value is string => {
@@ -81,6 +83,7 @@ export const toOwnerGearExtra = (
     groupId?: unknown;
     specs?: unknown;
     imageUrl?: unknown;
+    memo?: unknown;
   },
   userId: string
 ): GearExtra => {
@@ -89,6 +92,8 @@ export const toOwnerGearExtra = (
   return {
     ...toGearExtra(data),
     ...(isOwnGearImageUrl(imageUrl, userId) ? { imageUrl } : {}),
+    // 메모도 본인 화면에서만 읽는다(GE-9, GD-14) — toGearExtra에는 넣지 않는다.
+    ...(isNonEmptyString(data.memo) ? { memo: data.memo } : {}),
   };
 };
 
@@ -320,6 +325,12 @@ class Gear {
   // 판별에서 걸러지므로(toOwnerGearExtra 주석 참고) 값이 있으면 곧 본인 업로드다. 없으면 undefined.
   public getImageUrl(): string | undefined {
     return this.extra.imageUrl;
+  }
+
+  // 사용자 장비 메모(GE-9, GD-14). 본인 경로로 읽은 장비에만 값이 있다. 없으면 빈 문자열.
+  // getData()에는 넣지 않는다 — 그 페이로드는 카탈로그 등 다른 경로에도 쓰인다(DM-3).
+  public getMemo(): string {
+    return this.extra.memo ?? '';
   }
 
   public getSpecs(): Record<string, string | number | boolean> {

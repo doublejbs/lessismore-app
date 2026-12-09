@@ -442,6 +442,16 @@ class GearStore {
     await updateDoc(this.getUserGearRef(gearId), { imageUrl: deleteField() });
   }
 
+  /**
+   * 장비 메모 저장 (GE-9). 사용자 장비 문서에만 쓰고 `Gear.getData()` 경로로는 쓰지 않는다(DM-3).
+   * 빈 값이면 `deleteField()`로 필드를 지운다 — merge 쓰기에서 키 누락은 삭제가 아니다(DM-11).
+   */
+  public async saveMemo(gearId: string, memo: string): Promise<void> {
+    await updateDoc(this.getUserGearRef(gearId), {
+      memo: memo === '' ? deleteField() : memo,
+    });
+  }
+
   // 사용자 문서 참조를 만드는 단일 지점. userId가 비면 Firestore는 `users//gears/{id}`라는
   // 잘못된 경로로 조용히 실패하므로(빈 세그먼트) 여기서 명확한 에러로 끊는다 —
   // `GearImageStorage.uploadImage`의 로그인 가드와 같은 기준이다(GD-13).
