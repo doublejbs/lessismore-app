@@ -203,8 +203,9 @@ app/info/index.tsx (정보 탭)
   - **en·ja**: `name || nameKorean` (영문 우선, 없으면 한글 폴백)
 - 근거 실측(2026-08-23, `/gear` 표본 500건): `name` 영문 95%·빈 값 0·한글 5%(레거시), `company` 영문 100%.
   사용자 추가 장비(`users/{uid}/gears`)의 옛 형태(`name`=한글)는 폴백으로 한글이 보인다 — 데이터 한계로 수용.
-- **캐논컬 값의 용도는 불변**: 편집 폼 프리필·중복 키·정렬(`orderBy('name')`)은 `getName()` 그대로
-  ([DataModel.md](DataModel.md) DM-3). 이 요구사항은 **표시 getter만** 바꾼다.
+- **캐논컬 값의 용도는 불변**: 중복 키·정렬(`orderBy('name')`)은 `getName()` 그대로
+  ([DataModel.md](DataModel.md) DM-3). 이 요구사항은 **표시 getter만** 바꾼다. 편집 폼은 표시값으로 프리필·저장한다
+  ([GearEdit.md](GearEdit.md) GE-4, 2026-12-09 개정).
 - 언어를 읽는 경로는 **순환 import를 피한다** — `Gear`(App→GearStore→Gear 사슬의 말단)가 `app` 싱글톤을
   import하면 순환이므로, `model/l10n/L10nRegistry.ts`(신규)에 L10n 인스턴스를 등록하고 `getAppLanguage()`로
   읽는다. 이 함수는 L10n의 **observable `language`를 읽으므로** observer 컴포넌트가 언어 전환에 반응한다(L10N-2).
@@ -213,7 +214,7 @@ app/info/index.tsx (정보 탭)
 - [ ] en에서 창고·배낭 상세·검색 결과의 장비 이름·브랜드가 영문으로 보인다(카탈로그 장비)
 - [ ] 영문 표기가 없는 레거시 장비는 en에서도 한글로 보인다(빈 칸·키 노출 없음)
 - [ ] ko로 되돌리면 즉시 한글 표기로 복귀
-- [ ] 이름순 정렬·편집 프리필·중복 판정이 언어와 무관하게 동일하게 동작
+- [ ] 이름순 정렬·중복 판정이 언어와 무관하게 동일하게 동작 (편집 프리필은 그 언어의 표시값 — GE-4)
 
 ### L10N-14 카테고리 표시명 로컬라이즈 `[제안]`
 

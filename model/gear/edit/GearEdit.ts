@@ -7,6 +7,56 @@ import GearEditDispatcher from '@/model/gear/edit/GearEditDispatcher';
 import app from '@/model/app/App';
 import AlertManager from '@/model/alert/AlertManager';
 import ToastManager from '@/model/toast/ToastManager';
+import AppLanguage from '@/model/l10n/AppLanguage';
+import { getAppLanguage } from '@/model/l10n/L10nRegistry';
+
+interface EditedPair {
+  canonical: string;
+  korean: string;
+}
+
+interface ResolveEditedPairParams {
+  input: string;
+  canonical: string;
+  korean: string;
+}
+
+// 입력값을 화면에 보이던 칸에 쓰고, 다른 칸은 비어 있거나 같은 값이었을 때만 함께 바꾼다(GE-4).
+const resolveEditedPair = ({
+  input,
+  canonical,
+  korean,
+}: ResolveEditedPairParams): EditedPair => {
+  const trimmed = input.trim();
+  const isDisplayedKorean =
+    getAppLanguage() === AppLanguage.Korean ? korean !== '' : canonical === '';
+  const displayedValue = isDisplayedKorean ? korean : canonical;
+
+  // 칸을 비우면 두 칸 모두 지운다 — 한쪽만 지우면 다른 쪽 표기가 다시 보인다.
+  // 제품명은 검증(validate)이 빈 값을 막으므로 브랜드에만 해당한다.
+  if (trimmed === '') {
+    return { canonical: '', korean: '' };
+  }
+
+  if (trimmed === displayedValue.trim()) {
+    return { canonical, korean };
+  }
+
+  const otherValue = isDisplayedKorean ? canonical : korean;
+  const shouldSyncOther = otherValue === '' || otherValue === displayedValue;
+
+  if (isDisplayedKorean) {
+    return {
+      canonical: shouldSyncOther ? trimmed : canonical,
+      korean: trimmed,
+    };
+  }
+
+  return {
+    canonical: trimmed,
+    korean: shouldSyncOther ? trimmed : korean,
+  };
+};
 
 class GearEdit extends AbstractGearEdit {
   public static from(
@@ -43,10 +93,11 @@ class GearEdit extends AbstractGearEdit {
     this.setGear(await this.dispatcher.getGear(id));
 
     if (this.gear) {
-      this.setName(this.gear.getName());
+      // 화면에 보이는 값으로 프리필한다(GE-4).
+      this.setName(this.gear.getDisplayName());
       this.setWeight(this.gear.getWeight());
       this.setInitialWeight(this.gear.getWeight());
-      this.setCompany(this.gear.getCompany());
+      this.setCompany(this.gear.getDisplayCompany());
       // 세분 카테고리는 그룹(GearFilter)으로 매핑해 선택한다(DM-4).
       this.selectFilterWith(this.gear.getGroupCategory());
       this.setColor(this.gear.getColor());
@@ -55,10 +106,23 @@ class GearEdit extends AbstractGearEdit {
   }
 
   public override async _register(): Promise<Gear> {
+    // 제품명·브랜드는 보이던 칸에 쓴다 — 다른 언어 표기는 비어 있거나 같을 때만 함께 바꾼다(GE-4).
+    const nameValues = resolveEditedPair({
+      input: this.getName(),
+      canonical: this.gear?.getName() ?? '',
+      korean: this.gear?.getNameKorean() ?? '',
+    });
+
+    const companyValues = resolveEditedPair({
+      input: this.getCompany(),
+      canonical: this.gear?.getCompany() ?? '',
+      korean: this.gear?.getCompanyKorean() ?? '',
+    });
+
     const updatedGear = new Gear(
       this.gear?.getId() ?? '',
-      this.getName(),
-      this.getCompany(),
+      nameValues.canonical,
+      companyValues.canonical,
       this.getWeight(),
       true,
       this.gear?.getIsCustom() ?? false,
@@ -68,8 +132,8 @@ class GearEdit extends AbstractGearEdit {
       this.gear?.getBags() ?? [],
       this.gear?.getCreateDate() ?? Date.now(),
       this.getColor(),
-      this.gear?.getCompanyKorean() ?? '',
-      this.gear?.getNameKorean() ?? '',
+      companyValues.korean,
+      nameValues.korean,
       // 기존 gear에서 재구성 — specs/size 등 신규 필드를 보존한다.
       this.gear?.getExtra() ?? {}
     );
@@ -114,7 +178,7 @@ class GearEdit extends AbstractGearEdit {
 
     this.alertManager.show({
       message: app.getL10n().t('gearEdit.deleteConfirm', {
-        name: this.gear.getName(),
+        name: this.gear.getDisplayName(),
       }),
       confirmText: app.getL10n().t('gearEdit.deleteAction'),
       onConfirm: async () => {

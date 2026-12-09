@@ -125,7 +125,7 @@ class Gear {
 
   public getDisplayName() {
     // en/ja에서는 영문 캐논컬을 우선한다(L10N-13 — 카탈로그 실측 name 영문 95%).
-    // 캐논컬 용도(편집 프리필·중복 키·정렬)는 getName()으로 불변이다(DM-3).
+    // 캐논컬 용도(중복 키·정렬)는 getName()으로 불변이다(DM-3). 편집 폼은 표시값으로 프리필한다(GE-4).
     if (getAppLanguage() !== AppLanguage.Korean) {
       return this.name || this.nameKorean;
     }

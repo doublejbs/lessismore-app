@@ -491,7 +491,7 @@ class WarehouseDetail {
 
   public async delete(gear: Gear) {
     this.alertManager.show({
-      message: app.getL10n().t('gearEdit.deleteConfirm', { name: gear.getName() }),
+      message: app.getL10n().t('gearEdit.deleteConfirm', { name: gear.getDisplayName() }),
       confirmText: app.getL10n().t('gearEdit.deleteAction'),
       onConfirm: async () => {
         await this.deleteGear(gear);

@@ -137,7 +137,7 @@
 | 필드 | 타입 | 비고 |
 | --- | --- | --- |
 | `id` | string | 문서 ID와 동일 |
-| `name` | string | **캐논컬 값** — 정렬(`orderBy('name')`)·중복 키·편집 프리필용. 카탈로그는 영문 또는 빈 값 |
+| `name` | string | **캐논컬 값** — 정렬(`orderBy('name')`)·중복 키용. 카탈로그는 영문 또는 빈 값. 편집 프리필·저장은 표시값 기준이다([GearEdit.md](GearEdit.md) GE-4, 2026-12-09 개정) |
 | `nameKorean` | string | 표시용 한글 이름. **표시는 항상 `Gear.getDisplayName()` (= `nameKorean \|\| name`)** |
 | `company` | string | 제조사 (캐논컬) |
 | `companyKorean` | string | 제조사 한글명 |

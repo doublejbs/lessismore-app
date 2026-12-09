@@ -169,7 +169,7 @@ const MyComponent = observer(() => {
 
 **장비 이름 필드 — `name` / `nameKorean`:**
 
-- 표시에는 항상 `Gear.getDisplayName()` (= `nameKorean || name`)을 쓴다. `getName()`은 편집 폼 프리필·중복키·정렬(`orderBy('name')`)용 **캐논컬 값**이라 표시에 쓰지 말 것.
+- 표시에는 항상 `Gear.getDisplayName()` (= `nameKorean || name`)을 쓴다. `getName()`은 중복키·정렬(`orderBy('name')`)용 **캐논컬 값**이라 표시에 쓰지 말 것. 편집 폼은 표시값으로 프리필하고 보이던 칸에 저장한다([specs/GearEdit.md](specs/GearEdit.md) GE-4).
 - `/gear` 카탈로그는 정리되어 대부분 **`nameKorean`=한글(표시값), `name`=영문 또는 빈 값**. 단, `/users/{userId}/gears`(사용자 추가분)는 마이그레이션하지 않아 옛 형태(`name`=한글)일 수 있음 — `getDisplayName()` fallback으로 어느 쪽이든 정상 표시됨.
 - Firestore 데이터 일괄 변경 스크립트는 admin 키가 없어 **클라이언트 SDK + public config**로 작성(`scripts/migrate-name-korean.mjs`, `scripts/swap-namekorean.mjs` 참고). `/gear`·`/gear-rank`는 보안 규칙상 미인증 쓰기가 허용됨. 변경 전 반드시 백업 JSON을 먼저 저장한다.
 
