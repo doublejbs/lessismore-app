@@ -26,7 +26,8 @@
       "startDateAsc": "오래된 여행순",
       "weightDesc": "무거운순",
       "weightAsc": "가벼운순",
-      "nameAsc": "이름순"
+      "nameAsc": "이름순",
+      "manual": "직접 정렬"
     },
     "metaSeparator": " · "
   },
@@ -502,7 +503,11 @@
     "usedRate": "사용률 {{rate}}%",
     "deleteConfirm": "{{name}}을(를) 삭제하시겠습니까?",
     "deleteAction": "삭제하기",
-    "deleteAccessibility": "{{name}} 삭제"
+    "deleteAccessibility": "{{name}} 삭제",
+    "switchedToManualOrder": "직접 정렬로 바꿨어요",
+    "reorderSaveFailed": "순서를 저장하지 못했어요",
+    "moveUp": "위로 이동",
+    "moveDown": "아래로 이동"
   },
   "gearEdit": {
     "title": "수정하기",
@@ -523,7 +528,8 @@
     "category": "카테고리",
     "weight": "무게(g)",
     "memo": "메모",
-    "memoPlaceholder": "상태, 구매일, 가격 등 자유롭게 적어 주세요"
+    "memoPlaceholder": "상태, 구매일, 가격 등 자유롭게 적어 주세요",
+    "memoSaveFailed": "메모를 저장하지 못했어요"
   },
   "gearDetail": {
     "memo": "메모",

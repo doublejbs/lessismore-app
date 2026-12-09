@@ -151,8 +151,15 @@ class GearEdit extends AbstractGearEdit {
     await this.dispatcher.update(updatedGear);
 
     // 메모는 getData()와 별도로 사용자 장비 문서에만 쓴다 — 바뀌었을 때만(GE-9, DM-3).
+    // 메모 저장이 실패해도 나머지 저장(배낭 무게·완료 처리)은 이어 간다 — 실패는 토스트로 알린다.
     if (trimmedMemo !== this.initialMemo) {
-      await this.dispatcher.saveMemo(updatedGear.getId(), trimmedMemo);
+      try {
+        await this.dispatcher.saveMemo(updatedGear.getId(), trimmedMemo);
+      } catch {
+        this.toastManager.show({
+          message: app.getL10n().t('gearEdit.memoSaveFailed'),
+        });
+      }
     }
 
     if (this.initialWeight !== updatedGear.getWeight()) {

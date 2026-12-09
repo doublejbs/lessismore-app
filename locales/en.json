@@ -26,7 +26,8 @@
       "startDateAsc": "Oldest trips",
       "weightDesc": "Heaviest",
       "weightAsc": "Lightest",
-      "nameAsc": "Name"
+      "nameAsc": "Name",
+      "manual": "Custom order"
     },
     "metaSeparator": " · "
   },
@@ -512,7 +513,11 @@
     "usedRate": "Usage {{rate}}%",
     "deleteConfirm": "Delete {{name}}?",
     "deleteAction": "Delete",
-    "deleteAccessibility": "Delete {{name}}"
+    "deleteAccessibility": "Delete {{name}}",
+    "switchedToManualOrder": "Switched to custom order",
+    "reorderSaveFailed": "Couldn't save the order",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   },
   "gearEdit": {
     "title": "Edit",
@@ -533,7 +538,8 @@
     "category": "Category",
     "weight": "Weight (g)",
     "memo": "Memo",
-    "memoPlaceholder": "Condition, purchase date, price — anything"
+    "memoPlaceholder": "Condition, purchase date, price — anything",
+    "memoSaveFailed": "Couldn't save the memo"
   },
   "gearDetail": {
     "memo": "Memo",

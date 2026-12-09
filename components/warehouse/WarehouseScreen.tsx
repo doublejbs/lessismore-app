@@ -1,7 +1,6 @@
 import { FC, useCallback, useEffect, useState } from 'react';
 import {
   View,
-  ScrollView,
   StyleSheet,
   TextInput,
   TouchableOpacity,
@@ -11,6 +10,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Reanimated, { useAnimatedRef } from 'react-native-reanimated';
+import Sortable, {
+  SortableGridDragEndParams,
+  SortableGridRenderItem,
+} from 'react-native-sortables';
+import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { observer } from 'mobx-react-lite';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
@@ -28,6 +33,7 @@ import useSearchEmptyCustomAdd from '@/components/search/useSearchEmptyCustomAdd
 import SearchEmptySource from '@/model/search/SearchEmptySource';
 import SearchEmptyButtonVariant from '@/model/search/SearchEmptyButtonVariant';
 import app from '@/model/app/App';
+import Gear from '@/model/gear/Gear';
 
 interface Props {
   warehouse: Warehouse;
@@ -43,6 +49,15 @@ const HEADER_CONTENT_GAP = 12;
 const HEADER_ROW_GAP = 8;
 // iOS는 네이티브 투명 헤더가 상단을 덮으므로 top 세이프에어리어를 빼 이중 인셋을 막는다.
 const IOS_EDGES = ['left', 'right', 'bottom'] as const;
+// 행 사이 간격 — 행이 각자 종이 면이라 홈·배낭 목록과 같은 8px(ACG).
+const ROW_GAP = 8;
+// WH-9 길게 눌러 들기까지의 시간(ms). 이보다 짧은 탭은 상세 진입(WH-4)으로 간다.
+const DRAG_ACTIVATION_DELAY = 300;
+// WH-9 들린 행 — 살짝 키우고 그림자를 둔다(콘텐츠 위에 뜬 요소, HM-8 그림자 예외).
+const ACTIVE_ITEM_SCALE = 1.03;
+const ACTIVE_ITEM_SHADOW_OPACITY = 0.15;
+
+const getGearKey = (gear: Gear) => gear.getId();
 
 const WarehouseView: FC<Props> = ({ warehouse }) => {
   const router = useRouter();
@@ -57,6 +72,8 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
   const unusedCount = warehouse.getUnusedCount();
   const insets = useSafeAreaInsets();
   const [isSearching, setIsSearching] = useState(false);
+  // WH-9 드래그 중 목록 끝에 닿으면 자동 스크롤하도록 라이브러리에 넘기는 스크롤뷰 ref
+  const scrollableRef = useAnimatedRef<Reanimated.ScrollView>();
 
   useFocusEffect(
     useCallback(() => {
@@ -74,6 +91,29 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
   useEffect(() => {
     warehouse.initialize();
   }, [warehouse]);
+
+  // WH-9 행이 들릴 때 가벼운 햅틱
+  const handleDragStart = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+      () => undefined
+    );
+  };
+
+  // WH-9 놓았을 때 — 순서가 실제로 바뀐 경우만 모델이 저장·계측한다(같으면 no-op).
+  const handleDragEnd = ({ data }: SortableGridDragEndParams<Gear>) => {
+    void warehouse.reorderVisible(data.map(getGearKey));
+  };
+
+  // 헤어라인은 렌더 순서 기준이다(첫 행 없음) — 놓은 뒤 목록이 새 순서로 바뀌면 다시 계산된다.
+  const renderGearItem: SortableGridRenderItem<Gear> = ({ item, index }) => (
+    <WarehouseGearView
+      gear={item}
+      warehouse={warehouse}
+      divided={index > 0}
+      index={index}
+      count={gears.length}
+    />
+  );
 
   const renderGearItems = () => {
     if (isLoading) {
@@ -110,14 +150,32 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
         </View>
       );
     } else {
-      return gears.map((gear, index) => (
-        <WarehouseGearView
-          key={gear.getId()}
-          gear={gear}
-          warehouse={warehouse}
-          divided={index > 0}
+      /**
+       * WH-9 길게 눌러 옮기기. 드래그는 DRAG_ACTIVATION_DELAY 뒤에만 시작하고, 그 전에
+       * 5pt 이상 움직이면(세로 스크롤·가로 스와이프 삭제) 드래그 제스처가 실패해 원래 동작으로 간다.
+       * 짧은 탭은 행의 onPress(상세 진입)로 간다.
+       * 필터·검색 변경은 정렬이 아니므로 위치 전환·등장 애니메이션을 끈다(목록이 그냥 바뀐다).
+       */
+      return (
+        <Sortable.Grid
+          data={gears}
+          renderItem={renderGearItem}
+          keyExtractor={getGearKey}
+          columns={1}
+          rowGap={ROW_GAP}
+          scrollableRef={scrollableRef}
+          dragActivationDelay={DRAG_ACTIVATION_DELAY}
+          activeItemScale={ACTIVE_ITEM_SCALE}
+          activeItemShadowOpacity={ACTIVE_ITEM_SHADOW_OPACITY}
+          inactiveItemOpacity={1}
+          overDrag='vertical'
+          itemEntering={null}
+          itemExiting={null}
+          itemsLayoutTransitionMode='reorder'
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
         />
-      ));
+      );
     }
   };
 
@@ -127,7 +185,8 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
     }
 
     return (
-      <ScrollView
+      <Reanimated.ScrollView
+        ref={scrollableRef}
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -138,7 +197,7 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
           // 세이프에어리어는 Layout이 이미 넣으므로 여기서 다시 더하지 않는다.
           style={styles.listBottomSpace}
         />
-      </ScrollView>
+      </Reanimated.ScrollView>
     );
   };
 
@@ -435,7 +494,7 @@ const styles = StyleSheet.create({
   // 행이 각자 종이 면이라 홈·배낭 목록과 같은 8px 간격을 준다(ACG).
   scrollContent: {
     flexDirection: 'column',
-    gap: 8,
+    gap: ROW_GAP,
   },
   emptyContainer: {
     flex: 1,

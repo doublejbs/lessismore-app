@@ -24,6 +24,7 @@ import {
 import GearFilter from '../gear/GearFilter';
 import OrderType from '../order/OrderType';
 import { moveUnweightedLast } from '../order/WeightOrder';
+import { applyManualGearOrder } from '../order/ManualGearOrder';
 import { toBrandKey } from './BrandKey';
 import { ReviewCache } from '../review/ReviewTypes';
 
@@ -306,7 +307,63 @@ class GearStore {
       );
     });
 
+    // WH-9 직접 정렬은 createDate desc로 읽은 뒤 gearOrder 순으로 다시 늘어놓는다(0g 분할 대상 아님).
+    if (order === OrderType.Manual) {
+      const gearOrder = await this.getGearOrder();
+
+      return applyManualGearOrder(gears, gearOrder, gear => gear.getId());
+    }
+
     return moveUnweightedLast(gears, order, gear => gear.getWeight());
+  }
+
+  /**
+   * WH-9 창고 직접 정렬 순서(`users/{uid}.gearOrder`, DM-2). 없거나 형식이 틀리면 빈 배열.
+   */
+  public async getGearOrder(): Promise<string[]> {
+    if (!this.getUserId()) {
+      return [];
+    }
+
+    const snapshot = await getDoc(
+      doc(this.getStore(), 'users', this.getUserId())
+    );
+    const gearOrder: unknown = snapshot.exists()
+      ? snapshot.data()?.gearOrder
+      : undefined;
+
+    if (!Array.isArray(gearOrder)) {
+      return [];
+    }
+
+    return gearOrder.filter((id): id is string => typeof id === 'string');
+  }
+
+  /**
+   * WH-9 사용자 장비 ID 전체 — 정렬 없이 읽는다. `orderBy`가 걸린 쿼리는 그 필드가 없는 문서를
+   * 빠뜨리므로(예: weight 없는 장비), 직접 정렬 기준 목록에서 빠진 장비를 채우는 데 쓴다.
+   */
+  public async getAllGearIds(): Promise<string[]> {
+    if (!this.getUserId()) {
+      return [];
+    }
+
+    const snapshot = await getDocs(
+      collection(this.getStore(), 'users', this.getUserId(), 'gears')
+    );
+
+    return snapshot.docs.map(gearDoc => gearDoc.id);
+  }
+
+  /**
+   * WH-9 창고 직접 정렬 순서 저장 — 놓을 때마다 장비 ID 배열 전체를 덮어쓴다(DM-2).
+   */
+  public async saveGearOrder(ids: string[]): Promise<void> {
+    await setDoc(
+      doc(this.getStore(), 'users', this.getUserId()),
+      { gearOrder: ids },
+      { merge: true }
+    );
   }
 
   private getOrderQuery(order: OrderType) {
@@ -322,6 +379,8 @@ class GearStore {
       case OrderType.CreatedAsc:
         return orderBy('createDate', 'asc');
       case OrderType.CreatedDesc:
+      // WH-9 직접 정렬은 최근 추가순으로 읽어 클라이언트에서 재배치한다.
+      case OrderType.Manual:
         return orderBy('createDate', 'desc');
       default:
         return orderBy('name', 'asc');

@@ -26,7 +26,8 @@
       "startDateAsc": "古い旅行順",
       "weightDesc": "重い順",
       "weightAsc": "軽い順",
-      "nameAsc": "名前順"
+      "nameAsc": "名前順",
+      "manual": "手動で並べ替え"
     },
     "metaSeparator": " · "
   },
@@ -502,7 +503,11 @@
     "usedRate": "使用率 {{rate}}%",
     "deleteConfirm": "{{name}}を削除しますか？",
     "deleteAction": "削除",
-    "deleteAccessibility": "{{name}}を削除"
+    "deleteAccessibility": "{{name}}を削除",
+    "switchedToManualOrder": "手動の並び順に切り替えました",
+    "reorderSaveFailed": "並び順を保存できませんでした",
+    "moveUp": "上に移動",
+    "moveDown": "下に移動"
   },
   "gearEdit": {
     "title": "編集",
@@ -523,7 +528,8 @@
     "category": "カテゴリー",
     "weight": "重量(g)",
     "memo": "メモ",
-    "memoPlaceholder": "状態・購入日・価格など自由に"
+    "memoPlaceholder": "状態・購入日・価格など自由に",
+    "memoSaveFailed": "メモを保存できませんでした"
   },
   "gearDetail": {
     "memo": "メモ",
