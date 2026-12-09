@@ -543,6 +543,8 @@
   },
   "gearDetail": {
     "memo": "Memo",
+    "memoEmpty": "Jot down condition, purchase date, price and more",
+    "memoAdd": "Add memo",
     "share": "Share",
     "invalidAccess": "Invalid access. {{id}} {{error}}",
     "edit": "Edit",

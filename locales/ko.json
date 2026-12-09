@@ -533,6 +533,8 @@
   },
   "gearDetail": {
     "memo": "메모",
+    "memoEmpty": "상태, 구매일, 가격 등을 적어 둘 수 있어요",
+    "memoAdd": "메모 추가",
     "share": "공유",
     "invalidAccess": "잘못된 접근입니다. {{id}} {{error}}",
     "edit": "수정하기",

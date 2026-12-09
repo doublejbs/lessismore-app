@@ -533,6 +533,8 @@
   },
   "gearDetail": {
     "memo": "メモ",
+    "memoEmpty": "状態・購入日・価格などをメモできます",
+    "memoAdd": "メモを追加",
     "share": "共有",
     "invalidAccess": "不正なアクセスです。{{id}} {{error}}",
     "edit": "編集",

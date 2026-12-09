@@ -109,7 +109,7 @@
 | `click_warehouse_reorder` | 창고 장비를 길게 눌러 옮김 — 순서가 실제로 바뀐 경우만 (WH-9) | `switched`: 다른 정렬에서 `직접 정렬`로 바뀌었는지 |
 | `click_warehouse_unused` | 창고 하단 `안 쓴 장비` 플로팅 버튼 → 전용 화면 (WH-2-1, 2026-08-13) | `from`: `warehouse` |
 | `click_gear_delete` | 장비 삭제 확정 (WH-5 / GE-5) | `from`: `warehouse` \| `edit` |
-| `click_gear_edit` | 장비 상세 `수정하기` (WH-4) | — |
+| `click_gear_edit` | 장비 상세 `수정하기` (WH-4) · 메모 섹션 `메모 추가` (GD-14) | `from`: `memo` (메모 섹션에서만) |
 | `click_gear_save` | 장비 등록/편집 저장 (GE-3/GE-4) | `mode`: `create` \| `edit` |
 | `click_gear_photo_change` | [폐기] 공유 이미지 갤러리(GD-4)가 제거되어 더 이상 발생하지 않음 (장비 이미지 미제공, 2026-07-28) | — |
 | `click_gear_photo_upload` | 내 장비 사진 업로드 시도 — 앨범·카메라에서 사진을 고른 직후 (GD-13) | `source`: `library` \| `camera`, `mode`: `create` \| `replace` |

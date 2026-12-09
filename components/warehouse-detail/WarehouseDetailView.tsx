@@ -104,6 +104,11 @@ const WarehouseDetailView: FC<Props> = ({ warehouseDetail }) => {
     warehouseDetail.edit();
   };
 
+  const handlePressAddMemo = () => {
+    app.getAnalyticsManager()?.logClick('gear_edit', { from: 'memo' });
+    warehouseDetail.edit();
+  };
+
   const handlePressShare = () => {
     void warehouseDetail.share();
   };
@@ -244,7 +249,12 @@ const WarehouseDetailView: FC<Props> = ({ warehouseDetail }) => {
               )}
             </View>
             {/* 장비 메모(GD-14) — 본인 창고 장비만, 기본 정보 바로 아래 */}
-            {isAdded && <WarehouseDetailMemoView gear={gear} />}
+            {isAdded && (
+              <WarehouseDetailMemoView
+                gear={gear}
+                onPressAdd={handlePressAddMemo}
+              />
+            )}
             {/* 카테고리별 스펙 표(GD-8) — 기본 정보 아래, 배낭 기록/최저가 위 */}
             <WarehouseDetailSpecsView gear={gear} />
             {isAdded && (
