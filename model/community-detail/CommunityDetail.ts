@@ -129,7 +129,7 @@ class CommunityDetail {
       this.setPost(post);
       this.setLiked(likedResult.value);
       this.setMyVoteOptionIds(myVoteResult.value);
-      this.setComments(commentsResult.value.comments);
+      this.setComments(this.sortComments(commentsResult.value.comments));
       this.setCommentsCursor(commentsResult.value.cursor);
       this.setHasMoreComments(commentsResult.value.hasMore);
       this.setNotFound(false);
