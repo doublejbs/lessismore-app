@@ -49,15 +49,21 @@ class Order {
     return this.orderOptions.map(callback);
   }
 
-  public selectLastOrderOption() {
-    this.setOrderOption(this.getLastOrderOption());
-  }
-
+  /**
+   * 장비를 담은·지운 뒤 창고·배낭 편집 정렬을 `최근 추가순`으로 되돌린다(의도된 동작).
+   * 단, 창고가 `직접 정렬`(WH-9)이면 건드리지 않는다 — 사용자가 만든 순서를 버리지 않는다.
+   * 되돌릴 값은 옵션 배열 순서에 기대지 않고 `CreatedDesc`로 명시한다(창고 옵션 끝은 `직접 정렬`이다).
+   */
   public async saveLastOrderOption() {
-    await LocalStorageManager.set(
-      this.getStorageKey(),
-      this.getLastOrderOption().getOrder()
+    const saved = await LocalStorageManager.get<OrderType>(
+      this.getStorageKey()
     );
+
+    if (saved === OrderType.Manual) {
+      return;
+    }
+
+    await LocalStorageManager.set(this.getStorageKey(), OrderType.CreatedDesc);
   }
 
   public setOrderOption(orderOption: OrderOption) {
@@ -68,10 +74,6 @@ class Order {
 
   public getSelectedOrderType() {
     return this.orderOptions.find(option => option.isSelected())?.getOrder();
-  }
-
-  private getLastOrderOption() {
-    return this.orderOptions[this.orderOptions.length - 1];
   }
 }
 

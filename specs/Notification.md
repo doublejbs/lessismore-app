@@ -89,13 +89,15 @@
 
 **수용 기준**
 
-- 정보 탭([Auth.md](Auth.md) AU-4)에 `알림 설정` 진입점을 두고, **4개** 토글을 제공한다(주말 날씨 브리핑 NT-11은 별도 토글 없이 `여행 추천 알림` 토글을 따른다 — 같은 성격의 주 1회 알림이라 토글을 늘리지 않는다):
-  `여행 패킹 알림`(NT-2), `사용 여부 기록 알림`(NT-3), `여행 추천 알림`(NT-7·NT-8, `[제안]`), `공지 알림`(NT-5 원격).
+- 정보 탭([Auth.md](Auth.md) AU-4)에 `알림 설정` 진입점을 두고, **5개** 토글을 제공한다(주말 날씨 브리핑 NT-11은 별도 토글 없이 `여행 추천 알림` 토글을 따른다 — 같은 성격의 주 1회 알림이라 토글을 늘리지 않는다):
+  `여행 패킹 알림`(NT-2), `사용 여부 기록 알림`(NT-3), `여행 추천 알림`(NT-7·NT-8, `[제안]`), `커뮤니티 알림`(NT-14 원격, 2026-12-10), `공지 알림`(NT-5 원격).
+  - `커뮤니티 알림`은 로그인 상태에서만 의미가 있다 — 비로그인이면 토글을 보여 주되 토큰이 없어 효과가 없다(별도 처리 없음).
 - 기본값: 권한 허용 상태에서 모두 **ON**. 기존 사용자의 저장된 설정에 `여행 추천 알림` 키가 없으면 ON으로 본다.
 - 토글 OFF 동작:
   - 패킹/사용기록 → 해당 유형의 예약된 로컬 알림을 모두 취소하고 이후 예약하지 않는다. 다시 ON → 현재 배낭들 기준으로 재예약.
   - 여행 추천 → NT-7·NT-8 예약을 모두 취소하고 이후 예약하지 않는다. 다시 ON → NT-9 동기화로 재예약.
   - 공지 → 토픽 `all` 구독 해제. ON → 재구독.
+  - 커뮤니티 → 그 기기 토큰 문서 `communityEnabled: false`로 갱신(NT-12). ON → `true`.
 - 설정은 **기기 로컬 저장**(AsyncStorage 등). 로컬 리마인더가 기기 종속이므로 설정도 기기 단위(재설치 시 초기화 — known issue).
 - OS 레벨에서 앱 알림이 꺼져 있으면 앱 내 토글과 무관하게 표시되지 않음(별도 처리 없음).
 
@@ -151,7 +153,7 @@
 **수용 기준**
 
 - 사용자가 알림(로컬·원격)을 탭해 앱에 진입하면 `notification_open` 이벤트를 `type` 파라미터와 함께 1회 보낸다([Analytics.md](Analytics.md) AN-3 알림 표).
-- `type`: `packing`(NT-2) \| `useless`(NT-3) \| `next_trip`(NT-7) \| `weekend_camp`(NT-8) \| `weekend_briefing`(NT-11 원격) \| `notice`(NT-5 원격) \| `unknown`.
+- `type`: `packing`(NT-2) \| `useless`(NT-3) \| `next_trip`(NT-7) \| `weekend_camp`(NT-8) \| `weekend_briefing`(NT-11 원격) \| `community_comment` \| `community_reply`(NT-14 원격) \| `notice`(NT-5 원격) \| `unknown`.
 - 로컬 알림은 예약 시 `data.type`을 싣는다. 이 기능 이전에 예약된 패킹·사용기록 알림은 식별자 접미사(`-packing`/`-useless`)로 유형을 추정한다. 원격 푸시는 페이로드 `type`이 있으면 쓰고 없으면 `notice`.
 - 한 번의 탭이 여러 경로로 들어와도 1회만 보낸다 — 콜드 스타트에서 응답 리스너와 `getLastNotificationResponseAsync`가 같은 응답을, 원격 푸시는 RNFirebase(`onNotificationOpenedApp`/`getInitialNotification`)와 expo 응답 리스너가 함께 받을 수 있다. 3초 안의 두 번째 열기는 유형과 무관하게 보내지 않는다. expo 리스너로 받은 원격 푸시(`trigger.type === 'push'`)에 `data.type`이 없으면 `notice`로 본다.
 
@@ -181,24 +183,69 @@
 - **측정**: 서버는 실행 문서에 `targets`·`sent`·`skippedNoSpot`·`skippedNoWeather`·`failed`를 적는다. 앱은 탭 시 `notification_open` `type=weekend_briefing`(NT-10에 값 추가).
 - **웹**: 해당 없음(웹은 푸시 토큰이 없다).
 
+### NT-13 구독 체험 종료 리마인더 (로컬) `[제안]`
+
+체험 5일째 오전 9시에 로컬 알림 1건 — 규칙·문구·취소 조건은 [Subscription.md](Subscription.md) SUB-10 "체험 종료 알림"이 정본이다. 식별자 `subscription-trial-reminder` 하나로 예약·취소한다(중복 예약 없음). 탭 → `/subscription`. 지표는 NT-10의 `notification_open`에 `type: 'trial_reminder'`(기존 라우팅·지표가 `data.type`을 읽는다).
+
 ### NT-12 푸시 토큰 등록 `[제안]`
 
 서버가 사용자 단위로 푸시를 보내려면 토큰이 서버에 있어야 한다. 지금은 토픽 `all` 구독만 있고 토큰을 저장하지 않는다(NT-5). 이 항목이 그 틈을 메운다.
 
 **수용 기준**
 
-- **등록 시점**: ① 로그인 상태 + OS 알림 권한 허용이 확인된 뒤(NT-1 초기화 끝) ② FCM 토큰 갱신 콜백(`onTokenRefresh`) ③ `여행 추천 알림` 토글 변경(NT-6) ④ 앱 포그라운드 복귀 시 하루 1회 상한으로 재확인. 등록은 멱등(`setDoc` merge)이다.
+- **등록 시점**: ① 로그인 상태 + OS 알림 권한 허용이 확인된 뒤(NT-1 초기화 끝) ② FCM 토큰 갱신 콜백(`onTokenRefresh`) ③ `여행 추천 알림`·`커뮤니티 알림` 토글 변경(NT-6) ④ 앱 포그라운드 복귀 시 하루 1회 상한으로 재확인. 등록은 멱등(`setDoc` merge)이다.
 - **문서**: `users/{uid}/push-tokens/{tokenId}`(DM-34). `tokenId`는 토큰의 SHA-256 앞 32자(토큰 원문을 문서 id로 쓰지 않는다 — URL·로그에 노출되는 자리라서). 필드 `token`·`platform`·`briefingEnabled`·`locale`·`appVersion`·`updatedAt`.
+- `communityEnabled` = `커뮤니티 알림` 토글 ON **그리고** OS 권한 허용(NT-14, 같은 규칙으로 갱신).
 - `briefingEnabled` = `여행 추천 알림` 토글 ON **그리고** OS 권한 허용. 둘 중 하나라도 아니면 `false`로 **갱신**한다(문서를 지우지 않는다 — 다른 유형의 개인 푸시가 생겼을 때 재사용).
 - **삭제**: 로그아웃·탈퇴 시 그 기기의 토큰 문서를 지운다(탈퇴는 사용자 문서 트리와 함께 서버 정리 — AU-8). 다른 사용자로 로그인하면 새 uid 아래 다시 등록한다 — 기기 하나의 토큰이 두 uid 아래 남지 않게 **로그아웃 삭제가 먼저**다.
 - **비로그인**은 등록하지 않는다(NT-5 토픽 공지만 받는다).
 - 토큰은 개인정보 처리방침의 "기기 식별자·푸시 알림" 항목 안이다(AU-4 처리방침, 2026-10 개정분에 이미 명시). 다른 사용자가 읽을 수 없다(규칙: 본인만 읽고 쓴다, DM-34).
 
+### NT-14 커뮤니티 댓글·답글 알림 (원격 푸시, 서버 발송) `[제안 2026-12-10]`
+
+배경: 2026-12-09 피드백 글에 운영팀 답글을 달았지만 작성자들이 알 길이 없었다(CM 알림은 MVP 제외였다). 내 글·내 댓글에 반응이 오면 알려 다시 들어오게 한다.
+
+**수용 기준**
+
+- **발송**: 웹 레포 `functions/community.js`에 Firestore 트리거 `onCommunityCommentCreated`(v2 `onDocumentCreated`, 경로 `community-posts/{postId}/comments/{commentId}`, asia-northeast3). 새 댓글이 `status: published`이고 게시글도 `published`일 때만 보낸다.
+- **받는 사람**:
+  - 최상위 댓글(`parentId` 없음) → **게시글 작성자**.
+  - 답글(`parentId` 있음) → **부모 댓글 작성자**와 **멘션 대상**(`mentionedUserId`, 답글에 다시 답한 경우). 게시글 작성자에게는 답글 알림을 보내지 않는다(같은 글에서 알림이 겹치지 않게).
+  - 공통 제외: 작성자 본인, 빈 uid(탈퇴자 자리), 받는 사람이 작성자를 차단한 경우(`users/{받는 uid}/blocked-users/{작성자 uid}` 존재, CM-17), 중복 uid는 한 번만.
+  - 답글의 부모 댓글이 없거나 `published`가 아니면(삭제·숨김) 부모 작성자에게는 보내지 않는다(멘션 대상은 그대로).
+  - 작성자 닉네임이 비어 있으면 `사용자`/`Someone`/`ユーザー`로 대신한다. 같은 이벤트가 두 번 전달돼도 `community-push-events/{eventId}` 선점으로 한 번만 보낸다(서버 전용 컬렉션).
+- **토큰**: 받는 사람의 `users/{uid}/push-tokens` 중 `communityEnabled != false`인 토큰 전부(DM-34). 필드가 없는 토큰(이 기능 이전 앱)은 **켜진 것으로 본다** — OS 권한이 있는 기기만 토큰을 갖고 있고, 옛 앱은 토글을 쓸 수 없지만 OS 설정으로 끌 수 있다.
+- **문구**(토큰 `locale`, 없으면 ko):
+  - 댓글: 제목 `{닉네임}님이 내 글에 댓글을 남겼어요` / 내용 = 댓글 본문 앞 80자(넘으면 `…`).
+  - 답글: 제목 `{닉네임}님이 답글을 남겼어요` / 내용 = 답글 본문 앞 80자.
+  - en: `{name} commented on your post` / `{name} replied to you`, ja: `{name}さんがあなたの投稿にコメントしました` / `{name}さんが返信しました`.
+- **딥링크**: 페이로드 `route` = `/community/{postId}`, `type` = `community_comment` \| `community_reply`(NT-10). 페이로드 data에는 route·type·postId만 싣는다(본문은 알림 표시 필드에만).
+- **빈도**: 댓글 하나당 한 번. 묶기·하루 상한은 두지 않는다(현재 커뮤니티 규모에서 과발송 위험이 낮다 — 지표 보고 §8에서 재검토).
+- **실패 토큰 정리**: NT-11과 같다(`UNREGISTERED`/`INVALID_ARGUMENT` 토큰 문서 삭제).
+- **측정**: 함수 로그에 `recipients`·`tokens`·`sent`·`failed`. 앱은 탭 시 `notification_open` `type=community_comment|community_reply`.
+- **설정**: NT-6에 `커뮤니티 알림` 토글을 추가한다(기본 ON). 토글 값과 OS 권한을 토큰 문서 `communityEnabled`에 미러한다(NT-12 등록 시점과 같다 — 토글 변경 시 즉시 갱신).
+- **이미 단 댓글**: 트리거는 생성 시점에만 돈다. 기능 배포 전에 달린 댓글·답글에는 보내지 않는다.
+- **웹**: 해당 없음.
+
+### NT-13 iOS 임시 허용(provisional) — 묻지 않고 조용한 알림 `[제안 2026-11-01]`
+
+배경: 2026-10-31 기준 푸시 토큰이 668명 중 34명(5%)뿐이다. 권한 대화상자를 보기 전에 떠나는 사용자가 대부분이라 재방문 알림(NT-2·7·8·11)이 닿을 길이 없다. iOS에는 **대화상자 없이** 알림을 조용히 보내는 권한 단계(provisional authorization, iOS 12+)가 있다 — 알림 센터에만 쌓이고 배너·소리·잠금화면·배지는 없으며, 첫 알림에 `계속 받기 / 끄기`가 붙는다. 사용자가 `계속 받기 → 눈에 띄게 표시`를 고르면 완전 허용이 된다. **안드로이드 13+에는 이런 단계가 없다**(런타임 권한 — 묻지 않고 켤 수 없다). 안드로이드 12 이하는 설치 때부터 허용이다.
+
+**수용 기준**
+
+- iOS에서 `NotificationManager.initialize()`가 권한 상태를 읽어 **`undetermined`이면 `requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true, allowProvisional: true } })`** 를 바로 부른다(옵션을 주면 기본값과 합쳐지지 않으므로 alert·badge·sound를 함께 넘긴다) — 대화상자가 뜨지 않고 상태가 임시 허용이 된다. **expo-notifications 57의 임시 허용 응답은 `{ status: 'undetermined', granted: false, canAskAgain: true, ios: { status: IosAuthorizationStatus.PROVISIONAL(3) } }`** 다(네이티브 `ExpoNotificationsPermissionsRequester`가 `.authorized`만 granted로 본다) — `granted`로는 구분할 수 없고 `ios.status`로만 안다. 로그인·약관과 무관하게 첫 실행에 한다(비로그인도). 이미 허용·거부·임시 허용이면 아무것도 하지 않는다. 안드로이드·웹은 no-op.
+- **상태 모델**: `NotificationPermissionStatus`에 `Provisional`을 더한다. 상태 조회(`getPermissionStatus()`)는 `granted` 값과 무관하게 **`ios.status === PROVISIONAL`이면 먼저 `Provisional`**, 그다음 `granted`면 `Granted`, 나머지는 기존 판정. 초기화의 임시 허용 요청도 이 판정으로 '이미 임시 허용'을 가려 반복 호출하지 않는다.
+- **맥락 요청은 그대로 한 번 한다**: `requestPermissionIfUndetermined()`와 OB-7의 '미결정' 판정은 **`Undetermined` 또는 `Provisional`** 일 때 요청한다. 임시 허용 상태에서 옵션 없는 `requestPermissionsAsync()`를 부르면 iOS가 **진짜 대화상자**를 띄운다 — 허용 → 완전 허용, 거부 → 거부(오늘과 같다). `Granted`(완전 허용)·`Denied`면 지금처럼 묻지 않는다.
+- **예약·발송은 임시 허용도 허용으로 본다**: 로컬 예약(NT-2·3·7·8·9), 토픽 구독(NT-5), 토큰 등록(NT-12 — `briefingEnabled`도 같은 규칙), 재방문 예약 판정(`canScheduleReengagement`)은 **`Granted` 또는 `Provisional`** 을 허용으로 본다(응답의 `granted`는 임시 허용에서 false라 그대로 쓰면 안 된다). 임시 허용 사용자에게 알림은 조용히(알림 센터만) 도달한다 — 0보다 낫고, 첫 알림의 `계속 받기`가 승격 경로다.
+- 설정 화면(NT-6) 문구·토글은 바꾸지 않는다. 임시 허용 상태를 따로 표시하지 않는다(사용자에게는 "아직 허용 전"이 맞다 — 대화상자를 본 적 없다).
+- **측정**: `click_onboarding_trip_complete.notification` 값은 그대로(임시 허용이면 묻기 때문에 `granted`/`denied`가 남는다). 효과는 서버 `users/*/push-tokens` 문서 수(가입자 대비)로 본다 — 배포 전 34/668.
+- 모듈 인터페이스: `NotificationManager`의 로컬 타입에 `requestPermissionsAsync(options?)`와 `getPermissionsAsync().ios?.status`를 더한다(expo-notifications 57 — `IosAuthorizationStatus.PROVISIONAL = 3`, `IosNotificationPermissionsRequest.allowProvisional`).
+
 ## 4. 데이터
 
 - 로컬 리마인더(NT-2·NT-3): **저장 없음**(식별자 규칙으로 관리).
 - 재방문 리마인더(NT-7·NT-8): AsyncStorage `notification-reengagement-state`에 예약·발송 상태를 저장(NT-9). 기기 로컬, Firestore에 쓰지 않는다.
-- 알림 설정(NT-6): AsyncStorage `notification-settings` — `{ packing, useless, reengage, notice }`.
+- 알림 설정(NT-6): AsyncStorage `notification-settings` — `{ packing, useless, reengage, community, notice }`. `community` 키가 없으면 ON.
 - 원격 푸시: 서버 토큰 저장 없음(토픽 `all` 구독으로 콘솔 발송 타깃). [DataModel.md](DataModel.md) 변경 없음.
 
 ## 5. 플랫폼 분기
@@ -247,6 +294,7 @@
 
 - [ ] (NT-12) 로그인·권한 허용 후 `users/{uid}/push-tokens`에 문서 1건(`briefingEnabled: true`); `여행 추천 알림` OFF → `false`로 갱신; 로그아웃 → 문서 삭제
 - [ ] (NT-11) 즐겨찾기 1곳인 테스트 계정에 함수 수동 실행 → 목요일 문구 형식의 푸시 수신, 탭 → 해당 박지 상세, `notification_open type=weekend_briefing`
+- [ ] (NT-14) 계정 A 글에 계정 B가 댓글 → A 기기에 `B님이 내 글에 댓글을 남겼어요` 푸시, 탭 → 그 글 상세, `notification_open type=community_comment`; B가 A 댓글에 답글 → A에 답글 알림; 본인 글·본인 댓글엔 미발송; A가 B를 차단하면 미발송; A의 `커뮤니티 알림` OFF → 미발송
 - [ ] (NT-11) 14일 내 여행이 있는 계정 → `D-n {박지명}` 문구, 탭 → 배낭 상세; 박지 없는 계정은 미발송·NT-8 로컬 알림은 예약됨
 
 ## 8. 결정 사항 / 미해결 질문
@@ -266,5 +314,7 @@
 - 재방문 리마인더(NT-7·NT-8, 2026-10-08 `[제안]`): 서버 없이 **로컬 예약만**으로 구현(2.0.1 OTA, 신규 네이티브 의존성 없음). 다음 여행 = 마지막 여행 종료 +10일 19:00, 주말 박지 = 목요일 19:00·14일 1회·무응답 3회 정지. 비로그인 사용자는 대상에서 제외. 설정 토글은 둘을 묶어 `여행 추천 알림` 1개.
 
 **미해결**
+
+- (NT-14) 댓글이 몰리는 글에서 알림 묶기·하루 상한 — 지표(받는 사람당 일 발송 수)를 보고 결정.
 
 - 일간 리마인더(초기 선택 안 함)는 추후 논의.

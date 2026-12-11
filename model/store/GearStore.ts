@@ -24,6 +24,7 @@ import {
 import GearFilter from '../gear/GearFilter';
 import OrderType from '../order/OrderType';
 import { moveUnweightedLast } from '../order/WeightOrder';
+import { applyManualGearOrder } from '../order/ManualGearOrder';
 import { toBrandKey } from './BrandKey';
 import { ReviewCache } from '../review/ReviewTypes';
 
@@ -306,7 +307,63 @@ class GearStore {
       );
     });
 
+    // WH-9 직접 정렬은 createDate desc로 읽은 뒤 gearOrder 순으로 다시 늘어놓는다(0g 분할 대상 아님).
+    if (order === OrderType.Manual) {
+      const gearOrder = await this.getGearOrder();
+
+      return applyManualGearOrder(gears, gearOrder, gear => gear.getId());
+    }
+
     return moveUnweightedLast(gears, order, gear => gear.getWeight());
+  }
+
+  /**
+   * WH-9 창고 직접 정렬 순서(`users/{uid}.gearOrder`, DM-2). 없거나 형식이 틀리면 빈 배열.
+   */
+  public async getGearOrder(): Promise<string[]> {
+    if (!this.getUserId()) {
+      return [];
+    }
+
+    const snapshot = await getDoc(
+      doc(this.getStore(), 'users', this.getUserId())
+    );
+    const gearOrder: unknown = snapshot.exists()
+      ? snapshot.data()?.gearOrder
+      : undefined;
+
+    if (!Array.isArray(gearOrder)) {
+      return [];
+    }
+
+    return gearOrder.filter((id): id is string => typeof id === 'string');
+  }
+
+  /**
+   * WH-9 사용자 장비 ID 전체 — 정렬 없이 읽는다. `orderBy`가 걸린 쿼리는 그 필드가 없는 문서를
+   * 빠뜨리므로(예: weight 없는 장비), 직접 정렬 기준 목록에서 빠진 장비를 채우는 데 쓴다.
+   */
+  public async getAllGearIds(): Promise<string[]> {
+    if (!this.getUserId()) {
+      return [];
+    }
+
+    const snapshot = await getDocs(
+      collection(this.getStore(), 'users', this.getUserId(), 'gears')
+    );
+
+    return snapshot.docs.map(gearDoc => gearDoc.id);
+  }
+
+  /**
+   * WH-9 창고 직접 정렬 순서 저장 — 놓을 때마다 장비 ID 배열 전체를 덮어쓴다(DM-2).
+   */
+  public async saveGearOrder(ids: string[]): Promise<void> {
+    await setDoc(
+      doc(this.getStore(), 'users', this.getUserId()),
+      { gearOrder: ids },
+      { merge: true }
+    );
   }
 
   private getOrderQuery(order: OrderType) {
@@ -322,6 +379,8 @@ class GearStore {
       case OrderType.CreatedAsc:
         return orderBy('createDate', 'asc');
       case OrderType.CreatedDesc:
+      // WH-9 직접 정렬은 최근 추가순으로 읽어 클라이언트에서 재배치한다.
+      case OrderType.Manual:
         return orderBy('createDate', 'desc');
       default:
         return orderBy('name', 'asc');
@@ -440,6 +499,16 @@ class GearStore {
    */
   public async removeImageUrl(gearId: string): Promise<void> {
     await updateDoc(this.getUserGearRef(gearId), { imageUrl: deleteField() });
+  }
+
+  /**
+   * 장비 메모 저장 (GE-9). 사용자 장비 문서에만 쓰고 `Gear.getData()` 경로로는 쓰지 않는다(DM-3).
+   * 빈 값이면 `deleteField()`로 필드를 지운다 — merge 쓰기에서 키 누락은 삭제가 아니다(DM-11).
+   */
+  public async saveMemo(gearId: string, memo: string): Promise<void> {
+    await updateDoc(this.getUserGearRef(gearId), {
+      memo: memo === '' ? deleteField() : memo,
+    });
   }
 
   // 사용자 문서 참조를 만드는 단일 지점. userId가 비면 Firestore는 `users//gears/{id}`라는

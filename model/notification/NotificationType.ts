@@ -6,6 +6,11 @@ enum NotificationType {
   WeekendCamp = 'weekend_camp',
   // 주말 날씨 브리핑(NT-11 원격) — 서버 페이로드 data.type 값이다.
   WeekendBriefing = 'weekend_briefing',
+  // 구독 체험 종료 리마인더(NT-13 로컬, SUB-10).
+  TrialReminder = 'trial_reminder',
+  // 커뮤니티 댓글·답글 알림(NT-14 원격) — 서버 페이로드 data.type 값이다.
+  CommunityComment = 'community_comment',
+  CommunityReply = 'community_reply',
   Notice = 'notice',
   Unknown = 'unknown',
 }
