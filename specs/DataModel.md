@@ -100,7 +100,7 @@
 | `groups/{groupId}/points/{pointId}` | 그룹 지도 포인트 (DM-29) `[제안]` | 그룹 지도 |
 | `bag/{bagId}/points/{pointId}` | 개인 여행 지도 포인트 (DM-33) `[제안]` | 배낭 코스 화면 ([BagDetail.md](BagDetail.md) BD-14) |
 | `users/{uid}/blocked-users/{blockedUid}` | 내가 차단한 사용자 (DM-38) `[제안]` | UGC 목록 필터·차단 해제 ([Community.md](Community.md) CM-17) |
-| `users/{uid}/push-tokens/{tokenId}` | 사용자 푸시 토큰 (DM-34) `[제안]` | 주말 날씨 브리핑 ([Notification.md](Notification.md) NT-11·NT-12) |
+| `users/{uid}/push-tokens/{tokenId}` | 사용자 푸시 토큰 (DM-34) `[제안]` | 주말 날씨 브리핑·커뮤니티 댓글 알림 ([Notification.md](Notification.md) NT-11·NT-12·NT-14) |
 | `config/weekendBriefing` · `weekend-briefing-runs/{weekId}` | 브리핑 설정·실행 기록 — 함수 전용 (DM-35) `[제안]` | 운영 확인 |
 | `groups/{groupId}/routes/{routeId}` | 그룹 코스(GPX) 요약 (DM-29) `[제안]` | 그룹 지도·코스 목록 |
 | `users/{uid}/groups/{groupId}` | 내가 속한 그룹 역인덱스 (DM-29) `[제안]` | 그룹 목록 조회 |
@@ -1078,6 +1078,7 @@
 | `token` | string | FCM 등록 토큰 원문 |
 | `platform` | string | `ios` / `android` |
 | `briefingEnabled` | boolean | 주말 날씨 브리핑 수신 가능(앱 토글 ON ∧ OS 권한 허용) |
+| `communityEnabled` | boolean? | 커뮤니티 댓글·답글 알림 수신 가능(`커뮤니티 알림` 토글 ON ∧ OS 권한 허용, NT-14). **없으면 켜진 것으로 본다**(이전 앱 버전 토큰) |
 | `locale` | string? | 앱 언어(`ko`/`en`/`ja`) — 문구 선택용 |
 | `appVersion` | string? | 등록 시점 앱 버전 |
 | `updatedAt` | timestamp | |
