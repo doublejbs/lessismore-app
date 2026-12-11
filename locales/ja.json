@@ -183,6 +183,7 @@
     "packing": "旅行のパッキング通知",
     "useless": "ギアの使用記録通知",
     "reengage": "旅行のおすすめ通知",
+    "community": "コミュニティ通知",
     "notice": "お知らせ通知",
     "reminder": {
       "packingTitle": "{{name}}への旅行は明日です！",

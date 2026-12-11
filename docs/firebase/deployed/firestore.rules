@@ -1136,7 +1136,7 @@ service cloud.firestore {
         'community-posts', 'community-post-likes', 'community-poll-votes',
         'community-reports', 'groups', 'groupInvites', 'users', 'bag',
         'consumable-product', 'feed-content', 'feed-rotation-runs', 'weekend-briefing-runs',
-        'route-draw-quota'
+        'route-draw-quota', 'community-push-events'
       ];
     }
 

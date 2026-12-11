@@ -183,6 +183,7 @@
     "packing": "여행 패킹 알림",
     "useless": "사용 여부 기록 알림",
     "reengage": "여행 추천 알림",
+    "community": "커뮤니티 알림",
     "notice": "공지 알림",
     "reminder": {
       "packingTitle": "{{name}} 여행 하루 전!",

@@ -183,6 +183,7 @@
     "packing": "Trip packing reminders",
     "useless": "Gear-use reminders",
     "reengage": "Trip suggestions",
+    "community": "Community activity",
     "notice": "Announcements",
     "reminder": {
       "packingTitle": "Your trip to {{name}} is tomorrow!",

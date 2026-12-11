@@ -25,6 +25,8 @@ type NotificationSettings = {
   useless: boolean;
   // 여행 추천 알림(NT-7 다음 여행 계획 · NT-8 주말 박지 추천)
   reengage: boolean;
+  // 커뮤니티 댓글·답글 알림(NT-14 원격). 저장값에 키가 없으면 ON.
+  community: boolean;
   notice: boolean;
 };
 
@@ -128,6 +130,7 @@ const DEFAULT_SETTINGS: NotificationSettings = {
   packing: true,
   useless: true,
   reengage: true,
+  community: true,
   notice: true,
 };
 
@@ -702,6 +705,19 @@ class NotificationManager {
     }
   }
 
+  public async setCommunityEnabled(value: boolean): Promise<void> {
+    if (!this.enabled) {
+      return;
+    }
+
+    this.settings = { ...this.settings, community: value };
+
+    await this.saveSettings();
+
+    // 토큰 문서의 communityEnabled가 이 토글을 미러한다(NT-12·NT-14).
+    await this.getPushTokenRegistrar()?.register();
+  }
+
   public async setReengageEnabled(value: boolean): Promise<void> {
     if (!this.enabled) {
       return;
@@ -773,6 +789,15 @@ class NotificationManager {
         await this.settingsReady;
 
         return this.settings.reengage;
+      },
+      isCommunityToggleOn: async () => {
+        if (!this.settingsReady) {
+          void this.initialize();
+        }
+
+        await this.settingsReady;
+
+        return this.settings.community;
       },
       getLocale: () => app.getL10n().language,
       getAppVersion: () => getAppVersionInfo().version || null,

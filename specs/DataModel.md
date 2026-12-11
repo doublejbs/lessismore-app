@@ -102,6 +102,7 @@
 | `users/{uid}/blocked-users/{blockedUid}` | 내가 차단한 사용자 (DM-38) `[제안]` | UGC 목록 필터·차단 해제 ([Community.md](Community.md) CM-17) |
 | `users/{uid}/push-tokens/{tokenId}` | 사용자 푸시 토큰 (DM-34) `[제안]` | 주말 날씨 브리핑·커뮤니티 댓글 알림 ([Notification.md](Notification.md) NT-11·NT-12·NT-14) |
 | `config/weekendBriefing` · `weekend-briefing-runs/{weekId}` | 브리핑 설정·실행 기록 — 함수 전용 (DM-35) `[제안]` | 운영 확인 |
+| `community-push-events/{eventId}` | 커뮤니티 댓글 알림 중복 발송 방지 선점 문서(`postId`·`commentId`·`createdAt`) — 함수 전용, 클라이언트 읽기·쓰기 금지 (NT-14) | 운영 확인 |
 | `groups/{groupId}/routes/{routeId}` | 그룹 코스(GPX) 요약 (DM-29) `[제안]` | 그룹 지도·코스 목록 |
 | `users/{uid}/groups/{groupId}` | 내가 속한 그룹 역인덱스 (DM-29) `[제안]` | 그룹 목록 조회 |
 | `subscriptions/{uid}` | 광고 제거 구독 서버 기록, 웹훅 함수만 씀 (DM-31) `[제안]` | 운영·통계 ([Subscription.md](Subscription.md)) |

@@ -26,6 +26,8 @@ type PushTokenRegistrarDependencies = {
   isPermissionGranted: () => Promise<boolean>;
   // `여행 추천 알림` 토글(NT-6) 값. 설정 로드가 끝난 값을 돌려줘야 한다.
   isBriefingToggleOn: () => Promise<boolean>;
+  // `커뮤니티 알림` 토글(NT-6·NT-14) 값. 설정 로드가 끝난 값을 돌려줘야 한다.
+  isCommunityToggleOn: () => Promise<boolean>;
   getLocale: () => string | null;
   getAppVersion: () => string | null;
 };
@@ -37,6 +39,14 @@ type StoredRegistration = {
   registeredAt: number;
   // 마지막으로 쓴 briefingEnabled. 값이 바뀌면 재확인 상한·중복 묶음을 건너뛰고 바로 쓴다.
   briefingEnabled?: boolean;
+  // 마지막으로 쓴 communityEnabled. briefingEnabled와 같은 규칙(NT-14).
+  communityEnabled?: boolean;
+};
+
+// 토큰 문서에 미러하는 수신 가능 플래그(DM-34) — 각 토글 ON ∧ OS 권한 허용.
+type PushTokenFlags = {
+  briefingEnabled: boolean;
+  communityEnabled: boolean;
 };
 
 const REGISTRATION_STORAGE_KEY = 'notification-push-token-registration';
@@ -76,6 +86,9 @@ const parseStoredRegistration = (raw: unknown): StoredRegistration | null => {
     registeredAt: value.registeredAt as number,
     ...(typeof value.briefingEnabled === 'boolean'
       ? { briefingEnabled: value.briefingEnabled }
+      : {}),
+    ...(typeof value.communityEnabled === 'boolean'
+      ? { communityEnabled: value.communityEnabled }
       : {}),
   };
 };
@@ -138,8 +151,8 @@ class PushTokenRegistrar {
         stored.userId === this.dependencies.login.getUserId() &&
         Date.now() - stored.registeredAt < FOREGROUND_RECHECK_INTERVAL_MS;
 
-      // 권한·토글이 바뀌어 briefingEnabled가 달라졌으면 하루 상한을 건너뛰고 바로 쓴다.
-      if (isRecent && !(await this.isBriefingChanged(stored))) {
+      // 권한·토글이 바뀌어 briefingEnabled·communityEnabled가 달라졌으면 하루 상한을 건너뛰고 바로 쓴다.
+      if (isRecent && !(await this.isFlagsChanged(stored))) {
         return;
       }
 
@@ -197,7 +210,7 @@ class PushTokenRegistrar {
     const stored = await this.loadRegistration();
     const hasRegistration = stored !== null && stored.userId === userId;
 
-    // 권한이 없으면 새로 등록하지 않는다. 이미 등록된 기기면 briefingEnabled=false로 갱신한다(문서는 남긴다).
+    // 권한이 없으면 새로 등록하지 않는다. 이미 등록된 기기면 briefingEnabled·communityEnabled=false로 갱신한다(문서는 남긴다).
     if (!permissionGranted && !hasRegistration) {
       return;
     }
@@ -209,16 +222,15 @@ class PushTokenRegistrar {
     }
 
     const tokenId = getPushTokenId(token);
-    const briefingEnabled =
-      permissionGranted && (await this.dependencies.isBriefingToggleOn());
-    const record = this.buildRecord(token, briefingEnabled);
+    const flags = await this.resolveFlags(permissionGranted);
+    const record = this.buildRecord(token, flags);
     const writeKey = JSON.stringify([userId, tokenId, record]);
     const now = Date.now();
-    const isBriefingChanged =
-      hasRegistration && stored.briefingEnabled !== briefingEnabled;
+    const isFlagsChanged =
+      hasRegistration && this.isFlagsDifferent(stored, flags);
 
     if (
-      !isBriefingChanged &&
+      !isFlagsChanged &&
       this.lastWrite &&
       this.lastWrite.key === writeKey &&
       now - this.lastWrite.at < SAME_WRITE_DEDUPE_MS
@@ -238,7 +250,7 @@ class PushTokenRegistrar {
       userId,
       tokenId,
       registeredAt: now,
-      briefingEnabled,
+      ...flags,
     });
   }
 
@@ -299,28 +311,49 @@ class PushTokenRegistrar {
     return token ? getPushTokenId(token) : null;
   }
 
-  private async isBriefingChanged(
-    stored: StoredRegistration
-  ): Promise<boolean> {
-    const briefingEnabled =
-      (await this.dependencies.isPermissionGranted()) &&
-      (await this.dependencies.isBriefingToggleOn());
+  // 권한이 없으면 토글과 무관하게 모두 false(NT-12).
+  private async resolveFlags(
+    permissionGranted: boolean
+  ): Promise<PushTokenFlags> {
+    if (!permissionGranted) {
+      return { briefingEnabled: false, communityEnabled: false };
+    }
 
-    return stored.briefingEnabled !== briefingEnabled;
+    const briefingEnabled = await this.dependencies.isBriefingToggleOn();
+    const communityEnabled = await this.dependencies.isCommunityToggleOn();
+
+    return { briefingEnabled, communityEnabled };
+  }
+
+  // 기록에 값이 없으면(이 필드 이전 등록분) 달라진 것으로 본다 — 한 번 써서 필드를 채운다.
+  private isFlagsDifferent(
+    stored: StoredRegistration,
+    flags: PushTokenFlags
+  ): boolean {
+    return (
+      stored.briefingEnabled !== flags.briefingEnabled ||
+      stored.communityEnabled !== flags.communityEnabled
+    );
+  }
+
+  private async isFlagsChanged(stored: StoredRegistration): Promise<boolean> {
+    const flags = await this.resolveFlags(
+      await this.dependencies.isPermissionGranted()
+    );
+
+    return this.isFlagsDifferent(stored, flags);
   }
 
   // DM-34 필드 그대로. 모르는 값은 undefined로 두지 않고 필드째 뺀다.
-  private buildRecord(
-    token: string,
-    briefingEnabled: boolean
-  ): PushTokenRecord {
+  private buildRecord(token: string, flags: PushTokenFlags): PushTokenRecord {
     const locale = this.dependencies.getLocale();
     const appVersion = this.dependencies.getAppVersion();
 
     return {
       token,
       platform: this.dependencies.platform,
-      briefingEnabled,
+      briefingEnabled: flags.briefingEnabled,
+      communityEnabled: flags.communityEnabled,
       ...(locale ? { locale } : {}),
       ...(appVersion ? { appVersion } : {}),
     };
