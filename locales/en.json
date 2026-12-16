@@ -1989,7 +1989,9 @@
       "loadMore": "Load more",
       "filterSeason": "Season",
       "filterNights": "Nights",
-      "filterWeight": "Total weight"
+      "filterWeight": "Total weight",
+      "compositionMore_one": "+{{count}} more",
+      "compositionMore_other": "+{{count}} more"
     },
     "consent": {
       "title": "Share your trips to explore other people's trips",

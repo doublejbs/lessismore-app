@@ -1955,7 +1955,8 @@
       "loadMore": "さらに読み込む",
       "filterSeason": "季節",
       "filterNights": "泊数",
-      "filterWeight": "総重量"
+      "filterWeight": "総重量",
+      "compositionMore_other": "ほか{{count}}個"
     },
     "consent": {
       "title": "自分の旅行を共有すると、ほかの人の旅行を探せます",

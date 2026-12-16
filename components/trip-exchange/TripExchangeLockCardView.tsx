@@ -1,5 +1,5 @@
 import { FC } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import { useRouter } from 'expo-router';
 import PretendardText from '@/components/PretendardText';
@@ -14,13 +14,19 @@ interface Props {
   consentStore: TripExchangeConsentStore;
   // 자격 미달 안내의 `여행 만들기`(TX-3).
   onCreateTrip: () => void;
+  // 흐린 행 위에 겹칠 때(TX-12) 기본 위 여백을 지우는 등 자리 조정용.
+  style?: StyleProp<ViewStyle>;
 }
 
 /**
  * 미리 보기 아래 잠금 카드(TX-12). 동의 전 → 안내 + `공유하고 전체 보기`(라임 — 이 화면의 주 액션),
  * 동의했지만 자격 미달 → TX-3 안내. 면은 연회색 채움 + 모서리 12, 그림자 없음(HM-8).
  */
-const TripExchangeLockCardView: FC<Props> = ({ consentStore, onCreateTrip }) => {
+const TripExchangeLockCardView: FC<Props> = ({
+  consentStore,
+  onCreateTrip,
+  style,
+}) => {
   const router = useRouter();
   const l10n = app.getL10n();
 
@@ -40,7 +46,7 @@ const TripExchangeLockCardView: FC<Props> = ({ consentStore, onCreateTrip }) => 
 
   if (consentStore.isActive()) {
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, style]}>
         <TripExchangeEligibilityView
           consentStore={consentStore}
           onCreateTrip={onCreateTrip}
@@ -50,7 +56,7 @@ const TripExchangeLockCardView: FC<Props> = ({ consentStore, onCreateTrip }) => 
   }
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, style]}>
       <PretendardText weight='medium' style={styles.title}>
         {l10n.t('tripExchange.preview.lockTitle')}
       </PretendardText>

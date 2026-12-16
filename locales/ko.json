@@ -1955,7 +1955,8 @@
       "loadMore": "더 불러오기",
       "filterSeason": "계절",
       "filterNights": "박수",
-      "filterWeight": "총 무게"
+      "filterWeight": "총 무게",
+      "compositionMore_other": "외 {{count}}개"
     },
     "consent": {
       "title": "내 여행을 공유하면 다른 사람 여행을 찾아볼 수 있어요",

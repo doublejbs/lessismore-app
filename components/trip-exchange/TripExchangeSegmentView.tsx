@@ -62,12 +62,13 @@ const TripExchangeSegmentView: FC<Props> = ({
     <TripExchangePreviewView
       preview={preview}
       bottomInset={bottomInset}
-      lockCard={
+      renderLockCard={overlaid => (
         <TripExchangeLockCardView
           consentStore={consentStore}
           onCreateTrip={onCreateTrip}
+          style={overlaid ? styles.overlaidLockCard : undefined}
         />
-      }
+      )}
     />
   );
 };
@@ -75,6 +76,10 @@ const TripExchangeSegmentView: FC<Props> = ({
 const styles = StyleSheet.create({
   loading: {
     marginTop: AcgLayout.emptyStateTop,
+  },
+  // 흐린 행 위에 겹친 잠금 카드는 가운데 정렬이라 기본 위 여백을 지운다(TX-12).
+  overlaidLockCard: {
+    marginTop: 0,
   },
   offlineText: {
     ...AcgType.body,

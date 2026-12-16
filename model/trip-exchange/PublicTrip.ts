@@ -26,6 +26,21 @@ const BASE_CATEGORIES: string[] = [
   GearFilter.Mat,
 ];
 
+// 목록 행 구성 줄(TX-4)에서 먼저 고르는 핵심 장비 그룹과 그 순서 — 텐트·침낭·매트·배낭.
+const COMPOSITION_CORE_GROUPS: GearFilter[] = [
+  GearFilter.Tent,
+  GearFilter.SleepingBag,
+  GearFilter.Mat,
+  GearFilter.Backpack,
+];
+
+// 핵심 그룹이면 그 순서, 아니면 그 뒤 한 순위로 묶는다.
+const getCompositionRank = (gear: PublicTripGear) => {
+  const index = COMPOSITION_CORE_GROUPS.indexOf(gear.getGroupCategory());
+
+  return index === -1 ? COMPOSITION_CORE_GROUPS.length : index;
+};
+
 const toOptionalText = (value: unknown) => {
   return typeof value === 'string' && value !== '' ? value : null;
 };
@@ -168,6 +183,43 @@ class PublicTrip {
       this.getNightsLabel(),
       this.ownerName,
     ].filter(Boolean);
+  }
+
+  /**
+   * 목록 행 구성 줄(TX-4)에 이름을 보일 장비 — 핵심 장비(텐트·침낭·매트·배낭, 세분 카테고리는
+   * 1차 그룹으로 묶는다) 먼저, 같은 순위 안에서는 무거운 순으로 최대 `limit`개.
+   * 표시 이름이 비어 있는 장비는 고르지 않는다.
+   */
+  public getCompositionGears(limit: number): PublicTripGear[] {
+    return this.getNamedGears()
+      .map((gear, index) => ({ gear, index, rank: getCompositionRank(gear) }))
+      .sort((left, right) => {
+        if (left.rank !== right.rank) {
+          return left.rank - right.rank;
+        }
+
+        if (left.gear.getWeight() !== right.gear.getWeight()) {
+          return right.gear.getWeight() - left.gear.getWeight();
+        }
+
+        return left.index - right.index;
+      })
+      .slice(0, Math.max(0, limit))
+      .map(entry => entry.gear);
+  }
+
+  // 구성 줄의 `외 N개` — 전체 장비 수에서 이름을 보인 장비를 뺀 나머지(TX-4).
+  public getCompositionRemainingCount(limit: number): number {
+    const shownCount = Math.min(
+      Math.max(0, limit),
+      this.getNamedGears().length
+    );
+
+    return this.gears.length - shownCount;
+  }
+
+  private getNamedGears(): PublicTripGear[] {
+    return this.gears.filter(gear => gear.getDisplayName().trim() !== '');
   }
 
   // 카테고리별 무게 분해 — 보는 쪽이 장비 목록으로 계산한다(TX-1).
