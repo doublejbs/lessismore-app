@@ -40,6 +40,11 @@ class TripExchangeDispatcher {
     return await this.store.countTrips(filter);
   }
 
+  // 미리 보기 잠금 카드의 전체 공유 여행 수(TX-12) — 앱 세션 동안 캐시된다(TripExchangeStore).
+  public async getTotalTripCount() {
+    return await this.store.getTotalTripCount();
+  }
+
   public async getGearPage(
     gearId: string,
     cursor: PublicTripCursor | null

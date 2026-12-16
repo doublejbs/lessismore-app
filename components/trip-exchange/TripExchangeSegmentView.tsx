@@ -66,6 +66,7 @@ const TripExchangeSegmentView: FC<Props> = ({
         <TripExchangeLockCardView
           consentStore={consentStore}
           onCreateTrip={onCreateTrip}
+          totalCount={preview.getTotalCount()}
           style={overlaid ? styles.overlaidLockCard : undefined}
         />
       )}

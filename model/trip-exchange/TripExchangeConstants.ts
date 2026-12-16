@@ -16,8 +16,15 @@ export const HOME_TRIP_EXCHANGE_SIZE = 3;
 // 목록 행 구성 줄(TX-4)에 이름을 보일 최대 장비 수 — 나머지는 `외 N개`.
 export const TRIP_EXCHANGE_COMPOSITION_LIMIT = 3;
 
-// 미리 보기(TX-12)에서 첫 행 아래 흐리게 깔 최대 행 수.
+// 미리 보기(TX-12)에서 맛보기 카드 아래 흐리게 깔 최대 행 수.
 export const TRIP_EXCHANGE_PREVIEW_BLURRED_SIZE = 4;
+
+// 미리 보기 맛보기 카드(TX-12)에 또렷하게 보일 장비 행 수와, 그 아래 흰색으로 페이드되는 행 수.
+export const TRIP_EXCHANGE_TEASER_GEAR_SIZE = 4;
+export const TRIP_EXCHANGE_TEASER_FADED_GEAR_SIZE = 2;
+
+// 잠금 카드에 전체 개수를 말하는 최소 값(TX-12) — 서버 집계 근사치라 작을 때는 개수 없이 쓴다.
+export const TRIP_EXCHANGE_LOCK_COUNT_MIN = 10;
 
 // 공유 대상 여행의 최소 장비 수(TX-1·TX-3). 자격 판단은 서버가 하고, 앱은 안내 문구에만 쓴다.
 export const TRIP_EXCHANGE_MIN_GEAR_COUNT = 5;

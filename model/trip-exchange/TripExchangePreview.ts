@@ -15,6 +15,8 @@ class TripExchangePreview {
   private loading = false;
   private loaded = false;
   private failed = false;
+  // 잠금 카드 문구의 전체 공유 여행 수(TX-12). 모르면(읽기 전·실패) null — 개수 없는 문구를 쓴다.
+  private totalCount: number | null = null;
   // 새로고침이 겹치면 앞선 요청 결과를 버린다.
   private requestVersion = 0;
 
@@ -65,6 +67,23 @@ class TripExchangePreview {
     }
   }
 
+  /**
+   * 전체 공유 여행 수를 센다(TX-12 잠금 카드). 홈 섹션은 쓰지 않으므로 `load`와 따로 부른다.
+   * 실패해도 미리 보기는 그대로 두고 개수만 비운다.
+   */
+  public async loadTotalCount() {
+    try {
+      this.setTotalCount(await this.dispatcher.getTotalTripCount());
+    } catch (error) {
+      console.warn('공유 여행 수 조회 실패:', error); // l10n-ignore: 개발자 로그
+      this.setTotalCount(null);
+    }
+  }
+
+  public getTotalCount() {
+    return this.totalCount;
+  }
+
   // 거른 뒤 앞에서부터 `size`개(기본 5 — TX-12, 홈은 3 — HM-18).
   public getTrips(size = TRIP_EXCHANGE_PREVIEW_SIZE) {
     return this.rawTrips
@@ -98,6 +117,10 @@ class TripExchangePreview {
 
   private setFailed(value: boolean) {
     this.failed = value;
+  }
+
+  private setTotalCount(value: number | null) {
+    this.totalCount = value;
   }
 }
 

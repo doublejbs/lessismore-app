@@ -42,6 +42,8 @@ class TripExchangeStore {
   // 미리 보기(TX-12) 조회 결과 — 홈 섹션과 둘러보기가 앱 세션 동안 같은 결과를 나눠 쓴다.
   // 진행 중인 요청도 이 약속 하나라 동시에 불러도 한 번만 읽는다. 실패하면 비워 다음에 다시 읽는다.
   private previewRequest: Promise<PublicTrip[]> | null = null;
+  // 미리 보기 잠금 카드의 전체 공유 여행 수(TX-12) — 같은 방식으로 앱 세션 동안 한 번만 센다.
+  private totalCountRequest: Promise<number> | null = null;
 
   public constructor(private readonly firebase: Firebase) {}
 
@@ -62,6 +64,29 @@ class TripExchangeStore {
     }
 
     return await this.previewRequest;
+  }
+
+  /**
+   * 조건 없는 전체 공유 여행 수(TX-12 잠금 카드). 숨김·내 여행·차단 사용자까지 센 서버 값이라
+   * 근사치다. 앱 세션 동안 캐시하고, 실패하면 비워 다음에 다시 센다.
+   */
+  public async getTotalTripCount(): Promise<number> {
+    if (!this.totalCountRequest) {
+      const request = this.countTrips({
+        season: null,
+        nightsBucket: null,
+        maxWeight: null,
+      });
+
+      this.totalCountRequest = request;
+      request.catch(() => {
+        if (this.totalCountRequest === request) {
+          this.totalCountRequest = null;
+        }
+      });
+    }
+
+    return await this.totalCountRequest;
   }
 
   // 목록(TX-4) — 무게 조건이 있으면 가벼운 순, 없으면 최근 공유순.

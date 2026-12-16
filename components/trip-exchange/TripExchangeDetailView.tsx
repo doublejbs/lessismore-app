@@ -35,6 +35,7 @@ import TripExchangeHeaderView, {
   TRIP_EXCHANGE_IOS_EDGES,
 } from './TripExchangeHeaderView';
 import TripExchangeSummaryView from './TripExchangeSummaryView';
+import TripExchangeTripHeadView from './TripExchangeTripHeadView';
 
 interface Props {
   detail: TripExchangeDetail;
@@ -56,7 +57,6 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
   const [showReportSheet, setShowReportSheet] = useState(false);
   const trip = detail.getTrip();
   const isUnavailable = detail.isUnavailable();
-  const separator = l10n.t('common.metaSeparator');
 
   const handlePressGear = (gear: PublicTripGear) => {
     router.push({
@@ -199,8 +199,6 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
       );
     }
 
-    const campSpotName = trip.getCampSpotName();
-
     return (
       <ScrollView
         style={styles.scroll}
@@ -213,24 +211,7 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
         contentInsetAdjustmentBehavior='automatic'
         showsVerticalScrollIndicator={false}
       >
-        <PretendardText weight='semibold' style={styles.title}>
-          {trip.getName()}
-        </PretendardText>
-        <PretendardText style={styles.meta}>
-          {trip.getDetailMetaParts().join(separator)}
-        </PretendardText>
-        {campSpotName ? (
-          <View
-            style={styles.campSpot}
-            accessible
-            accessibilityLabel={`${l10n.t('tripExchange.detail.campSpotLabel')}, ${campSpotName}`}
-          >
-            <Ionicons name='location-outline' size={16} color={Acg.textMuted} />
-            <PretendardText style={styles.meta} numberOfLines={1}>
-              {campSpotName}
-            </PretendardText>
-          </View>
-        ) : null}
+        <TripExchangeTripHeadView trip={trip} />
         <TripExchangeSummaryView trip={trip} />
         <View style={styles.gearSection}>
           <AcgSectionHeaderView
@@ -317,20 +298,6 @@ const styles = StyleSheet.create({
     ...AcgType.body,
     color: Acg.textMuted,
     textAlign: 'center',
-  },
-  title: {
-    ...AcgType.screenTitle,
-    color: Acg.ink,
-  },
-  meta: {
-    ...AcgType.rowSubtitle,
-    color: Acg.textMuted,
-    marginTop: 4,
-  },
-  campSpot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
   },
   gearSection: {
     marginTop: AcgLayout.section,

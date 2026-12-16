@@ -9,9 +9,11 @@ import {
   View,
 } from 'react-native';
 import { BlurTargetView, BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { observer } from 'mobx-react-lite';
 import { useRouter } from 'expo-router';
 import PretendardText from '@/components/PretendardText';
+import AcgSectionHeaderView from '@/components/acg/AcgSectionHeaderView';
 import {
   Acg,
   AcgLayout,
@@ -24,6 +26,7 @@ import { TRIP_EXCHANGE_PREVIEW_BLURRED_SIZE } from '@/model/trip-exchange/TripEx
 import TripExchangeDetailSource from '@/model/trip-exchange/TripExchangeDetailSource';
 import TripExchangePreview from '@/model/trip-exchange/TripExchangePreview';
 import app from '@/model/app/App';
+import TripExchangePreviewTeaserView from './TripExchangePreviewTeaserView';
 import TripExchangeTripRowView from './TripExchangeTripRowView';
 
 interface Props {
@@ -40,11 +43,14 @@ interface Props {
 // 흐린 행의 글자가 읽히지 않을 만큼의 블러 세기(TX-12).
 const BLUR_INTENSITY = 22;
 const ANDROID_BLUR_REDUCTION_FACTOR = 1.5;
+// 흐린 목록 위쪽 가장자리 페이드 높이 — 흰 지면에서 블러로 경계선 없이 넘어간다(TX-12 원칙 2).
+const TOP_FADE_HEIGHT = 48;
 
 /**
- * `둘러보기` 미리 보기(TX-12) — 동의 + 자격이 없을 때. 첫 행만 또렷하게, 나머지(최대 4)는 블러로
- * 흐리게 깔고 그 위에 잠금 카드를 겹친다. 흐린 행은 누를 수 없고 스크린 리더에서도 숨긴다.
- * 여행이 1개면 첫 행 + 잠금 카드, 0개면 빈 문구 + 잠금 카드(먼저 공유할 이유).
+ * `둘러보기` 미리 보기(TX-12) — 동의 + 자격이 없을 때. 첫 여행은 상세 맛보기 카드로 또렷하게,
+ * 나머지(최대 4)는 `다른 여행` 아래 블러로 흐리게 깔고(위 가장자리는 흰색에서 페이드) 그 위에 잠금
+ * 카드를 또렷하게 겹친다. 흐린 행은 누를 수 없고 스크린 리더에서도 숨긴다.
+ * 여행이 1개면 맛보기 카드 + 잠금 카드, 0개면 빈 문구 + 잠금 카드(먼저 공유할 이유).
  * 조건 칩은 두지 않는다(누를 수 없는 칩을 두지 않는다).
  */
 const TripExchangePreviewView: FC<Props> = ({
@@ -62,6 +68,8 @@ const TripExchangePreviewView: FC<Props> = ({
 
   useEffect(() => {
     void preview.load();
+    // 잠금 카드 문구의 실제 개수(TX-12 원칙 4) — 세션 동안 한 번만 센다.
+    void preview.loadTotalCount();
   }, [preview]);
 
   const handlePressTrip = (trip: PublicTrip) => {
@@ -99,31 +107,41 @@ const TripExchangePreviewView: FC<Props> = ({
 
   const renderLockedTrips = (lockedTrips: PublicTrip[]) => {
     return (
-      <View
-        style={[
-          styles.lockedArea,
-          { minHeight: lockCardHeight + AcgLayout.section * 2 },
-        ]}
-      >
-        <BlurTargetView
-          ref={blurTargetRef}
-          pointerEvents='none'
-          accessibilityElementsHidden
-          importantForAccessibility='no-hide-descendants'
+      <View style={styles.lockedSection}>
+        <AcgSectionHeaderView
+          title={l10n.t('tripExchange.preview.otherTrips')}
+        />
+        <View
+          style={[
+            styles.lockedArea,
+            { minHeight: lockCardHeight + AcgLayout.section * 2 },
+          ]}
         >
-          {lockedTrips.map(trip => (
-            <TripExchangeTripRowView
-              key={trip.getId()}
-              trip={trip}
-              divided
-              onPress={handlePressTrip}
-              disabled
-            />
-          ))}
-        </BlurTargetView>
-        {renderVeil()}
-        <View style={styles.lockOverlay} pointerEvents='box-none'>
-          <View onLayout={handleLockCardLayout}>{renderLockCard(true)}</View>
+          <BlurTargetView
+            ref={blurTargetRef}
+            pointerEvents='none'
+            accessibilityElementsHidden
+            importantForAccessibility='no-hide-descendants'
+          >
+            {lockedTrips.map((trip, index) => (
+              <TripExchangeTripRowView
+                key={trip.getId()}
+                trip={trip}
+                divided={index > 0}
+                onPress={handlePressTrip}
+                disabled
+              />
+            ))}
+          </BlurTargetView>
+          {renderVeil()}
+          <LinearGradient
+            colors={[Acg.paper, Acg.paperClear]}
+            style={styles.topFade}
+            pointerEvents='none'
+          />
+          <View style={styles.lockOverlay} pointerEvents='box-none'>
+            <View onLayout={handleLockCardLayout}>{renderLockCard(true)}</View>
+          </View>
         </View>
       </View>
     );
@@ -164,15 +182,11 @@ const TripExchangePreviewView: FC<Props> = ({
     }
 
     return (
-      <TripExchangeTripRowView
-        trip={trips[0]}
-        divided={false}
-        onPress={handlePressTrip}
-      />
+      <TripExchangePreviewTeaserView trip={trips[0]} onPress={handlePressTrip} />
     );
   };
 
-  // 첫 행 아래 흐리게 깔 행. 없으면(로딩·실패·0~1개) 잠금 카드를 그냥 아래에 둔다.
+  // 맛보기 카드 아래 흐리게 깔 행. 없으면(로딩·실패·0~1개) 잠금 카드를 그냥 아래에 둔다.
   const lockedTrips =
     preview.isFailed() || (!preview.isLoaded() && preview.isLoading())
       ? []
@@ -200,8 +214,18 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
   },
+  lockedSection: {
+    marginTop: AcgLayout.section,
+  },
   lockedArea: {
     overflow: 'hidden',
+  },
+  topFade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: TOP_FADE_HEIGHT,
   },
   // 잠금 카드를 흐린 자리 가운데에 겹친다.
   lockOverlay: {

@@ -104,6 +104,8 @@ export const Acg = {
   heroCardFill: 'rgba(255,255,255,0.86)',
   // 흐리게 가린 미리 보기 행(TX-12) 위 덮개 — 웹은 `expo-blur` 블러 대신 이 반투명 흰 면만 얹는다.
   veilFill: 'rgba(255,255,255,0.86)',
+  // 지면색으로 녹아드는 페이드의 투명 끝(TX-12 맛보기 카드·흐린 목록 가장자리 — expo-linear-gradient).
+  paperClear: 'rgba(255,255,255,0)',
   // 유리 광택 — CSS inset 그림자를 RN에서 낼 수 없어 헤어라인 테두리로 근사한다.
   glassStroke: 'rgba(255,255,255,0.9)',
   line: 'rgba(26,26,26,0.24)', // 섹션 경계

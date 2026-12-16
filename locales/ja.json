@@ -1976,7 +1976,11 @@
     },
     "preview": {
       "lockTitle": "自分の旅行を共有すると、季節・泊数・重量ですべての旅行を探せます",
-      "unlock": "共有してすべて見る"
+      "unlock": "共有してすべて見る",
+      "lockTitleCount_other": "共有された{{count}}件の旅行を季節・泊数・重量で探せます",
+      "otherTrips": "ほかの旅行",
+      "viewAllGears_other": "ギア{{count}}個をすべて見る",
+      "teaserHint": "旅行の詳細を見ます"
     },
     "eligibility": {
       "title_other": "1つの旅行にギアを{{count}}個以上入れると、ほかの人の旅行を探せます",

@@ -7,6 +7,7 @@ import FloatingPillButton from '@/components/FloatingPillButton';
 import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import TripExchangeConsentStore from '@/model/store/TripExchangeConsentStore';
 import TripExchangeConsentSource from '@/model/trip-exchange/TripExchangeConsentSource';
+import { TRIP_EXCHANGE_LOCK_COUNT_MIN } from '@/model/trip-exchange/TripExchangeConstants';
 import app from '@/model/app/App';
 import TripExchangeEligibilityView from './TripExchangeEligibilityView';
 
@@ -14,6 +15,11 @@ interface Props {
   consentStore: TripExchangeConsentStore;
   // 자격 미달 안내의 `여행 만들기`(TX-3).
   onCreateTrip: () => void;
+  /**
+   * 전체 공유 여행 수(서버 집계 근사치, TX-12). 모르거나 `TRIP_EXCHANGE_LOCK_COUNT_MIN` 미만이면
+   * 개수 없는 문구를 쓴다 — 실제 값만 말한다(원칙 4).
+   */
+  totalCount: number | null;
   // 흐린 행 위에 겹칠 때(TX-12) 기본 위 여백을 지우는 등 자리 조정용.
   style?: StyleProp<ViewStyle>;
 }
@@ -25,6 +31,7 @@ interface Props {
 const TripExchangeLockCardView: FC<Props> = ({
   consentStore,
   onCreateTrip,
+  totalCount,
   style,
 }) => {
   const router = useRouter();
@@ -44,6 +51,11 @@ const TripExchangeLockCardView: FC<Props> = ({
     });
   };
 
+  const title =
+    totalCount !== null && totalCount >= TRIP_EXCHANGE_LOCK_COUNT_MIN
+      ? l10n.t('tripExchange.preview.lockTitleCount', { count: totalCount })
+      : l10n.t('tripExchange.preview.lockTitle');
+
   if (consentStore.isActive()) {
     return (
       <View style={[styles.card, style]}>
@@ -58,7 +70,7 @@ const TripExchangeLockCardView: FC<Props> = ({
   return (
     <View style={[styles.card, style]}>
       <PretendardText weight='medium' style={styles.title}>
-        {l10n.t('tripExchange.preview.lockTitle')}
+        {title}
       </PretendardText>
       <FloatingPillButton
         label={l10n.t('tripExchange.preview.unlock')}
