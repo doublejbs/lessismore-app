@@ -21,10 +21,8 @@ interface Props {
   bottomInset: number;
   // 아래는 여행 질문·댓글(TX-13)이 쓰는 선택 값 — 기본값은 커뮤니티 동작 그대로다.
   placeholder?: string;
-  autoFocus?: boolean;
-  // 값이 바뀔 때마다 입력란에 포커스를 준다(입력부가 열린 채 `답글 달기`를 누른 경우).
+  // 값이 바뀔 때마다 입력란에 포커스를 준다(`답글 달기`를 누른 경우).
   focusToken?: number;
-  onBlur?: () => void;
 }
 
 const COMPOSER_TOP_PADDING = 8;
@@ -35,9 +33,7 @@ const CommunityDetailCommentComposerView = observer(({
   detail,
   bottomInset,
   placeholder,
-  autoFocus = false,
   focusToken,
-  onBlur,
 }: Props) => {
   const { isKeyboardVisible } = useKeyboard();
   const inputRef = useRef<TextInput>(null);
@@ -81,8 +77,6 @@ const CommunityDetailCommentComposerView = observer(({
         <View style={styles.row}>
           <TextInput
             ref={inputRef}
-            autoFocus={autoFocus && loggedIn}
-            onBlur={onBlur}
             value={detail.getDraft()}
             onChangeText={value => detail.setDraft(value)}
             onFocus={() => { if (!loggedIn) { app.getLogInAlertManager()?.show(); } }}

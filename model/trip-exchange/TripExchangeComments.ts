@@ -23,8 +23,7 @@ import TripExchangeDispatcher from './TripExchangeDispatcher';
 
 /**
  * 여행 상세의 질문·댓글(TX-13). 문법·제약은 커뮤니티 댓글(CM-7)과 같다 — 1~1,000자, 답글 한 단계,
- * 오래된 순 20개씩, 수정 없음(v1). 입력부는 평소 닫혀 있고 `질문 남기기` 행·`답글 달기`로 연다 —
- * 열린 동안 상세는 하단 주 액션(복사)을 숨긴다(화면당 주 액션 하나).
+ * 오래된 순 20개씩, 수정 없음(v1). 입력부는 상세 하단에 항상 고정이다(커뮤니티 상세와 같다).
  */
 class TripExchangeComments implements CommentThread {
   private ownerId = '';
@@ -40,8 +39,7 @@ class TripExchangeComments implements CommentThread {
   private replyTarget: CommunityReplyTarget | null = null;
   private draft = '';
   private submitting = false;
-  private composerOpen = false;
-  // 입력부가 이미 열린 채 `답글 달기`를 누르면 입력란에 다시 포커스를 준다.
+  // `답글 달기`를 누를 때마다 올려 하단 입력란에 포커스를 준다.
   private focusToken = 0;
 
   public static from(dispatcher: TripExchangeDispatcher, bagId: string) {
@@ -134,36 +132,8 @@ class TripExchangeComments implements CommentThread {
     return this.bagId;
   }
 
-  public isComposerOpen() {
-    return this.composerOpen;
-  }
-
   public getFocusToken() {
     return this.focusToken;
-  }
-
-  // `질문 남기기` 행 — 비로그인이면 로그인 모달(TX-13).
-  public openComposer() {
-    if (!this.requireLogin()) {
-      return;
-    }
-
-    this.setComposerOpen(true);
-    this.setFocusToken(this.focusToken + 1);
-  }
-
-  // 키보드를 내렸는데 쓴 것이 없으면 입력부를 닫고 주 액션을 되돌린다.
-  public closeComposerIfEmpty() {
-    if (this.draft.trim() || this.submitting) {
-      return;
-    }
-
-    this.closeComposer();
-  }
-
-  public closeComposer() {
-    this.setComposerOpen(false);
-    this.setReplyTarget(null);
   }
 
   public startReply(comment: CommunityComment) {
@@ -176,7 +146,6 @@ class TripExchangeComments implements CommentThread {
       mentionedUserId: comment.getAuthorId(),
       mentionedUserName: comment.getAuthorName(),
     });
-    this.setComposerOpen(true);
     this.setFocusToken(this.focusToken + 1);
   }
 
@@ -253,7 +222,7 @@ class TripExchangeComments implements CommentThread {
       );
       this.setCountDelta(this.countDelta + 1);
       this.setDraft('');
-      this.closeComposer();
+      this.setReplyTarget(null);
       app.getAnalyticsManager()?.logEvent('trip_exchange_comment_create', {
         is_reply: Boolean(parentId),
         is_owner: this.dispatcher.getUserId() === this.ownerId,
@@ -435,10 +404,6 @@ class TripExchangeComments implements CommentThread {
 
   private setSubmitting(value: boolean) {
     this.submitting = value;
-  }
-
-  private setComposerOpen(value: boolean) {
-    this.composerOpen = value;
   }
 
   private setFocusToken(value: number) {

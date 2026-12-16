@@ -1,7 +1,6 @@
-import { FC, useEffect, useState } from 'react';
+import { FC, useState } from 'react';
 import {
   ActivityIndicator,
-  Keyboard,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -25,7 +24,6 @@ import {
   AcgType,
   Color,
 } from '@/constants/DesignTokens';
-import { FLOATING_ACTION_HEIGHT } from '@/constants/FloatingAction';
 import { canBlockAuthor, getBlockMenuText } from '@/model/block/UserBlockFlow';
 import CommunityReportReason from '@/model/community/CommunityReportReason';
 import { CommunityReportTarget } from '@/model/community/CommunityData';
@@ -48,20 +46,20 @@ interface Props {
   detail: TripExchangeDetail;
 }
 
-// 하단 고정 주 액션의 바닥 여백. 세이프에어리어는 Layout이 이미 뺐다.
-const BOTTOM_ACTION_GAP = 16;
-// 스크롤 끝·토스트가 하단 고정 알약에 가리지 않게 둔다.
-const BOTTOM_SCROLL_PADDING = FLOATING_ACTION_HEIGHT + BOTTOM_ACTION_GAP * 2;
-// 질문 입력부(TX-13)가 열린 동안의 스크롤 끝 여백 — 답글 배너 + 입력 줄 + 위아래 여백(커뮤니티 상세와 같은 값).
-const COMPOSER_REPLY_BANNER_HEIGHT = 50;
+// 하단 고정 질문 입력부(TX-13) 높이 — 입력 줄 + 위(8)·아래(8+8) 여백. 세이프에어리어는 Layout이 이미 뺐다.
 const COMPOSER_INPUT_HEIGHT = 44;
 const COMPOSER_VERTICAL_PADDING = 8 * 3;
-const COMPOSER_SCROLL_PADDING =
-  COMPOSER_REPLY_BANNER_HEIGHT + COMPOSER_INPUT_HEIGHT + COMPOSER_VERTICAL_PADDING + BOTTOM_ACTION_GAP;
+const COMPOSER_HEIGHT = COMPOSER_INPUT_HEIGHT + COMPOSER_VERTICAL_PADDING;
+// 답글 대상 배너가 붙으면 입력부가 이만큼 커진다(커뮤니티 상세와 같은 값).
+const COMPOSER_REPLY_BANNER_HEIGHT = 50;
+// 스크롤 끝이 입력부에 가리지 않게 더 비우는 여유.
+const CONTENT_BOTTOM_EXTRA = 24;
+// 토스트를 입력부 위로 띄우는 간격.
+const TOAST_GAP = 16;
 
 /**
- * 여행 상세(TX-5) — 읽기 전용. 요약(총 무게·카테고리 분해) → 장비 목록, 하단 고정 `이 배낭 복사해서
- * 시작하기`(라임 알약, 화면당 하나). 편집·패킹·공유 액션은 없다.
+ * 여행 상세(TX-5) — 읽기 전용. 요약(총 무게·카테고리 분해) → 장비 목록 → `이 배낭 복사해서 시작하기`
+ * (라임 알약, 화면당 하나, 인라인) → 질문·댓글(TX-13). 하단 고정 자리는 질문 입력부가 쓴다.
  */
 const TripExchangeDetailView: FC<Props> = ({ detail }) => {
   const router = useRouter();
@@ -74,33 +72,16 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
   const trip = detail.getTrip();
   const isUnavailable = detail.isUnavailable();
   const comments = detail.getComments();
-  const isComposerOpen = comments.isComposerOpen();
   const { keyboardHeight } = useKeyboard();
-  const scrollBottomPadding = isComposerOpen
-    ? Math.max(BOTTOM_SCROLL_PADDING, COMPOSER_SCROLL_PADDING)
-    : BOTTOM_SCROLL_PADDING;
-  // 입력부가 열린 동안 토스트(작성 실패 등)는 키보드·입력부 위에 띄운다.
-  const toastBottom = isComposerOpen
-    ? keyboardHeight + COMPOSER_SCROLL_PADDING
-    : BOTTOM_SCROLL_PADDING;
-
-  // Android 뒤로 키로 키보드를 내리면 입력란 onBlur가 오지 않을 수 있다 — 키보드가 내려가면 빈 입력부를 닫는다.
-  useEffect(() => {
-    const subscription = Keyboard.addListener('keyboardDidHide', () => {
-      comments.closeComposerIfEmpty();
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, [comments]);
-
-  // 입력부를 닫으면(작성 완료·빈 채로 내림) 키보드도 내린다.
-  useEffect(() => {
-    if (!isComposerOpen) {
-      Keyboard.dismiss();
-    }
-  }, [isComposerOpen]);
+  const composerHeight =
+    COMPOSER_HEIGHT + (comments.getReplyTarget() ? COMPOSER_REPLY_BANNER_HEIGHT : 0);
+  // 사본이 있을 때만 입력부를 둔다 — 로딩·오류·`더 이상 공유되지 않는 여행`에서는 없다.
+  const canShowComposer =
+    detail.isInitialized() && !detail.isLoadFailed() && !isUnavailable && !!trip;
+  // 토스트(작성 실패 등)는 입력부 위로, 키보드가 열리면 키보드 + 입력부 위로 띄운다.
+  const toastBottom = canShowComposer
+    ? keyboardHeight + composerHeight + TOAST_GAP
+    : undefined;
 
   // 장비 행은 장비 상세로 간다(TX-5). 커스텀 장비 행은 누를 수 없어 여기 오지 않는다.
   const handlePressGear = (gear: PublicTripGear) => {
@@ -151,10 +132,6 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
   const handleCloseReportSheet = () => {
     setShowReportSheet(false);
     setCommentReportTarget(null);
-  };
-
-  const handleComposerBlur = () => {
-    comments.closeComposerIfEmpty();
   };
 
   const handleBlock = () => {
@@ -277,7 +254,8 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
         contentContainerStyle={[
           styles.content,
           {
-            paddingBottom: scrollBottomPadding,
+            paddingBottom:
+              COMPOSER_HEIGHT + COMPOSER_REPLY_BANNER_HEIGHT + CONTENT_BOTTOM_EXTRA,
           },
         ]}
         contentInsetAdjustmentBehavior='automatic'
@@ -304,6 +282,19 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
             />
           ))}
         </View>
+        {/* 주 액션(TX-9) — 장비 목록 바로 아래 인라인. 내 여행에는 없다(내 여행 복사는 BD-8). */}
+        {detail.canCopy() && (
+          <FloatingPillButton
+            label={
+              detail.isCopying()
+                ? l10n.t('tripExchange.copy.copying')
+                : l10n.t('tripExchange.detail.copy')
+            }
+            onPress={handleCopy}
+            disabled={detail.isCopying()}
+            style={styles.copyButton}
+          />
+        )}
         <TripExchangeCommentSectionView
           comments={comments}
           onReport={handleReportComment}
@@ -312,18 +303,11 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
     );
   };
 
-  const canShowComposer =
-    isComposerOpen &&
-    detail.isInitialized() &&
-    !detail.isLoadFailed() &&
-    !isUnavailable &&
-    !!trip;
-
   return (
     <Layout
       paddingHorizontal={0}
       edges={IS_IOS ? TRIP_EXCHANGE_IOS_EDGES : undefined}
-      toastBottom={toastBottom}
+      {...(toastBottom !== undefined ? { toastBottom } : {})}
     >
       {/* 여행 이름은 본문 제목이 주인공이라 내비 타이틀은 비운다(배낭 상세와 같은 관례). */}
       <TripExchangeHeaderView title='' right={menuButton} />
@@ -335,32 +319,17 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
         keyboardVerticalOffset={0}
       >
         <View style={styles.body}>{renderBody()}</View>
-        {/* 질문 입력부(TX-13) — 열린 동안 복사 주 액션을 숨긴다(화면당 주 액션 하나). 세이프에어리어는 Layout이 뺐다. */}
+        {/* 하단 고정 질문 입력부(TX-13) — 커뮤니티 상세와 같다. 비로그인이 누르면 로그인 모달.
+            세이프에어리어는 Layout이 이미 뺐다. */}
         {canShowComposer && (
           <CommunityDetailCommentComposerView
             detail={comments}
             bottomInset={0}
             placeholder={l10n.t('tripExchange.comment.placeholder')}
-            autoFocus
             focusToken={comments.getFocusToken()}
-            onBlur={handleComposerBlur}
           />
         )}
       </KeyboardAvoidingView>
-      {/* 내 여행에는 복사 액션을 두지 않는다(TX-5 — 내 여행 복사는 BD-8). */}
-      {detail.canCopy() && !isComposerOpen && (
-        <View style={styles.bottomBar}>
-          <FloatingPillButton
-            label={
-              detail.isCopying()
-                ? l10n.t('tripExchange.copy.copying')
-                : l10n.t('tripExchange.detail.copy')
-            }
-            onPress={handleCopy}
-            disabled={detail.isCopying()}
-          />
-        </View>
-      )}
       <BottomMenuModalView
         visible={showMenu}
         onClose={() => setShowMenu(false)}
@@ -417,11 +386,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bottomBar: {
-    position: 'absolute',
-    left: AcgLayout.screenPadding,
-    right: AcgLayout.screenPadding,
-    bottom: BOTTOM_ACTION_GAP,
+  // 스크롤 안에 놓인 알약이라 떠 있는 요소의 그림자는 뺀다(그림자는 플로팅에만).
+  copyButton: {
+    marginTop: AcgLayout.section,
+    boxShadow: [],
   },
 });
 

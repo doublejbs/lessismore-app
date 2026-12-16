@@ -1,6 +1,5 @@
 import { FC } from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import AcgSectionHeaderView from '@/components/acg/AcgSectionHeaderView';
@@ -8,8 +7,6 @@ import CommunityDetailCommentRowView from '@/components/community/detail/Communi
 import {
   Acg,
   AcgLayout,
-  AcgPillButton,
-  AcgRadius,
   AcgRow,
   AcgType,
   Spacing,
@@ -27,8 +24,7 @@ interface Props {
 
 /**
  * 질문·댓글 섹션(TX-13) — 장비 목록 아래. 행은 커뮤니티 댓글 행(CM-7)을 그대로 쓰고 수정만 숨긴다.
- * 입력은 스크롤 안에 두지 않는다 — 입력 모양의 `질문 남기기` 행을 누르면 키보드와 함께 하단 입력부가
- * 열린다(상세가 그동안 복사 주 액션을 숨긴다).
+ * 입력부는 섹션 안이 아니라 상세 하단에 고정된다(커뮤니티 상세와 같다).
  */
 const TripExchangeCommentSectionView: FC<Props> = ({ comments, onReport }) => {
   const l10n = app.getL10n();
@@ -37,12 +33,6 @@ const TripExchangeCommentSectionView: FC<Props> = ({ comments, onReport }) => {
     authorId: comments.getOwnerId(),
     label: l10n.t('tripExchange.comment.ownerLabel'),
   };
-  const placeholder = l10n.t('tripExchange.comment.placeholder');
-
-  const handlePressPrompt = () => {
-    comments.openComposer();
-  };
-
   const handleLoadMore = () => {
     void comments.loadMore();
   };
@@ -120,19 +110,6 @@ const TripExchangeCommentSectionView: FC<Props> = ({ comments, onReport }) => {
           </PretendardText>
         </TouchableOpacity>
       ) : null}
-      {/* 입력 모양의 누르는 행 — 실제 입력부는 하단에 키보드와 함께 열린다. */}
-      <TouchableOpacity
-        style={styles.prompt}
-        onPress={handlePressPrompt}
-        activeOpacity={0.7}
-        accessibilityRole='button'
-        accessibilityLabel={placeholder}
-      >
-        <PretendardText style={styles.promptText} numberOfLines={1}>
-          {placeholder}
-        </PretendardText>
-        <Ionicons name='chatbubble-outline' size={18} color={Acg.textMuted} />
-      </TouchableOpacity>
     </View>
   );
 };
@@ -173,22 +150,6 @@ const styles = StyleSheet.create({
   loadMoreLabel: {
     ...AcgType.control,
     color: Acg.ink,
-  },
-  prompt: {
-    marginTop: Spacing.item,
-    minHeight: 44,
-    paddingHorizontal: Spacing.item,
-    paddingVertical: AcgPillButton.paddingVertical,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: AcgRadius.chip,
-    backgroundColor: Acg.controlFill,
-  },
-  promptText: {
-    ...AcgType.control,
-    color: Acg.textMuted,
-    flex: 1,
   },
 });
 
