@@ -1,0 +1,21 @@
+// 여행 둘러보기(TripExchange.md · DM-39) 상수.
+
+// 동의한 공유 범위 버전(DM-39 `termsVersion`). 공유 범위가 바뀌면 올리고 다시 동의를 받는다(TX-2).
+export const TRIP_EXCHANGE_TERMS_VERSION = 1;
+
+// 목록 페이지 크기(TX-4 무한 스크롤).
+export const TRIP_EXCHANGE_PAGE_SIZE = 20;
+
+// 공유 대상 여행의 최소 장비 수(TX-1·TX-3). 자격 판단은 서버가 하고, 앱은 안내 문구에만 쓴다.
+export const TRIP_EXCHANGE_MIN_GEAR_COUNT = 5;
+
+// 숨김·내 여행·차단 사용자를 걸러 낸 뒤 페이지가 비면 다음 페이지를 이어 읽는 최대 횟수(TX-4).
+export const TRIP_EXCHANGE_MAX_EMPTY_PAGE_SKIPS = 5;
+
+// 총 무게 상한 조건(그램, TX-4) — `5kg 이하`·`8kg 이하`·`10kg 이하`·`12kg 이하`.
+export const TRIP_EXCHANGE_WEIGHT_LIMITS: readonly number[] = [
+  5000, 8000, 10000, 12000,
+];
+
+export const TRIP_EXCHANGE_CONSENTS_COLLECTION = 'trip-exchange-consents';
+export const PUBLIC_TRIPS_COLLECTION = 'public-trips';

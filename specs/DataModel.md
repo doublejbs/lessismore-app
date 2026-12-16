@@ -796,9 +796,9 @@
 | --- | --- | --- |
 | `community-post-likes/{userId}_{postId}` | `userId`, `postId`, `createdAt` | 문서 존재가 좋아요 상태. 생성·삭제와 게시글 `likeCount`를 원자적으로 갱신 |
 | `community-poll-votes/{postId}_{userId}` | `postId`, `userId`, `optionIds` (string[], 1개 이상; 단일 선택 투표는 항상 1개), `createdAt`, `updatedAt?` | 결정적 문서 ID로 계정당 한 문서. 생성 또는 `optionIds` 변경(update)과 선택지 카운트를 같은 트랜잭션에서 원자적으로 갱신하고, 삭제는 금지한다. **2026-09-05 `optionId`(string) → `optionIds`(배열)로 교체** — 기존 문서는 마이그레이션(`scripts/migrate-community-poll-votes.mjs`)으로 배열화한다. 변경 시 이전 선택지 `voteCount -1`·새 선택지 `+1`, `totalVoteCount`는 불변이다. `updatedAt`은 변경 시각(선택)이다. |
-| `community-reports/{reportId}` | `reporterId`, `targetType`, `targetPostId`, `targetCommentId?`, `targetAuthorId`, `reason`, `detail?`, `status`, `createdAt`, `resolvedAt?`, `resolvedBy?` | `targetType`: `post` / `comment` / `gear_comment` / `camp_review` / `user`; `reason`: `spam` / `harassment` / `sexual_violence` / `copyright` / `privacy` / `other` / `blocked`(`user` 전용, CM-17); `status`: `open` / `reviewing` / `actioned` / `dismissed`. 같은 `(reporterId, targetType, targetId)` 중복 생성 금지 |
+| `community-reports/{reportId}` | `reporterId`, `targetType`, `targetPostId`, `targetCommentId?`, `targetAuthorId`, `reason`, `detail?`, `status`, `createdAt`, `resolvedAt?`, `resolvedBy?` | `targetType`: `post` / `comment` / `gear_comment` / `camp_review` / `user` / `trip`(공개 배낭, TX-5); `reason`: `spam` / `harassment` / `sexual_violence` / `copyright` / `privacy` / `other` / `blocked`(`user` 전용, CM-17); `status`: `open` / `reviewing` / `actioned` / `dismissed`. 같은 `(reporterId, targetType, targetId)` 중복 생성 금지 |
 
-신고 문서 ID는 결정적으로 `{reporterId}_{targetType}_{targetId}`를 사용한다. 대상별 `targetId`·필드(2026-10-16): `post`는 게시글 id. `comment`·`gear_comment`는 댓글 id(Firestore 자동 생성 ID라 장비가 달라도 겹치지 않는다) — `gear_comment`는 `targetPostId`=장비 id·`targetCommentId`=댓글 id. `camp_review`는 `targetId`=`{박지 id}_{작성자 uid}`(후기 문서 id가 작성자 uid라 uid만 쓰면 같은 사람의 다른 박지 후기 신고가 중복으로 묻힌다)이고 `targetPostId`=박지 id·`targetCommentId`=작성자 uid. `user`는 `targetId`=차단 uid이고 `targetPostId`·`targetCommentId`에 차단한 자리(게시글·장비·박지 id와 댓글 id, 없으면 생략)를 남긴다 — 해제 후 같은 사람을 다시 차단해 결정적 ID 문서가 이미 있으면 `{reporterId}_user_{uid}_{epoch ms}`로 새 문서를 만들어 운영자에게 다시 알린다. `targetAuthorId`는 모두 대상 작성자 uid다(없으면 빈 문자열).
+신고 문서 ID는 결정적으로 `{reporterId}_{targetType}_{targetId}`를 사용한다. 대상별 `targetId`·필드(2026-10-16): `post`는 게시글 id. `comment`·`gear_comment`는 댓글 id(Firestore 자동 생성 ID라 장비가 달라도 겹치지 않는다) — `gear_comment`는 `targetPostId`=장비 id·`targetCommentId`=댓글 id. `camp_review`는 `targetId`=`{박지 id}_{작성자 uid}`(후기 문서 id가 작성자 uid라 uid만 쓰면 같은 사람의 다른 박지 후기 신고가 중복으로 묻힌다)이고 `targetPostId`=박지 id·`targetCommentId`=작성자 uid. `user`는 `targetId`=차단 uid이고 `targetPostId`·`targetCommentId`에 차단한 자리(게시글·장비·박지 id와 댓글 id, 없으면 생략)를 남긴다 — 해제 후 같은 사람을 다시 차단해 결정적 ID 문서가 이미 있으면 `{reporterId}_user_{uid}_{epoch ms}`로 새 문서를 만들어 운영자에게 다시 알린다. `trip`(2026-12-16, [TripExchange.md](TripExchange.md) TX-5)은 `targetId`=`targetPostId`=배낭 id(`public-trips/{bagId}`), `targetAuthorId`=소유자 uid다. `targetAuthorId`는 모두 대상 작성자 uid다(없으면 빈 문자열).
 
 #### 조회·보안·인덱스
 
@@ -1209,11 +1209,57 @@ hit → `Gear` 변환 시 `useless: []`, `used: []`, `bags: []`, `createDate: Da
 | 필드 | 타입 | 비고 |
 | --- | --- | --- |
 | `blockedUserName` | string | 차단 당시 닉네임(해제 목록 표시용, 갱신하지 않음) |
-| `surface` | string | `community_post` / `community_comment` / `gear_comment` / `camp_review` |
+| `surface` | string | `community_post` / `community_comment` / `gear_comment` / `camp_review` / `trip_exchange`(공개 배낭, TX-5) |
 | `createdAt` | timestamp | 서버 시각 |
 
 - 보안 규칙: 지금은 `users/{uid}/{subCollection}` 개방 절에 얹힌다(규칙 변경 없이 배포 가능). DM-37 규칙 정리 때 **본인만 읽고 쓰기**로 좁힌다 `[제안]`.
 - 회원 탈퇴 시 하위 컬렉션째 지운다(AU-8). 앱도 탈퇴 정리(`deleteUserData`)에서 best-effort로 지운다. 차단당한 사람이 탈퇴해도 문서는 남지만 콘텐츠가 없으니 영향 없다.
+
+### DM-39 여행 둘러보기 — `trip-exchange-consents/{uid}` · `public-trips/{bagId}` `[제안 2026-12-16]`
+
+[TripExchange.md](TripExchange.md)의 계약이다. 원본 `bag`·`users/{uid}/gears`는 그대로 두고, **공개용 사본**을 함수가 만든다. 공유 = 웹 공개다(TX-11).
+
+**`trip-exchange-consents/{uid}`**
+
+| 필드 | 타입 | 쓰는 쪽 | 비고 |
+| --- | --- | --- | --- |
+| `enabled` | boolean | 본인 | 공유 켜짐. 끄면 함수가 그 사람의 `public-trips`를 전부 지운다 |
+| `termsVersion` | number | 본인 | 동의한 공유 범위 버전(현재 `1`). 앱 상수보다 낮으면 다시 동의를 받는다 |
+| `agreedAt` | timestamp | 본인 | 마지막 동의 시각 |
+| `eligible` | boolean | **함수만** | `enabled && sharedTripCount >= 1` (TX-3). 운영자 숨김(`hidden`) 여행은 `sharedTripCount`에 세지 않는다 |
+| `sharedTripCount` | number | **함수만** | 현재 공유 중인 여행 수 |
+| `maxTripGearCount` | number | **함수만** | 빼지 않은 내 여행 중 장비 수 최댓값 — 자격 미달 안내의 "지금 N개" |
+| `updatedAt` | timestamp | 함수 | |
+
+**`public-trips/{bagId}`** — 문서 id는 원본 배낭 id. **함수만 쓴다. 읽기 공개.**
+
+| 필드 | 타입 | 비고 |
+| --- | --- | --- |
+| `ownerId` | string | 소유자 uid (내 여행 제외·차단 필터·신고 대상) |
+| `ownerName` | string | 스냅샷 시점 닉네임 |
+| `name` | string | 여행 이름 |
+| `month` | string? | `YYYY-MM` (시작일 기준, KST). 시작일이 없으면 없음 |
+| `season` | string? | `spring`·`summer`·`autumn`·`winter` (3–5·6–8·9–11·12–2월). 시작일이 없으면 없음 |
+| `nights` | number? | 박 수(KST 날짜 차이, 당일 0). 날짜가 없으면 없음 |
+| `nightsBucket` | string? | 검색용 `day`·`1`·`2`·`3plus` (TX-4) |
+| `totalWeight` | number | 그램. `gears` 무게 합 |
+| `gearCount` | number | |
+| `gears` | array | `{id, name, nameKorean, company, companyKorean, category, weight(number, g), isCustom}` — 원본 장비 문서의 표시 필드만. `memo`·`imageUrl`·`used`·`useless`·`bags`는 넣지 않는다 |
+| `gearIds` | string[] | `isCustom == false`인 장비 id만(중복 제거) — 장비별 여행(TX-10) `array-contains` 쿼리용 |
+| `campSpotName` | string? | `bag.location.campSpotId`가 있을 때만 그 박지 이름. 자유 위치 이름·좌표는 넣지 않는다 |
+| `sharedAt` | timestamp | 스냅샷 생성·갱신 시각(최근 공유순 정렬) |
+| `hidden` | boolean? | 운영자 숨김(신고 처리). true면 앱·웹·사이트맵에서 빠진다. 함수가 스냅샷을 다시 써도 유지한다 |
+
+- 정확한 `startDate`·`endDate`, `location`·`weather`, `memo`, 패킹 필드, 코스·포인트는 **넣지 않는다**(TX-1).
+- 스냅샷 대상: 소유자 `enabled == true` && `bag.tripExchangeExcluded != true` && 장비 5개 이상. 조건을 벗어나면 문서를 지운다.
+- `bag/{bagId}.tripExchangeExcluded`(boolean, 옵셔널) — 소유자가 여행별로 뺄 때 쓴다(TX-1·TX-6). 배낭 복사 시 복사하지 않는다.
+- 갱신 트리거: `bag/{bagId}` 쓰기·삭제, `users/{uid}/gears/{gearId}` 쓰기(그 장비의 `bags` 배열에 있는 배낭만), 동의 문서 쓰기(무한 루프 방지 — 함수가 쓰는 필드만 바뀐 쓰기는 무시), `users/{uid}.nickname` 변경(`ownerName` 갱신). 철회·탈퇴와 동기화가 겹쳐도 사본이 남지 않아야 한다 — 사본을 쓴 뒤 동의를 다시 확인하고, 탈퇴 정리는 동의 문서를 먼저 지운다. 회원 탈퇴(`auth.user().onDelete`) 시 동의 문서와 스냅샷 전부 삭제.
+- 보안 규칙: 동의 문서는 본인만 읽고, 본인은 `enabled`·`termsVersion`·`agreedAt`만 쓸 수 있다. `public-trips`는 읽기 `true`, 쓰기 `false`.
+- 쿼리와 복합 색인(`hidden`은 쿼리 조건에 넣지 않고 클라이언트에서 거른다 — 숨김은 드물다):
+  - 목록(무게 조건 없음): `[season ==] [nightsBucket ==] orderBy sharedAt desc`
+  - 목록(무게 조건): `[season ==] [nightsBucket ==] totalWeight <= X orderBy totalWeight asc`
+  - 장비별: `gearIds array-contains {id} orderBy sharedAt desc`
+  - 색인: (season, sharedAt↓), (nightsBucket, sharedAt↓), (season, nightsBucket, sharedAt↓), (season, totalWeight↑), (nightsBucket, totalWeight↑), (season, nightsBucket, totalWeight↑), (gearIds CONTAINS, sharedAt↓). 이 레포 `docs/firebase/deployed/firestore.indexes.json`(배포 병합본)과 `community-firestore.indexes.json`에 둔다. 인덱스 배포는 파일에 없는 인덱스를 지우려 하므로 신규 7개만 개별 생성해도 된다.
 
 ### DM-25 `in` 쿼리 30개 상한
 

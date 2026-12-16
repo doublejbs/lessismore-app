@@ -1136,7 +1136,8 @@ service cloud.firestore {
         'community-posts', 'community-post-likes', 'community-poll-votes',
         'community-reports', 'groups', 'groupInvites', 'users', 'bag',
         'consumable-product', 'feed-content', 'feed-rotation-runs', 'weekend-briefing-runs',
-        'route-draw-quota', 'community-push-events'
+        'route-draw-quota', 'community-push-events',
+        'trip-exchange-consents', 'public-trips'
       ];
     }
 
@@ -1178,6 +1179,35 @@ service cloud.firestore {
     // 되살린다. 읽기는 본인만(앱이 권한 판단에 쓴다). 개방 절에서도 뺐다(`isLockedCollection`).
     match /route-draw-quota/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // 여행 둘러보기 공유 동의(DM-39, TripExchange TX-2·TX-6, 2026-12-16) — 본인만 읽고,
+    // 본인은 `enabled`·`termsVersion`·`agreedAt`만 쓴다. `eligible`·`sharedTripCount`·`maxTripGearCount`·
+    // `updatedAt`은 함수(Admin SDK)만 쓴다 — 클라이언트가 자격을 위조하지 못하게. 개방 절에서도 뺐다.
+    match /trip-exchange-consents/{uid} {
+      function isConsentClientKeys(keys) {
+        return keys.hasOnly(['enabled', 'termsVersion', 'agreedAt']);
+      }
+
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+        && isConsentClientKeys(request.resource.data.keys())
+        && request.resource.data.enabled is bool
+        && request.resource.data.get('termsVersion', 1) is int
+        && request.resource.data.get('agreedAt', request.time) is timestamp;
+      allow update: if signedIn() && request.auth.uid == uid
+        && isConsentClientKeys(request.resource.data.diff(resource.data).affectedKeys())
+        && request.resource.data.enabled is bool
+        && request.resource.data.get('termsVersion', 1) is int
+        && request.resource.data.get('agreedAt', request.time) is timestamp;
+      allow delete: if false;
+    }
+
+    // 공개 배낭 사본(DM-39, TX-8·TX-11) — 공유 = 웹 공개라 읽기는 누구나(웹이 비로그인으로 읽는다).
+    // 쓰기는 함수(Admin SDK)만 — 날짜·좌표 등 공개하지 않는 필드가 섞이지 않게 사본은 서버가 만든다.
+    match /public-trips/{bagId} {
+      allow read: if true;
       allow write: if false;
     }
 

@@ -372,7 +372,8 @@
     "emptyBodyWarehouse": "Pick gear from your warehouse to see the total weight and category breakdown right away.",
     "emptyBodySearch": "Your warehouse is still empty. Search for gear and add it straight to this trip.",
     "emptyAddFromWarehouse": "Add from warehouse",
-    "emptyAddFromSearch": "Find gear to add"
+    "emptyAddFromSearch": "Find gear to add",
+    "dateUnset": "Set the dates"
   },
   "bagTemplate": {
     "editGear": "Edit gear",
@@ -1949,6 +1950,122 @@
       "unblocked": "User unblocked",
       "unblockFailed": "Couldn't unblock this user",
       "loginRequired": "Log in to see the users you blocked"
+    }
+  },
+  "tripExchange": {
+    "segment": {
+      "label": "Explore",
+      "title": "Explore trips"
+    },
+    "season": {
+      "spring": "Spring",
+      "summer": "Summer",
+      "autumn": "Fall",
+      "winter": "Winter"
+    },
+    "nightsBucket": {
+      "day": "Day trip",
+      "one": "1 night",
+      "two": "2 nights",
+      "threePlus": "3+ nights"
+    },
+    "weightLimit": "Under {{kg}}kg",
+    "nights": {
+      "day": "Day trip",
+      "range_one": "{{count}} night, {{days}} days",
+      "range_other": "{{count}} nights, {{days}} days"
+    },
+    "monthFormat": "MMM",
+    "yearMonthFormat": "MMM YYYY",
+    "list": {
+      "count_one": "{{count}} trip",
+      "count_other": "{{count}} trips",
+      "emptyTitle": "No shared trips yet",
+      "emptyFiltered": "No trips match these filters",
+      "clearFilters": "Clear filters",
+      "loadFailed": "Couldn't load trips",
+      "loadMore": "Load more",
+      "filterSeason": "Season",
+      "filterNights": "Nights",
+      "filterWeight": "Total weight"
+    },
+    "consent": {
+      "title": "Share your trips to explore other people's trips",
+      "sharedTitle": "What's shared",
+      "sharedBody": "Trip name, month and length, season, total weight, gear list (name, brand, category, weight), nickname, and registered campsite name",
+      "notSharedBody": "Exact dates, location and routes, weather, notes, and photos are not shared.",
+      "scopeBody_one": "All your trips with at least {{count}} item are shared, and you can exclude any trip.",
+      "scopeBody_other": "All your trips with at least {{count}} items are shared, and you can exclude any trip.",
+      "publicTitle": "Anyone can see them",
+      "publicBody": "Shared trips get a web address and may appear in search results.",
+      "exploreTitle": "Search with filters",
+      "exploreBody": "Once you share, you can find other people's trips in the app by season, nights, and total weight.",
+      "revokeTitle": "Turn it off anytime",
+      "revokeBody": "Turn off \"Trip sharing\" in the Info tab and your trips come down from the web and app right away, and Explore closes.",
+      "agree": "Share my trips and explore",
+      "later": "Not now",
+      "failed": "Couldn't save. Please try again"
+    },
+    "eligibility": {
+      "title_one": "Pack at least {{count}} item into one trip to explore other people's trips",
+      "title_other": "Pack at least {{count}} items into one trip to explore other people's trips",
+      "currentLabel": "Items in your fullest trip",
+      "createTrip": "Create a trip",
+      "pending": "Checking your trips to share"
+    },
+    "detail": {
+      "copy": "Copy this pack to start",
+      "unavailable": "This trip is no longer shared",
+      "loadFailed": "Couldn't load this trip",
+      "menu": "More",
+      "copyLink": "Copy web link",
+      "linkCopied": "Link copied",
+      "stopSharing": "Stop sharing",
+      "gearCount_one": "{{count}} item",
+      "gearCount_other": "{{count}} items",
+      "campSpotLabel": "Destination",
+      "gearHint": "See other trips that use this gear"
+    },
+    "copy": {
+      "done": "Copied to your trips. Check the dates",
+      "doneWithGears_one": "Copied to your trips. Check the dates\n{{count}} item was added to your gear",
+      "doneWithGears_other": "Copied to your trips. Check the dates\n{{count}} items were added to your gear",
+      "partial_one": "Copied to your trips. Check the dates\nOnly {{count}} of {{total}} items was added",
+      "partial_other": "Copied to your trips. Check the dates\nOnly {{count}} of {{total}} items were added",
+      "failed": "Couldn't copy. Please try again",
+      "copying": "Copying..."
+    },
+    "gearTrips": {
+      "title": "Trips using this gear",
+      "sectionTitle": "Trips using this gear",
+      "gearInfo": "View gear details",
+      "empty": "No shared trips use this gear yet",
+      "entry_one": "{{count}} trip uses this gear",
+      "entry_other": "{{count}} trips use this gear",
+      "entryMore": "{{limit}}+ trips use this gear"
+    },
+    "exclude": {
+      "menuExclude": "Don't share in Explore",
+      "menuInclude": "Share in Explore again",
+      "excludedToast": "This trip won't be shared in Explore",
+      "includedToast": "This trip will be shared in Explore again",
+      "failed": "Couldn't save. Please try again"
+    },
+    "settings": {
+      "rowLabel": "Trip sharing",
+      "on": "On",
+      "off": "Off",
+      "title": "Trip sharing",
+      "toggle": "Share my trips",
+      "sharedCount_one": "{{count}} trip shared",
+      "sharedCount_other": "{{count}} trips shared",
+      "webNotice": "Shared trips get a web address and may appear in search results. Turning this off takes them down from the web and app right away.",
+      "excludeHint": "To exclude a single trip, tap \"Don't share in Explore\" in the ⋯ menu on the trip.",
+      "revokeConfirmTitle": "Turn off trip sharing?",
+      "revokeConfirmBody": "Your trips come down from the web and app right away, and Explore closes.",
+      "revokeConfirm": "Turn off",
+      "revokeFailed": "Couldn't change the setting. Please try again",
+      "loginRequired": "Log in to set up trip sharing"
     }
   }
 }

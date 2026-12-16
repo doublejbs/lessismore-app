@@ -7,6 +7,8 @@ enum CommunityReportTargetType {
   CampReview = 'camp_review',
   // 사용자 차단 알림(CM-17) — targetId=차단 uid.
   User = 'user',
+  // 여행 둘러보기 공개 배낭(TX-5) — targetId=targetPostId=배낭 id, targetAuthorId=소유자 uid.
+  Trip = 'trip',
 }
 
 export default CommunityReportTargetType;

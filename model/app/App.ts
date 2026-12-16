@@ -41,6 +41,8 @@ import OfflineTripStore from '../offline/OfflineTripStore';
 import RouteReplayStore from '../route-replay/RouteReplayStore';
 import RouteDrawEntitlement from '../route-draw/RouteDrawEntitlement';
 import MapLayerStore from '../map/MapLayerStore';
+import TripExchangeStore from '../store/TripExchangeStore';
+import TripExchangeConsentStore from '../store/TripExchangeConsentStore';
 
 class App {
   // OF-3: 연결 상태의 단일 소스. Firebase 로그인 확인이 오프라인이면 Firestore를 건너뛰어야 하므로
@@ -97,6 +99,9 @@ class App {
   private routeDrawEntitlement: RouteDrawEntitlement | null = null;
   // 지도 종류(일반/위성, MAP-7 · SUB-13) — 플러스 판단은 같은 `offlineEntitlement`를 쓴다.
   private mapLayerStore: MapLayerStore | null = null;
+  // 여행 둘러보기(TX-4·TX-5·TX-10) 공개 사본 읽기와, 로그인 uid를 따라 구독하는 내 공유 동의(TX-2·TX-6).
+  private tripExchangeStore: TripExchangeStore | null = null;
+  private tripExchangeConsentStore: TripExchangeConsentStore | null = null;
 
   private gearPreviewStore: GearPreviewStore | null = null;
   private initialized = false;
@@ -137,6 +142,12 @@ class App {
       this.communityStore
     );
     this.blockedUserStore.initialize();
+    this.tripExchangeStore = new TripExchangeStore(this.firebase);
+    this.tripExchangeConsentStore = TripExchangeConsentStore.new(
+      this.firebase,
+      this.networkStatus
+    );
+    this.tripExchangeConsentStore.initialize();
     // 코스 뒤집기(GRP-8·BD-11) — 서버가 아니라 기기에 저장하는 보기 설정. 그룹·배낭 코스가
     // 함께 쓰므로 두 스토어에 같은 인스턴스를 넘긴다(코스 모델이 만들어질 때 주입된다).
     const routeDirectionStore = RouteDirectionStore.new();
@@ -348,6 +359,14 @@ class App {
 
   public getBlockedUserStore() {
     return this.blockedUserStore;
+  }
+
+  public getTripExchangeStore() {
+    return this.tripExchangeStore;
+  }
+
+  public getTripExchangeConsentStore() {
+    return this.tripExchangeConsentStore;
   }
 
   public getGroupStore() {

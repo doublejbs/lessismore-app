@@ -4,6 +4,8 @@ enum BlockSurface {
   CommunityComment = 'community_comment',
   GearComment = 'gear_comment',
   CampReview = 'camp_review',
+  // 여행 둘러보기 공개 배낭 상세(TX-5)
+  TripExchange = 'trip_exchange',
 }
 
 export default BlockSurface;

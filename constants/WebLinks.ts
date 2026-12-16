@@ -23,3 +23,8 @@ export const getBagShareUrl = (bagId: string) => {
 export const getGroupInviteUrl = (groupId: string) => {
   return `${WEB_BASE_URL}/group/${encodeURIComponent(groupId)}`;
 };
+
+// 여행 둘러보기 공개 배낭 웹 페이지(TX-5·TX-11). 웹 레포 `functions/tripPages.js`가 서버 렌더한다.
+export const getPublicTripUrl = (bagId: string) => {
+  return `${WEB_BASE_URL}/trips/${encodeURIComponent(bagId)}`;
+};

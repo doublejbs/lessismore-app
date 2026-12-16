@@ -364,7 +364,8 @@
     "emptyBodyWarehouse": "倉庫のギアを選んで入れると、総重量とカテゴリ別の割合がすぐに分かります。",
     "emptyBodySearch": "倉庫はまだ空です。ギアを検索して、この旅行に直接入れましょう。",
     "emptyAddFromWarehouse": "倉庫から入れる",
-    "emptyAddFromSearch": "ギアを探して入れる"
+    "emptyAddFromSearch": "ギアを探して入れる",
+    "dateUnset": "日付を決めてください"
   },
   "bagTemplate": {
     "editGear": "ギアを編集",
@@ -1917,6 +1918,113 @@
       "unblocked": "ブロックを解除しました",
       "unblockFailed": "ブロックを解除できませんでした",
       "loginRequired": "ログインするとブロックしたユーザーを確認できます"
+    }
+  },
+  "tripExchange": {
+    "segment": {
+      "label": "みんなの旅",
+      "title": "みんなの旅"
+    },
+    "season": {
+      "spring": "春",
+      "summer": "夏",
+      "autumn": "秋",
+      "winter": "冬"
+    },
+    "nightsBucket": {
+      "day": "日帰り",
+      "one": "1泊",
+      "two": "2泊",
+      "threePlus": "3泊以上"
+    },
+    "weightLimit": "{{kg}}kg以下",
+    "nights": {
+      "day": "日帰り",
+      "range_other": "{{count}}泊{{days}}日"
+    },
+    "monthFormat": "M月",
+    "yearMonthFormat": "YYYY年M月",
+    "list": {
+      "count_other": "{{count}}件",
+      "emptyTitle": "共有された旅行はまだありません",
+      "emptyFiltered": "条件に合う旅行がありません",
+      "clearFilters": "条件をクリア",
+      "loadFailed": "旅行を読み込めませんでした",
+      "loadMore": "さらに読み込む",
+      "filterSeason": "季節",
+      "filterNights": "泊数",
+      "filterWeight": "総重量"
+    },
+    "consent": {
+      "title": "自分の旅行を共有すると、ほかの人の旅行を探せます",
+      "sharedTitle": "共有される内容",
+      "sharedBody": "旅行名、月・期間、季節、総重量、ギアリスト（名前・ブランド・カテゴリー・重量）、ニックネーム、登録済みキャンプ地の名前",
+      "notSharedBody": "正確な日付、位置・ルート、天気、メモ、写真は共有されません。",
+      "scopeBody_other": "ギアが{{count}}個以上入った旅行がすべて共有され、旅行ごとに除外できます。",
+      "publicTitle": "誰でも見られます",
+      "publicBody": "共有した旅行にはWebアドレスが作られ、検索結果に表示されることがあります。",
+      "exploreTitle": "条件で探す",
+      "exploreBody": "共有すると、アプリで季節・泊数・総重量からほかの人の旅行を探せます。",
+      "revokeTitle": "いつでもオフにできます",
+      "revokeBody": "情報タブの「旅行の共有」をオフにすると、自分の旅行はWeb・アプリからすぐに取り下げられ、みんなの旅も閉じます。",
+      "agree": "旅行を共有して見てみる",
+      "later": "あとで",
+      "failed": "保存できませんでした。もう一度お試しください"
+    },
+    "eligibility": {
+      "title_other": "1つの旅行にギアを{{count}}個以上入れると、ほかの人の旅行を探せます",
+      "currentLabel": "いちばん多く入れた旅行のギア数",
+      "createTrip": "旅行を作る",
+      "pending": "共有する旅行を確認しています"
+    },
+    "detail": {
+      "copy": "このパックをコピーして始める",
+      "unavailable": "この旅行はもう共有されていません",
+      "loadFailed": "旅行を読み込めませんでした",
+      "menu": "その他",
+      "copyLink": "Webリンクをコピー",
+      "linkCopied": "リンクをコピーしました",
+      "stopSharing": "共有しない",
+      "gearCount_other": "ギア{{count}}個",
+      "campSpotLabel": "行き先",
+      "gearHint": "このギアを使うほかの旅行を見ます"
+    },
+    "copy": {
+      "done": "自分の旅行にコピーしました。日付を確認してください",
+      "doneWithGears_other": "自分の旅行にコピーしました。日付を確認してください\nギア{{count}}個を倉庫に追加しました",
+      "partial_other": "自分の旅行にコピーしました。日付を確認してください\nギア{{total}}個中{{count}}個だけ入りました",
+      "failed": "コピーできませんでした。もう一度お試しください",
+      "copying": "コピー中..."
+    },
+    "gearTrips": {
+      "title": "このギアを使う旅行",
+      "sectionTitle": "このギアを使う旅行",
+      "gearInfo": "ギア情報を見る",
+      "empty": "このギアが入った共有旅行はまだありません",
+      "entry_other": "このギアを使う旅行 {{count}}",
+      "entryMore": "このギアを使う旅行 {{limit}}+"
+    },
+    "exclude": {
+      "menuExclude": "みんなの旅に共有しない",
+      "menuInclude": "みんなの旅に再び共有する",
+      "excludedToast": "この旅行はみんなの旅に共有されません",
+      "includedToast": "この旅行を再びみんなの旅に共有します",
+      "failed": "保存できませんでした。もう一度お試しください"
+    },
+    "settings": {
+      "rowLabel": "旅行の共有",
+      "on": "オン",
+      "off": "オフ",
+      "title": "旅行の共有",
+      "toggle": "自分の旅行を共有",
+      "sharedCount_other": "共有中の旅行 {{count}}件",
+      "webNotice": "共有した旅行にはWebアドレスが作られ、検索結果に表示されることがあります。オフにするとWeb・アプリからすぐに取り下げられます。",
+      "excludeHint": "旅行を1つだけ除外するには、旅行詳細の⋯メニューで「みんなの旅に共有しない」をタップしてください。",
+      "revokeConfirmTitle": "旅行の共有をオフにしますか？",
+      "revokeConfirmBody": "自分の旅行はWeb・アプリからすぐに取り下げられ、みんなの旅も閉じます。",
+      "revokeConfirm": "オフにする",
+      "revokeFailed": "設定を変更できませんでした。もう一度お試しください",
+      "loginRequired": "ログインすると旅行の共有を設定できます"
     }
   }
 }

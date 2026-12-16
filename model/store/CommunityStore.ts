@@ -821,7 +821,11 @@ class CommunityStore {
   // `commentId`(자동 생성 ID라 전역에서 겹치지 않는다)다. 박지 후기는 후기 문서 id가 작성자 uid라 박지마다
   // 겹치므로 `{박지 id}_{작성자 uid}`로 쓴다 — uid만 쓰면 같은 사람의 다른 박지 후기 신고가 중복으로 묻힌다.
   private getReportTargetId(input: CommunityReportInput) {
-    if (input.targetType === CommunityReportTargetType.Post) {
+    // 공개 배낭(TX-5)은 배낭 id가 대상이다 — 게시글처럼 `postId`에 담아 넘긴다.
+    if (
+      input.targetType === CommunityReportTargetType.Post ||
+      input.targetType === CommunityReportTargetType.Trip
+    ) {
       return input.postId;
     }
 

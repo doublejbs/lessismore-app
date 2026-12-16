@@ -65,6 +65,9 @@ export interface GearExternalLinks {
   productImageUrl?: string;
 }
 
+// 장비 등록 배치 하나에 담는 장비 수 — 장비당 쓰기 최대 3건 × 150 = 450 < Firestore 배치 한도 500.
+const REGISTER_CHUNK_SIZE = 150;
+
 class GearStore {
   // 외부 링크(coupangUrl·productUrl)는 /gear 문서에만 있어 카드 마운트마다 getDoc이 반복된다.
   // 동일 id 재요청 시 Firestore를 다시 읽지 않도록 결과와 in-flight Promise를 캐시한다.
@@ -356,6 +359,25 @@ class GearStore {
   }
 
   /**
+   * 창고 장비 문서 전체(정렬 없음). 남의 배낭 복사(TX-9)가 같은 장비가 이미 창고에 있는지 한 번에 가른다.
+   * 문서 id를 `id`로 채운다 — 옛 문서에 `id` 필드가 비어 있을 수 있다.
+   */
+  public async getWarehouseGearData(): Promise<GearData[]> {
+    if (!this.getUserId()) {
+      return [];
+    }
+
+    const snapshot = await getDocs(
+      collection(this.getStore(), 'users', this.getUserId(), 'gears')
+    );
+
+    return snapshot.docs.map(gearDoc => ({
+      ...(gearDoc.data() as GearData),
+      id: gearDoc.id,
+    }));
+  }
+
+  /**
    * WH-9 창고 직접 정렬 순서 저장 — 놓을 때마다 장비 ID 배열 전체를 덮어쓴다(DM-2).
    */
   public async saveGearOrder(ids: string[]): Promise<void> {
@@ -389,79 +411,94 @@ class GearStore {
 
   public async register(value: Gear[]) {
     try {
-      const batch = writeBatch(this.getStore());
+      await this.registerStrict(value);
+    } catch (e) {
+      console.log(e);
+    }
+  }
 
-      for (const gear of value) {
-        const gearRef = doc(
-          this.getStore(),
-          'users',
-          this.getUserId(),
-          'gears',
-          gear.getId()
-        );
+  /**
+   * `register`와 같은 쓰기를 하되 **실패를 삼키지 않는다** — 남의 배낭 복사(TX-9)가 실패를 알려야 한다.
+   * 장비 하나가 쓰기 최대 3건(장비·gear-rank·brand-rank)이라 Firestore 배치 한도(500)를 넘지 않게
+   * 장비 `REGISTER_CHUNK_SIZE`개씩 나눠 커밋한다(배치 사이 원자성은 없다 — 창고 장비라 남아도 무해).
+   */
+  public async registerStrict(value: Gear[]) {
+    for (let index = 0; index < value.length; index += REGISTER_CHUNK_SIZE) {
+      await this.registerChunk(value.slice(index, index + REGISTER_CHUNK_SIZE));
+    }
+  }
 
-        const gearExists = (await getDoc(gearRef)).exists();
+  private async registerChunk(chunk: Gear[]) {
+    const batch = writeBatch(this.getStore());
 
-        if (gearExists) {
-          // 이미 존재하면 스킵
-        } else {
-          // 사용자 gears에 추가
-          batch.set(gearRef, gear.getData());
+    for (const gear of chunk) {
+      const gearRef = doc(
+        this.getStore(),
+        'users',
+        this.getUserId(),
+        'gears',
+        gear.getId()
+      );
 
-          // isCustom이 false인 경우 gear-rank 업데이트
-          if (!gear.getIsCustom()) {
-            const gearRankRef = doc(this.getStore(), 'gear-rank', gear.getId());
-            const gearRankDoc = await getDoc(gearRankRef);
+      const gearExists = (await getDoc(gearRef)).exists();
 
-            if (gearRankDoc.exists()) {
-              // 이미 존재하면 count만 증가
-              batch.update(gearRankRef, {
-                count: increment(1),
+      if (gearExists) {
+        // 이미 존재하면 스킵
+      } else {
+        // 사용자 gears에 추가
+        batch.set(gearRef, gear.getData());
+
+        // isCustom이 false인 경우 gear-rank 업데이트
+        if (!gear.getIsCustom()) {
+          const gearRankRef = doc(this.getStore(), 'gear-rank', gear.getId());
+          const gearRankDoc = await getDoc(gearRankRef);
+
+          if (gearRankDoc.exists()) {
+            // 이미 존재하면 count만 증가
+            batch.update(gearRankRef, {
+              count: increment(1),
+              updatedAt: new Date(),
+            });
+          } else {
+            // 존재하지 않으면 새로 생성 — gear-rank.category는 GearFilter 값 계약(DM-6)이라
+            // 세분 카테고리를 그룹 키로 정규화해 저장한다.
+            batch.set(gearRankRef, {
+              id: gear.getId(),
+              count: 1,
+              category: gear.getGroupCategory(),
+              updatedAt: new Date(),
+            });
+          }
+
+          // brand-rank ownerCount 업데이트
+          const companyKorean = gear.getCompanyKorean();
+          const company = gear.getCompany();
+          const brandKey = toBrandKey(companyKorean, company);
+
+          if (brandKey) {
+            const brandRankRef = doc(this.getStore(), 'brand-rank', brandKey);
+            const brandRankDoc = await getDoc(brandRankRef);
+
+            if (brandRankDoc.exists()) {
+              batch.update(brandRankRef, {
+                ownerCount: increment(1),
                 updatedAt: new Date(),
               });
             } else {
-              // 존재하지 않으면 새로 생성 — gear-rank.category는 GearFilter 값 계약(DM-6)이라
-              // 세분 카테고리를 그룹 키로 정규화해 저장한다.
-              batch.set(gearRankRef, {
-                id: gear.getId(),
-                count: 1,
-                category: gear.getGroupCategory(),
+              batch.set(brandRankRef, {
+                brandKey,
+                companyKorean,
+                company,
+                ownerCount: 1,
                 updatedAt: new Date(),
               });
-            }
-
-            // brand-rank ownerCount 업데이트
-            const companyKorean = gear.getCompanyKorean();
-            const company = gear.getCompany();
-            const brandKey = toBrandKey(companyKorean, company);
-
-            if (brandKey) {
-              const brandRankRef = doc(this.getStore(), 'brand-rank', brandKey);
-              const brandRankDoc = await getDoc(brandRankRef);
-
-              if (brandRankDoc.exists()) {
-                batch.update(brandRankRef, {
-                  ownerCount: increment(1),
-                  updatedAt: new Date(),
-                });
-              } else {
-                batch.set(brandRankRef, {
-                  brandKey,
-                  companyKorean,
-                  company,
-                  ownerCount: 1,
-                  updatedAt: new Date(),
-                });
-              }
             }
           }
         }
       }
-
-      await batch.commit();
-    } catch (e) {
-      console.log(e);
     }
+
+    await batch.commit();
   }
 
   public async update(gear: Gear) {

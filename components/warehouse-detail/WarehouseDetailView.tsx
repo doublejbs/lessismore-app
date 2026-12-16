@@ -21,6 +21,7 @@ import WarehouseDetailUsageHeroView from './WarehouseDetailUsageHeroView';
 import WarehouseDetailDeclutterBannerView from './WarehouseDetailDeclutterBannerView';
 import WarehouseDetailActivityTotalsView from './WarehouseDetailActivityTotalsView';
 import WarehouseDetailBagRecordView from './WarehouseDetailBagRecordView';
+import WarehouseDetailTripExchangeView from './WarehouseDetailTripExchangeView';
 import { observer } from 'mobx-react-lite';
 import { Ionicons } from '@expo/vector-icons';
 import WarehouseDetailReviewSectionView from './WarehouseDetailReviewSectionView';
@@ -257,6 +258,8 @@ const WarehouseDetailView: FC<Props> = ({ warehouseDetail }) => {
             )}
             {/* 카테고리별 스펙 표(GD-8) — 기본 정보 아래, 배낭 기록/최저가 위 */}
             <WarehouseDetailSpecsView gear={gear} />
+            {/* 이 장비를 쓰는 공유 여행(TX-10) — 1개 이상일 때만 */}
+            <WarehouseDetailTripExchangeView gear={gear} />
             {isAdded && (
               // 보유(관리) 모드: 사용 인사이트(GD-9~12) → 배낭 기록을 최저가 링크보다 위로 (GD-5)
               <>
