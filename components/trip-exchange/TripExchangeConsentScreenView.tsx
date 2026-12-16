@@ -22,11 +22,15 @@ const toConsentSource = (value: string | undefined) => {
     return TripExchangeConsentSource.Segment;
   }
 
+  if (value === TripExchangeConsentSource.Home) {
+    return TripExchangeConsentSource.Home;
+  }
+
   return TripExchangeConsentSource.Settings;
 };
 
 /**
- * 동의 단독 화면(TX-2·TX-6). `둘러보기` 미리 보기의 잠금 카드(TX-12)나 공유 설정에서 연다 —
+ * 동의 단독 화면(TX-2·TX-6). `둘러보기` 미리 보기의 잠금 카드(TX-12)·홈 카드(HM-18)·공유 설정에서 연다 —
  * 동의하든 `나중에`든 연 자리로 돌아간다(미리 보기는 동의 문서 구독으로 목록·안내로 바뀐다).
  */
 const TripExchangeConsentScreenView: FC = () => {
