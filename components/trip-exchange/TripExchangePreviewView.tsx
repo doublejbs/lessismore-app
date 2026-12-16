@@ -12,6 +12,7 @@ import { BlurTargetView, BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { observer } from 'mobx-react-lite';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PretendardText from '@/components/PretendardText';
 import {
   Acg,
@@ -20,6 +21,7 @@ import {
   AcgType,
   Spacing,
 } from '@/constants/DesignTokens';
+import { getFloatingActionBottom } from '@/constants/FloatingAction';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import { TRIP_EXCHANGE_PREVIEW_BLURRED_SIZE } from '@/model/trip-exchange/TripExchangeConstants';
 import TripExchangeDetailSource from '@/model/trip-exchange/TripExchangeDetailSource';
@@ -29,11 +31,8 @@ import TripExchangeTripCardView from './TripExchangeTripCardView';
 
 interface Props {
   preview: TripExchangePreview;
-  /**
-   * 잠금 카드(TX-12) — 동의 상태에 따라 내용이 다르다. 흐린 카드 위에 겹칠 때는 `overlaid`가 참이다
-   * (바깥 여백을 지우고 흰 면 + 그림자로 띄운다).
-   */
-  renderLockCard: (overlaid: boolean) => ReactNode;
+  // 잠금 카드(TX-12) — 동의 상태에 따라 내용이 다르다. 화면 하단에 고정해 띄운다.
+  renderLockCard: () => ReactNode;
   // 목록 끝 여백(탭바 몫).
   bottomInset: number;
 }
@@ -47,9 +46,9 @@ const BOTTOM_FADE_START = 0.45;
 
 /**
  * `둘러보기` 미리 보기(TX-12) — 동의 + 자격이 없을 때. 첫 여행은 목록 카드(TX-4)로 또렷하게,
- * 그 아래 카드 최대 2장을 화면 폭 전체로 흐리게 깔고(아래로 흰색 페이드) 그 위 가운데에 잠금 카드를
- * 또렷하게 겹친다. 흐린 카드는 누를 수 없고 스크린 리더에서도 숨긴다.
- * 여행이 1개면 카드 + 잠금 카드, 0개면 빈 문구 + 잠금 카드(먼저 공유할 이유).
+ * 그 아래 카드 최대 2장을 화면 폭 전체로 흐리게 깐다(아래로 흰색 페이드). 흐린 카드는 누를 수 없고
+ * 스크린 리더에서도 숨긴다. 잠금 카드는 스크롤과 무관하게 화면 하단(탭바 위)에 고정한다 —
+ * 여행이 몇 개든(0개·로딩·실패 포함) 같은 자리다.
  * 조건 칩은 두지 않는다(누를 수 없는 칩을 두지 않는다).
  */
 const TripExchangePreviewView: FC<Props> = ({
@@ -58,11 +57,14 @@ const TripExchangePreviewView: FC<Props> = ({
   bottomInset,
 }) => {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  // 여행 만들기 플로팅 버튼(BagAddView)과 같은 기준 — 탭바 바로 위.
+  const dockBottom = getFloatingActionBottom(insets.bottom);
   const l10n = app.getL10n();
   const trips = preview.getTrips();
   // 안드로이드 블러는 대상 뷰를 ref로 지정해야 한다(expo-blur BlurTargetView).
   const blurTargetRef = useRef<View>(null);
-  // 잠금 카드가 흐린 카드보다 키가 크면 흐린 자리를 카드 높이만큼 늘린다.
+  // 하단 고정 잠금 카드가 마지막 내용을 가리지 않게 스크롤 끝에 카드 높이만큼 여백을 둔다.
   const [lockCardHeight, setLockCardHeight] = useState(0);
 
   useEffect(() => {
@@ -107,12 +109,7 @@ const TripExchangePreviewView: FC<Props> = ({
   // 흐린 자리는 화면 폭 전체다 — 좌우 패딩에서 블러가 칼같이 잘리지 않게 패딩 밖까지 넓힌다(TX-12).
   const renderLockedTrips = (lockedTrips: PublicTrip[]) => {
     return (
-      <View
-        style={[
-          styles.lockedArea,
-          { minHeight: lockCardHeight + AcgLayout.section * 2 },
-        ]}
-      >
+      <View style={styles.lockedArea}>
         <BlurTargetView
           ref={blurTargetRef}
           style={styles.lockedCards}
@@ -137,9 +134,6 @@ const TripExchangePreviewView: FC<Props> = ({
           style={StyleSheet.absoluteFill}
           pointerEvents='none'
         />
-        <View style={styles.lockOverlay} pointerEvents='box-none'>
-          <View onLayout={handleLockCardLayout}>{renderLockCard(true)}</View>
-        </View>
       </View>
     );
   };
@@ -181,28 +175,44 @@ const TripExchangePreviewView: FC<Props> = ({
     return <TripExchangeTripCardView trip={trips[0]} onPress={handlePressTrip} />;
   };
 
-  // 첫 카드 아래 흐리게 깔 카드. 없으면(로딩·실패·0~1개) 잠금 카드를 그냥 아래에 둔다.
+  // 첫 카드 아래 흐리게 깔 카드(로딩·실패·0~1개면 없다).
   const lockedTrips =
     preview.isFailed() || (!preview.isLoaded() && preview.isLoading())
       ? []
       : trips.slice(1, 1 + TRIP_EXCHANGE_PREVIEW_BLURRED_SIZE);
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      {renderTrips()}
-      {lockedTrips.length > 0
-        ? renderLockedTrips(lockedTrips)
-        : renderLockCard(false)}
-      <View style={{ minHeight: bottomInset }} />
-    </ScrollView>
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderTrips()}
+        {lockedTrips.length > 0 ? renderLockedTrips(lockedTrips) : null}
+        <View
+          style={{
+            minHeight: Math.max(
+              bottomInset,
+              dockBottom + lockCardHeight + Spacing.item
+            ),
+          }}
+        />
+      </ScrollView>
+      <View
+        style={[styles.lockDock, { bottom: dockBottom }]}
+        pointerEvents='box-none'
+      >
+        <View onLayout={handleLockCardLayout}>{renderLockCard()}</View>
+      </View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
   // 흐린 자리를 화면 폭 전체로 넓히려고 스크롤 뷰 자체를 바깥 패딩 밖까지 편다(내용은 안쪽 패딩).
   scroll: {
     flex: 1,
@@ -222,11 +232,11 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.item,
     gap: Spacing.item,
   },
-  // 잠금 카드를 흐린 자리 가운데에 겹친다.
-  lockOverlay: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'center',
-    paddingHorizontal: AcgLayout.screenPadding,
+  // 잠금 카드를 화면 하단(탭바 위)에 고정한다 — 스크롤해도 주 액션이 늘 같은 자리에 있다.
+  lockDock: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
   },
   webVeil: {
     backgroundColor: Acg.veilFill,

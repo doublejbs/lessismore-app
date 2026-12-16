@@ -62,12 +62,12 @@ const TripExchangeSegmentView: FC<Props> = ({
     <TripExchangePreviewView
       preview={preview}
       bottomInset={bottomInset}
-      renderLockCard={overlaid => (
+      renderLockCard={() => (
         <TripExchangeLockCardView
           consentStore={consentStore}
           onCreateTrip={onCreateTrip}
           totalCount={preview.getTotalCount()}
-          style={overlaid ? styles.overlaidLockCard : undefined}
+          style={styles.dockedLockCard}
         />
       )}
     />
@@ -78,9 +78,9 @@ const styles = StyleSheet.create({
   loading: {
     marginTop: AcgLayout.emptyStateTop,
   },
-  // 흐린 카드 위에 겹친 잠금 카드(TX-12) — 가운데 정렬이라 기본 위 여백을 지우고, 연회색 카드끼리
-  // 묻히지 않게 흰 면 + 그림자로 띄운다(콘텐츠 위에 뜬 요소 — HM-8 그림자 허용 범위).
-  overlaidLockCard: {
+  // 화면 하단에 고정한 잠금 카드(TX-12) — 기본 위 여백을 지우고, 연회색 카드 위에서 묻히지 않게
+  // 흰 면 + 그림자로 띄운다(콘텐츠 위에 뜬 플로팅 요소 — HM-8 그림자 허용 범위).
+  dockedLockCard: {
     marginTop: 0,
     backgroundColor: Acg.paper,
     boxShadow: AcgShadow.card,
