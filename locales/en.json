@@ -2014,11 +2014,7 @@
       "lockTitle": "Share your trips to search them all by season, nights, and weight",
       "unlock": "Share and see all",
       "lockTitleCount_one": "Search {{count}} shared trip by season, nights, and weight",
-      "lockTitleCount_other": "Search {{count}} shared trips by season, nights, and weight",
-      "otherTrips": "More trips",
-      "viewAllGears_one": "See {{count}} item",
-      "viewAllGears_other": "See all {{count}} items",
-      "teaserHint": "Opens the trip details"
+      "lockTitleCount_other": "Search {{count}} shared trips by season, nights, and weight"
     },
     "eligibility": {
       "title_one": "Pack at least {{count}} item into one trip to explore other people's trips",

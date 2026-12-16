@@ -1,12 +1,18 @@
-import { FC, useEffect, useRef } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { FC, useEffect, useRef, useState } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import AcgSectionHeaderView from '@/components/acg/AcgSectionHeaderView';
-import TripExchangeTripRowView from '@/components/trip-exchange/TripExchangeTripRowView';
-import { Acg, AcgType } from '@/constants/DesignTokens';
+import TripExchangeTripCardView from '@/components/trip-exchange/TripExchangeTripCardView';
+import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import BagViewSegment from '@/model/bag/BagViewSegment';
 import { setPendingBagViewSegment } from '@/model/bag/BagViewSegmentHandoff';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
@@ -14,18 +20,28 @@ import TripExchangeDetailSource from '@/model/trip-exchange/TripExchangeDetailSo
 import TripExchangePreview from '@/model/trip-exchange/TripExchangePreview';
 import { HOME_TRIP_EXCHANGE_SIZE } from '@/model/trip-exchange/TripExchangeConstants';
 import app from '@/model/app/App';
+import {
+  getHomeCarouselCardWidth,
+  getHomeCarouselPage,
+  getHomeCarouselSnapInterval,
+  HOME_CAROUSEL_CARD_GAP,
+} from './HomeCarouselLayout';
+import HomeCarouselPageDotsView from './HomeCarouselPageDotsView';
 
 interface Props {
   preview: TripExchangePreview;
 }
 
 /**
- * HM-18 `다른 사람 배낭` — 둘러보기 미리 보기(TX-12) 중 최대 3개를 목록 행(이름 + 메타 한 줄)으로.
+ * HM-18 `다른 사람 배낭` — 둘러보기 미리 보기(TX-12) 중 최대 3개를 상세 미리 보기 카드(TX-4) 가로
+ * 캐러셀로. 폭·간격·스냅·쪽 점은 `useless가 고른 박지`(HM-11) 캐러셀과 같다(`HomeCarouselLayout`).
  * 0건·조회 실패·로딩 중에는 아무것도 그리지 않는다(HM-14 — 자리를 잡지 않는다). 라임을 쓰지 않는다.
  * `전체 보기`는 여행 탭 `둘러보기` 세그먼트로 간다(동의 전이면 미리 보기 + 잠금 카드).
  */
 const HomeTripExchangeView: FC<Props> = ({ preview }) => {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const [activePage, setActivePage] = useState(0);
   const l10n = app.getL10n();
   const trips = preview.getTrips(HOME_TRIP_EXCHANGE_SIZE);
   const isVisible = trips.length > 0;
@@ -51,6 +67,12 @@ const HomeTripExchangeView: FC<Props> = ({ preview }) => {
       pathname: '/trip-exchange/[id]',
       params: { id: trip.getId(), source: TripExchangeDetailSource.Home },
     });
+  };
+
+  const cardWidth = getHomeCarouselCardWidth(width, trips.length);
+
+  const handleScroll = (offsetX: number) => {
+    setActivePage(getHomeCarouselPage(offsetX, cardWidth, trips.length));
   };
 
   const handleOpenAll = () => {
@@ -80,14 +102,34 @@ const HomeTripExchangeView: FC<Props> = ({ preview }) => {
           <Ionicons name='chevron-forward' size={16} color={Acg.textMuted} />
         </TouchableOpacity>
       </View>
-      {trips.map((trip, index) => (
-        <TripExchangeTripRowView
-          key={trip.getId()}
-          trip={trip}
-          divided={index > 0}
-          onPress={handleOpenTrip}
-        />
-      ))}
+      {trips.length === 1 ? (
+        <TripExchangeTripCardView trip={trips[0]} onPress={handleOpenTrip} />
+      ) : (
+        <>
+          {/* 카드 높이를 가장 긴 카드에 맞춘다(contentContainer `alignItems: 'stretch'`). */}
+          <ScrollView
+            horizontal={true}
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={getHomeCarouselSnapInterval(cardWidth)}
+            snapToAlignment='start'
+            decelerationRate='fast'
+            style={styles.carousel}
+            contentContainerStyle={styles.carouselContent}
+            onScroll={event => handleScroll(event.nativeEvent.contentOffset.x)}
+            scrollEventThrottle={16}
+          >
+            {trips.map(trip => (
+              <TripExchangeTripCardView
+                key={trip.getId()}
+                trip={trip}
+                onPress={handleOpenTrip}
+                style={{ width: cardWidth }}
+              />
+            ))}
+          </ScrollView>
+          <HomeCarouselPageDotsView count={trips.length} activePage={activePage} />
+        </>
+      )}
     </View>
   );
 };
@@ -96,6 +138,14 @@ const styles = StyleSheet.create({
   // 홈 섹션 사이 간격(HM-4·HM-11과 같은 값).
   section: {
     marginBottom: 26,
+  },
+  carousel: {
+    marginHorizontal: -AcgLayout.screenPadding,
+  },
+  carouselContent: {
+    alignItems: 'stretch',
+    gap: HOME_CAROUSEL_CARD_GAP,
+    paddingHorizontal: AcgLayout.screenPadding,
   },
   headerRow: {
     flexDirection: 'row',

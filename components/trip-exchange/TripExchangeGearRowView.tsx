@@ -13,29 +13,24 @@ import app from '@/model/app/App';
 interface Props {
   gear: PublicTripGear;
   divided: boolean;
-  /**
-   * 없으면 정적 행이다 — 미리 보기 맛보기 카드(TX-12)처럼 바깥 카드 전체가 눌리는 자리. 셰브론도
-   * 따로 읽히는 접근성 요소도 두지 않는다(카드 라벨이 대신 읽힌다).
-   */
-  onPress?: (gear: PublicTripGear) => void;
+  onPress: (gear: PublicTripGear) => void;
 }
 
 /**
  * 여행 상세의 장비 행(TX-5) — 배낭 상세 장비 행과 같은 층(브랜드 → 이름 → 메타). 썸네일은 없다(TX-1).
  * 카탈로그 장비는 누르면 장비별 여행(TX-10)으로, 커스텀 장비는 누를 수 없다(셰브론 없음).
- * `onPress`가 없으면 정적 행(TX-12 맛보기 카드).
  */
 const TripExchangeGearRowView: FC<Props> = ({ gear, divided, onPress }) => {
   const company = gear.getDisplayCompany();
   const category = getFineCategoryLabel(gear.getCategory());
   const weightLabel = formatGearWeight(gear.getWeight());
-  const isPressable = Boolean(onPress) && !gear.isCustom();
+  const isPressable = !gear.isCustom();
   const metaTail = category
     ? `${app.getL10n().t('common.metaSeparator')}${category}`
     : '';
 
   const handlePress = () => {
-    onPress?.(gear);
+    onPress(gear);
   };
 
   const content: ReactNode = (
@@ -62,10 +57,6 @@ const TripExchangeGearRowView: FC<Props> = ({ gear, divided, onPress }) => {
   const accessibilityLabel = [company, gear.getDisplayName(), weightLabel, category]
     .filter(Boolean)
     .join(', ');
-
-  if (!onPress) {
-    return <View style={[styles.row, divided && styles.divided]}>{content}</View>;
-  }
 
   if (!isPressable) {
     return (

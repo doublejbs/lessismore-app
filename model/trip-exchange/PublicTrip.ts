@@ -165,7 +165,7 @@ class PublicTrip {
   }
 
   /**
-   * 목록 행 메타의 숫자 뒤 조각(TX-4) — `1박 2일 · 1월 · 닉네임`. 무게는 화면이 콘덴스드로 맨 앞에 둔다.
+   * 목록 카드 메타(TX-4) — `1박 2일 · 1월 · 닉네임`. 무게는 카드가 따로 수치로 보인다.
    * 값이 없는 조각은 붙이지 않는다.
    */
   public getListMetaParts(): string[] {
@@ -186,7 +186,7 @@ class PublicTrip {
   }
 
   /**
-   * 목록 행 구성 줄(TX-4)에 이름을 보일 장비 — 핵심 장비(텐트·침낭·매트·배낭, 세분 카테고리는
+   * 목록 카드(TX-4)의 주요 장비 — 핵심 장비(텐트·침낭·매트·배낭, 세분 카테고리는
    * 1차 그룹으로 묶는다) 먼저, 같은 순위 안에서는 무거운 순으로 최대 `limit`개.
    * 표시 이름이 비어 있는 장비는 고르지 않는다.
    */
@@ -208,7 +208,7 @@ class PublicTrip {
       .map(entry => entry.gear);
   }
 
-  // 구성 줄의 `외 N개` — 전체 장비 수에서 이름을 보인 장비를 뺀 나머지(TX-4).
+  // 목록 카드의 `외 N개` — 전체 장비 수에서 이름을 보인 장비를 뺀 나머지(TX-4).
   public getCompositionRemainingCount(limit: number): number {
     const shownCount = Math.min(
       Math.max(0, limit),

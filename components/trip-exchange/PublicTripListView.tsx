@@ -22,7 +22,7 @@ import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import PublicTripPager from '@/model/trip-exchange/PublicTripPager';
 import TripExchangeDetailSource from '@/model/trip-exchange/TripExchangeDetailSource';
 import app from '@/model/app/App';
-import TripExchangeTripRowView from './TripExchangeTripRowView';
+import TripExchangeTripCardView from './TripExchangeTripCardView';
 
 interface Props {
   pager: PublicTripPager;
@@ -44,8 +44,12 @@ interface Props {
 // 스크롤 위치 저장 이벤트 간격(ms).
 const SCROLL_EVENT_THROTTLE = 100;
 
+// 카드 사이 간격(TX-4).
+const CardSeparator = () => <View style={styles.separator} />;
+
 /**
- * 공유 여행 무한 스크롤 목록(TX-4 둘러보기·TX-10 장비별 여행 공용). 행 문법은 디자인 시스템 목록 행.
+ * 공유 여행 무한 스크롤 목록(TX-4 둘러보기·TX-10 장비별 여행 공용). 아이템은 상세 미리 보기 카드이고
+ * 카드 사이 간격으로 가른다(헤어라인 없음, TX-4).
  */
 const PublicTripListView: FC<Props> = ({
   pager,
@@ -178,14 +182,12 @@ const PublicTripListView: FC<Props> = ({
       contentContainerStyle={styles.content}
       data={isLoading ? [] : trips}
       keyExtractor={trip => trip.getId()}
-      renderItem={({ item, index }) => (
-        <TripExchangeTripRowView
-          trip={item}
-          divided={index > 0}
-          onPress={handlePressTrip}
-        />
+      renderItem={({ item }) => (
+        <TripExchangeTripCardView trip={item} onPress={handlePressTrip} />
       )}
+      ItemSeparatorComponent={CardSeparator}
       ListHeaderComponent={header}
+      ListHeaderComponentStyle={header ? styles.header : undefined}
       ListEmptyComponent={renderEmpty()}
       ListFooterComponent={renderFooter()}
       onEndReached={handleEndReached}
@@ -205,6 +207,13 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
+  },
+  // 머리(조건 칩·요약 등)와 첫 카드 사이.
+  header: {
+    marginBottom: Spacing.item,
+  },
+  separator: {
+    height: Spacing.item,
   },
   loading: {
     marginTop: AcgLayout.emptyStateTop,

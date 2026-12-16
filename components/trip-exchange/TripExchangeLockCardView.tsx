@@ -20,13 +20,14 @@ interface Props {
    * 개수 없는 문구를 쓴다 — 실제 값만 말한다(원칙 4).
    */
   totalCount: number | null;
-  // 흐린 행 위에 겹칠 때(TX-12) 기본 위 여백을 지우는 등 자리 조정용.
+  // 흐린 카드 위에 겹칠 때(TX-12) 기본 위 여백을 지우는 등 자리 조정용.
   style?: StyleProp<ViewStyle>;
 }
 
 /**
  * 미리 보기 아래 잠금 카드(TX-12). 동의 전 → 안내 + `공유하고 전체 보기`(라임 — 이 화면의 주 액션),
- * 동의했지만 자격 미달 → TX-3 안내. 면은 연회색 채움 + 모서리 12, 그림자 없음(HM-8).
+ * 동의했지만 자격 미달 → TX-3 안내. 면은 연회색 채움 + 모서리 12, 그림자 없음(HM-8). 흐린 카드 위에
+ * 겹칠 때는 감싸는 쪽이 `style`로 흰 면 + 그림자를 준다.
  */
 const TripExchangeLockCardView: FC<Props> = ({
   consentStore,

@@ -1977,10 +1977,7 @@
     "preview": {
       "lockTitle": "내 여행을 공유하면 계절·박수·무게로 전체를 찾아볼 수 있어요",
       "unlock": "공유하고 전체 보기",
-      "lockTitleCount_other": "공유된 여행 {{count}}개를 계절·박수·무게로 찾아볼 수 있어요",
-      "otherTrips": "다른 여행",
-      "viewAllGears_other": "장비 {{count}}개 전체 보기",
-      "teaserHint": "여행 상세를 봐요"
+      "lockTitleCount_other": "공유된 여행 {{count}}개를 계절·박수·무게로 찾아볼 수 있어요"
     },
     "eligibility": {
       "title_other": "여행 하나에 장비를 {{count}}개 이상 담으면 다른 사람 여행을 찾아볼 수 있어요",

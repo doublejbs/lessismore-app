@@ -2,7 +2,7 @@ import { FC } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
-import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
+import { Acg, AcgLayout, AcgShadow, AcgType } from '@/constants/DesignTokens';
 import TripExchangeList from '@/model/trip-exchange/TripExchangeList';
 import TripExchangePreview from '@/model/trip-exchange/TripExchangePreview';
 import app from '@/model/app/App';
@@ -78,9 +78,12 @@ const styles = StyleSheet.create({
   loading: {
     marginTop: AcgLayout.emptyStateTop,
   },
-  // 흐린 행 위에 겹친 잠금 카드는 가운데 정렬이라 기본 위 여백을 지운다(TX-12).
+  // 흐린 카드 위에 겹친 잠금 카드(TX-12) — 가운데 정렬이라 기본 위 여백을 지우고, 연회색 카드끼리
+  // 묻히지 않게 흰 면 + 그림자로 띄운다(콘텐츠 위에 뜬 요소 — HM-8 그림자 허용 범위).
   overlaidLockCard: {
     marginTop: 0,
+    backgroundColor: Acg.paper,
+    boxShadow: AcgShadow.card,
   },
   offlineText: {
     ...AcgType.body,
