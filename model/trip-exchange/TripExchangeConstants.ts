@@ -6,6 +6,13 @@ export const TRIP_EXCHANGE_TERMS_VERSION = 1;
 // 목록 페이지 크기(TX-4 무한 스크롤).
 export const TRIP_EXCHANGE_PAGE_SIZE = 20;
 
+// 미리 보기(TX-12) — 최근 공유순으로 이만큼 읽어 거른 뒤 `TRIP_EXCHANGE_PREVIEW_SIZE`개를 보인다.
+export const TRIP_EXCHANGE_PREVIEW_QUERY_LIMIT = 10;
+export const TRIP_EXCHANGE_PREVIEW_SIZE = 5;
+
+// 홈 `다른 사람 배낭` 섹션(HM-18)에 보일 최대 행 수 — 미리 보기 결과 중 앞에서부터.
+export const HOME_TRIP_EXCHANGE_SIZE = 3;
+
 // 공유 대상 여행의 최소 장비 수(TX-1·TX-3). 자격 판단은 서버가 하고, 앱은 안내 문구에만 쓴다.
 export const TRIP_EXCHANGE_MIN_GEAR_COUNT = 5;
 

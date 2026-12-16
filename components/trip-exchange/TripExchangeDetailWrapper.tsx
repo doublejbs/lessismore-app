@@ -6,9 +6,16 @@ import TripExchangeDetailSource from '@/model/trip-exchange/TripExchangeDetailSo
 import TripExchangeDispatcher from '@/model/trip-exchange/TripExchangeDispatcher';
 import TripExchangeDetailView from './TripExchangeDetailView';
 
+const IN_APP_SOURCES: readonly string[] = [
+  TripExchangeDetailSource.List,
+  TripExchangeDetailSource.Gear,
+  TripExchangeDetailSource.Preview,
+  TripExchangeDetailSource.Home,
+];
+
 const toDetailSource = (value: string | undefined): TripExchangeDetailSource => {
-  if (value === TripExchangeDetailSource.List || value === TripExchangeDetailSource.Gear) {
-    return value;
+  if (value && IN_APP_SOURCES.includes(value)) {
+    return value as TripExchangeDetailSource;
   }
 
   // 앱 안에서 연 경로는 `source`를 넘긴다 — 없으면 딥링크·웹 링크로 들어온 것이다(TX-7).

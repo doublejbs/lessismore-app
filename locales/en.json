@@ -1107,6 +1107,8 @@
     "gearDetail": "View {{name}} details",
     "bagDetail": "{{name}} trip details",
     "recommendedTitle": "Campsites picked by useless",
+    "tripExchangeTitle": "Other people's packs",
+    "tripExchangeViewAll": "See all of other people's packs",
     "viewOnMap": "{{name}}, {{type}}, {{region}}, view on map",
     "login": "Sign in",
     "profileButton": "My account",
@@ -2005,6 +2007,10 @@
       "agree": "Share my trips and explore",
       "later": "Not now",
       "failed": "Couldn't save. Please try again"
+    },
+    "preview": {
+      "lockTitle": "Share your trips to search them all by season, nights, and weight",
+      "unlock": "Share and see all"
     },
     "eligibility": {
       "title_one": "Pack at least {{count}} item into one trip to explore other people's trips",

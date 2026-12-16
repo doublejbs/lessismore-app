@@ -32,8 +32,9 @@ import OfflineTripListView from '@/components/offline/OfflineTripListView';
 import TripExchangeSegmentView from '@/components/trip-exchange/TripExchangeSegmentView';
 import TripExchangeList from '@/model/trip-exchange/TripExchangeList';
 import TripExchangeDispatcher from '@/model/trip-exchange/TripExchangeDispatcher';
+import TripExchangePreview from '@/model/trip-exchange/TripExchangePreview';
+import { consumePendingBagViewSegment } from '@/model/bag/BagViewSegmentHandoff';
 import { createQuickBag } from '@/model/bag/QuickBagDefaults';
-import { getFloatingActionBottom } from '@/constants/FloatingAction';
 import { useRouter } from 'expo-router';
 
 // iOS는 리스트가 탭바 뒤로 흐르도록(edge-to-edge) 하단 세이프에어리어를 뺀다.
@@ -58,6 +59,10 @@ const BagView = () => {
   // 화면 수명 동안 1회 만든다.
   const [tripExchangeList] = useState(() =>
     TripExchangeList.from(TripExchangeDispatcher.new())
+  );
+  // 동의 전·자격 미달의 미리 보기(TX-12). 조회 결과는 스토어가 앱 세션 동안 캐시한다(홈 HM-18과 공유).
+  const [tripExchangePreview] = useState(() =>
+    TripExchangePreview.from(TripExchangeDispatcher.new())
   );
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -122,6 +127,19 @@ const BagView = () => {
     }, [bag, groupList, isGroupSegment, isOfflineList, loadTemplates])
   );
 
+  // 다른 화면이 고른 세그먼트로 연다(HM-18 홈 `전체 보기` → `둘러보기`). 일회성이라 소비하고 지운다.
+  useFocusEffect(
+    useCallback(() => {
+      const pendingSegment = consumePendingBagViewSegment();
+
+      if (!pendingSegment) {
+        return;
+      }
+
+      setSegment(pendingSegment);
+    }, [])
+  );
+
   // 템플릿·그룹 칩: 오프라인이면 열지 않고 알린다(OF-4).
   const handleSelectSegment = (next: BagViewSegment) => {
     if (isOfflineList && next !== BagViewSegment.Bags) {
@@ -132,13 +150,7 @@ const BagView = () => {
       return;
     }
 
-    // 둘러보기는 내 공유 동의가 걸린 기능이라 로그인부터 한다(TX-2).
-    if (next === BagViewSegment.Explore && !isLoggedIn) {
-      app.getLogInAlertManager()?.show();
-
-      return;
-    }
-
+    // 둘러보기는 비로그인도 연다 — 미리 보기는 누구나 보고, 로그인은 잠금 카드에서 요구한다(TX-12).
     // 같은 세그먼트를 다시 누르면 남기지 않는다 — 그룹 세그먼트를 몇 명이 여는지 본다(Analytics).
     if (next !== activeSegment) {
       app.getAnalyticsManager()?.logClick('bag_segment', { segment: next });
@@ -153,11 +165,6 @@ const BagView = () => {
       bag.dispose();
     };
   }, [bag]);
-
-  // 동의 화면 `나중에` → `여행` 세그먼트로 돌아간다(TX-2).
-  const handleExploreLater = () => {
-    setSegment(BagViewSegment.Bags);
-  };
 
   // 자격 미달 안내 `여행 만들기`(TX-3) — `여행 추가` 버튼(BAG-2)과 같은 분기.
   const handleCreateTripForExplore = () => {
@@ -360,17 +367,13 @@ const BagView = () => {
       return (
         <TripExchangeSegmentView
           list={tripExchangeList}
-          onLater={handleExploreLater}
+          preview={tripExchangePreview}
           onCreateTrip={handleCreateTripForExplore}
           bottomInset={Platform.select({
             ios: insets.bottom + AcgLayout.scrollBottom,
             android: AcgLayout.scrollBottom,
             default: AcgLayout.scrollBottom,
           })}
-          actionBottomInset={Math.max(
-            getFloatingActionBottom(insets.bottom),
-            AcgLayout.titleDescriptionGap
-          )}
         />
       );
     }

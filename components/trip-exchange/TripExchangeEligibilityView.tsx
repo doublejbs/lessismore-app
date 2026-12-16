@@ -4,7 +4,7 @@ import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import FloatingPillButton from '@/components/FloatingPillButton';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
-import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
+import { Acg, AcgType } from '@/constants/DesignTokens';
 import TripExchangeConsentStore from '@/model/store/TripExchangeConsentStore';
 import { TRIP_EXCHANGE_MIN_GEAR_COUNT } from '@/model/trip-exchange/TripExchangeConstants';
 import app from '@/model/app/App';
@@ -15,7 +15,8 @@ interface Props {
 }
 
 /**
- * 자격 미달 안내(TX-3) — 동의했지만 공유 중인 여행(장비 5개 이상)이 없을 때.
+ * 자격 미달 안내(TX-3) — 동의했지만 공유 중인 여행(장비 5개 이상)이 없을 때. 미리 보기의 잠금 카드
+ * 안에 놓인다(TX-12) — 면·여백은 카드가 맡는다.
  * 자격은 서버가 계산한다(DM-39 `eligible`). 동의 직후 계산 전(null)이면 확인 중으로 둔다.
  */
 const TripExchangeEligibilityView: FC<Props> = ({ consentStore, onCreateTrip }) => {
@@ -57,7 +58,6 @@ const TripExchangeEligibilityView: FC<Props> = ({ consentStore, onCreateTrip }) 
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: AcgLayout.emptyStateTop,
     alignItems: 'center',
     gap: 16,
   },

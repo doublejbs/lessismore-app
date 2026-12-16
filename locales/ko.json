@@ -1090,6 +1090,8 @@
     "gearDetail": "{{name}} 상세",
     "bagDetail": "{{name}} 여행 상세",
     "recommendedTitle": "useless가 고른 박지",
+    "tripExchangeTitle": "다른 사람 배낭",
+    "tripExchangeViewAll": "다른 사람 배낭 전체 보기",
     "viewOnMap": "{{name}}, {{type}}, {{region}}, 지도에서 보기",
     "login": "로그인",
     "profileButton": "내 정보",
@@ -1970,6 +1972,10 @@
       "agree": "내 여행 공유하고 둘러보기",
       "later": "나중에",
       "failed": "저장하지 못했어요. 다시 시도해 주세요"
+    },
+    "preview": {
+      "lockTitle": "내 여행을 공유하면 계절·박수·무게로 전체를 찾아볼 수 있어요",
+      "unlock": "공유하고 전체 보기"
     },
     "eligibility": {
       "title_other": "여행 하나에 장비를 {{count}}개 이상 담으면 다른 사람 여행을 찾아볼 수 있어요",

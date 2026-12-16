@@ -1,7 +1,7 @@
 import { FC } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Layout from '@/components/Layout';
 import { AcgLayout, Spacing } from '@/constants/DesignTokens';
@@ -16,11 +16,22 @@ import TripExchangeHeaderView, {
 // iOS 네이티브 내비게이션 바 높이 — 투명 헤더 아래에서 본문을 시작시키는 보정값.
 const NATIVE_HEADER_HEIGHT = 44;
 
+// 라우트 파라미터 → 연 자리(TX-7 `source`). 없으면 정보 탭 공유 설정에서 연 것이다(TX-6).
+const toConsentSource = (value: string | undefined) => {
+  if (value === TripExchangeConsentSource.Segment) {
+    return TripExchangeConsentSource.Segment;
+  }
+
+  return TripExchangeConsentSource.Settings;
+};
+
 /**
- * 동의 단독 화면(TX-2·TX-6). 공유를 다시 켤 때 연다 — 동의하면 공유 설정으로, `나중에`도 그대로 돌아간다.
+ * 동의 단독 화면(TX-2·TX-6). `둘러보기` 미리 보기의 잠금 카드(TX-12)나 공유 설정에서 연다 —
+ * 동의하든 `나중에`든 연 자리로 돌아간다(미리 보기는 동의 문서 구독으로 목록·안내로 바뀐다).
  */
 const TripExchangeConsentScreenView: FC = () => {
   const router = useRouter();
+  const { source } = useLocalSearchParams<{ source?: string }>();
   const insets = useSafeAreaInsets();
 
   const handleDone = () => {
@@ -44,7 +55,7 @@ const TripExchangeConsentScreenView: FC = () => {
         ]}
       >
         <TripExchangeConsentView
-          source={TripExchangeConsentSource.Settings}
+          source={toConsentSource(source)}
           onAgreed={handleDone}
           onLater={handleDone}
           bottomInset={AcgLayout.titleDescriptionGap}

@@ -1,0 +1,86 @@
+import { FC } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { observer } from 'mobx-react-lite';
+import { useRouter } from 'expo-router';
+import PretendardText from '@/components/PretendardText';
+import FloatingPillButton from '@/components/FloatingPillButton';
+import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
+import TripExchangeConsentStore from '@/model/store/TripExchangeConsentStore';
+import TripExchangeConsentSource from '@/model/trip-exchange/TripExchangeConsentSource';
+import app from '@/model/app/App';
+import TripExchangeEligibilityView from './TripExchangeEligibilityView';
+
+interface Props {
+  consentStore: TripExchangeConsentStore;
+  // 자격 미달 안내의 `여행 만들기`(TX-3).
+  onCreateTrip: () => void;
+}
+
+/**
+ * 미리 보기 아래 잠금 카드(TX-12). 동의 전 → 안내 + `공유하고 전체 보기`(라임 — 이 화면의 주 액션),
+ * 동의했지만 자격 미달 → TX-3 안내. 면은 연회색 채움 + 모서리 12, 그림자 없음(HM-8).
+ */
+const TripExchangeLockCardView: FC<Props> = ({ consentStore, onCreateTrip }) => {
+  const router = useRouter();
+  const l10n = app.getL10n();
+
+  // 동의 화면(TX-2)을 연다 — 비로그인이면 로그인부터(AU).
+  const handleUnlock = () => {
+    if (!app.getFirebase().isLoggedIn()) {
+      app.getLogInAlertManager()?.show();
+
+      return;
+    }
+
+    router.push({
+      pathname: '/trip-exchange-consent',
+      params: { source: TripExchangeConsentSource.Segment },
+    });
+  };
+
+  if (consentStore.isActive()) {
+    return (
+      <View style={styles.card}>
+        <TripExchangeEligibilityView
+          consentStore={consentStore}
+          onCreateTrip={onCreateTrip}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.card}>
+      <PretendardText weight='medium' style={styles.title}>
+        {l10n.t('tripExchange.preview.lockTitle')}
+      </PretendardText>
+      <FloatingPillButton
+        label={l10n.t('tripExchange.preview.unlock')}
+        onPress={handleUnlock}
+        style={styles.inlinePill}
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  card: {
+    marginTop: AcgLayout.section,
+    padding: AcgLayout.communityCardPadding,
+    gap: AcgLayout.communityCardGap,
+    alignItems: 'stretch',
+    backgroundColor: Acg.controlFill,
+    borderRadius: AcgRadius.thumb,
+  },
+  // 카드 안에 놓인 버튼이라 떠 있는 알약 그림자를 끈다(HM-8 — 그림자는 지도 위·플로팅 요소만).
+  inlinePill: {
+    boxShadow: 'none',
+  },
+  title: {
+    ...AcgType.rowTitle,
+    color: Acg.ink,
+    textAlign: 'center',
+  },
+});
+
+export default observer(TripExchangeLockCardView);

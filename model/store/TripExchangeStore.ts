@@ -20,6 +20,7 @@ import TripExchangeFilterValue from '../trip-exchange/TripExchangeFilterValue';
 import {
   PUBLIC_TRIPS_COLLECTION,
   TRIP_EXCHANGE_PAGE_SIZE,
+  TRIP_EXCHANGE_PREVIEW_QUERY_LIMIT,
 } from '../trip-exchange/TripExchangeConstants';
 
 // 다음 페이지를 읽을 커서 — 직전 페이지의 마지막 문서(startAfter).
@@ -38,7 +39,30 @@ export interface PublicTripPage {
  * 거른다(숨김은 드물다).
  */
 class TripExchangeStore {
+  // 미리 보기(TX-12) 조회 결과 — 홈 섹션과 둘러보기가 앱 세션 동안 같은 결과를 나눠 쓴다.
+  // 진행 중인 요청도 이 약속 하나라 동시에 불러도 한 번만 읽는다. 실패하면 비워 다음에 다시 읽는다.
+  private previewRequest: Promise<PublicTrip[]> | null = null;
+
   public constructor(private readonly firebase: Firebase) {}
+
+  /**
+   * 미리 보기(TX-12) — 최근 공유순 원본(거르기 전). 거르기(숨김·내 여행·차단)는 로그인·차단 목록이
+   * 바뀔 때마다 달라지므로 호출측이 한다. `refresh`면 캐시를 버리고 새로 읽는다(당겨서 새로고침).
+   */
+  public async getPreviewTrips(refresh = false): Promise<PublicTrip[]> {
+    if (refresh || !this.previewRequest) {
+      const request = this.readPreview();
+
+      this.previewRequest = request;
+      request.catch(() => {
+        if (this.previewRequest === request) {
+          this.previewRequest = null;
+        }
+      });
+    }
+
+    return await this.previewRequest;
+  }
 
   // 목록(TX-4) — 무게 조건이 있으면 가벼운 순, 없으면 최근 공유순.
   public async getPage(
@@ -72,6 +96,26 @@ class TripExchangeStore {
     }
 
     return PublicTrip.from(snapshot.id, snapshot.data());
+  }
+
+  // DM-39 / TX-12: `orderBy sharedAt desc limit 10` — 단일 필드 색인으로 충분하다.
+  private async readPreview(): Promise<PublicTrip[]> {
+    const snapshot = await getDocs(
+      query(
+        this.getCollection(),
+        orderBy('sharedAt', 'desc'),
+        limit(TRIP_EXCHANGE_PREVIEW_QUERY_LIMIT)
+      )
+    );
+
+    // 오프라인이면 빈 캐시 스냅샷으로 끝날 수 있다 — 실패로 던져 세션 캐시에 남기지 않는다.
+    if (snapshot.metadata.fromCache) {
+      throw new Error('trip exchange preview served from cache');
+    }
+
+    return snapshot.docs.map(tripDoc =>
+      PublicTrip.from(tripDoc.id, tripDoc.data())
+    );
   }
 
   // DM-39: `[season ==] [nightsBucket ==] orderBy sharedAt desc` /

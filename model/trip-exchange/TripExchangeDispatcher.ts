@@ -47,6 +47,11 @@ class TripExchangeDispatcher {
     return await this.store.getGearPage(gearId, cursor);
   }
 
+  // 미리 보기(TX-12) 원본 — 앱 세션 동안 캐시된다(TripExchangeStore).
+  public async getPreviewTrips(refresh = false) {
+    return await this.store.getPreviewTrips(refresh);
+  }
+
   public async getTrip(bagId: string) {
     return await this.store.getTrip(bagId);
   }
@@ -64,7 +69,7 @@ class TripExchangeDispatcher {
   }
 
   /**
-   * 목록에 보일 여행인가(TX-4) — 운영자 숨김, 내 여행, 내가 차단한 사용자의 여행은 뺀다.
+   * 목록·미리 보기에 보일 여행인가(TX-4·TX-12) — 운영자 숨김, 내 여행, 내가 차단한 사용자의 여행은 뺀다.
    * 차단 목록이 observable이라 차단하는 순간 목록에서 빠진다(CM-17).
    */
   public isListable(trip: PublicTrip) {

@@ -1090,6 +1090,8 @@
     "gearDetail": "{{name}}の詳細",
     "bagDetail": "{{name}}の旅行詳細",
     "recommendedTitle": "uselessが選んだキャンプ場",
+    "tripExchangeTitle": "みんなの旅",
+    "tripExchangeViewAll": "みんなの旅をすべて見る",
     "viewOnMap": "{{name}}、{{type}}、{{region}}、地図で見る",
     "login": "ログイン",
     "profileButton": "マイページ",
@@ -1970,6 +1972,10 @@
       "agree": "旅行を共有して見てみる",
       "later": "あとで",
       "failed": "保存できませんでした。もう一度お試しください"
+    },
+    "preview": {
+      "lockTitle": "自分の旅行を共有すると、季節・泊数・重量ですべての旅行を探せます",
+      "unlock": "共有してすべて見る"
     },
     "eligibility": {
       "title_other": "1つの旅行にギアを{{count}}個以上入れると、ほかの人の旅行を探せます",
