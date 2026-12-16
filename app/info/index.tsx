@@ -109,6 +109,20 @@ const InfoView: FC = () => {
     router.push('/info/blocked-users' as never);
   };
 
+  // TX-6: 여행 공유 설정. 행 우측에 켜짐/꺼짐 — 내 동의 문서 구독 값이다.
+  const handleOpenTripSharing = () => {
+    router.push('/info/trip-sharing' as never);
+  };
+
+  const tripExchangeConsentStore = app.getTripExchangeConsentStore();
+  const tripSharingLabel = tripExchangeConsentStore?.isLoaded()
+    ? l10n.t(
+        tripExchangeConsentStore.isActive()
+          ? 'tripExchange.settings.on'
+          : 'tripExchange.settings.off'
+      )
+    : '';
+
   const handleOpenLanguageSettings = () => {
     router.push('/info/language' as never);
   };
@@ -314,6 +328,29 @@ const InfoView: FC = () => {
               color={Color.iconMuted}
             />
           </TouchableOpacity>
+
+          {isLoggedIn ? (
+            <TouchableOpacity
+              style={styles.button}
+              onPress={handleOpenTripSharing}
+              activeOpacity={0.7}
+              accessibilityRole='button'
+            >
+              <PretendardText weight='semibold' style={styles.buttonText}>
+                {l10n.t('tripExchange.settings.rowLabel')}
+              </PretendardText>
+              <View style={styles.rowAccessory}>
+                <PretendardText style={styles.rowSubtitle} numberOfLines={1}>
+                  {tripSharingLabel}
+                </PretendardText>
+                <Ionicons
+                  name='chevron-forward'
+                  size={18}
+                  color={Color.iconMuted}
+                />
+              </View>
+            </TouchableOpacity>
+          ) : null}
 
           {/* SUB §2·AU-4: `useless 플러스` 구독. 구독 중이면 같은 행이 관리 상태로 들어간다. */}
           {isSubscriptionRowVisible ? (

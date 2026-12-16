@@ -246,6 +246,31 @@ const BagDetailView: FC<Props> = ({ bagDetail }) => {
     };
   };
 
+  // `⋯` → 둘러보기 공유 빼기/되돌리기(TX-6) — 내 공유 동의가 켜져 있을 때만 둔다.
+  const getTripExchangeMenuItems = () => {
+    if (!app.getTripExchangeConsentStore()?.isActive()) {
+      return [];
+    }
+
+    const excluded = bagDetail.isTripExchangeExcluded();
+
+    return [
+      {
+        icon: excluded ? ('eye-outline' as const) : ('eye-off-outline' as const),
+        text: app
+          .getL10n()
+          .t(
+            excluded
+              ? 'tripExchange.exclude.menuInclude'
+              : 'tripExchange.exclude.menuExclude'
+          ),
+        onPress: () => {
+          void bagDetail.toggleTripExchangeExcluded();
+        },
+      },
+    ];
+  };
+
   const handleDelete = () => {
     setShowMenu(false);
     app.getAlertManager()?.show({
@@ -579,6 +604,7 @@ const BagDetailView: FC<Props> = ({ bagDetail }) => {
                 onPress: handleSaveTemplate,
               },
               getGroupMenuItem(),
+              ...getTripExchangeMenuItems(),
               {
                 icon: 'trash-outline',
                 text: app.getL10n().t('common.delete'),

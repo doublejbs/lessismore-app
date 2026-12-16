@@ -19,12 +19,12 @@ import {
 import Firebase from '../firebase/Firebase';
 import CommunityComment from '../community/CommunityComment';
 import CommunityCommentDeletedReason from '../community/CommunityCommentDeletedReason';
+import { toCommunityCommentData } from '../community/CommunityCommentParser';
 import CommunityContentStatus from '../community/CommunityContentStatus';
 import CommunityError from '../community/CommunityError';
 import CommunityFeedFilter from '../community/CommunityFeedFilter';
 import CommunityFeedSort from '../community/CommunityFeedSort';
 import {
-  CommunityCommentData,
   CommunityLikeData,
   CommunityPoll,
   CommunityPollInput,
@@ -405,7 +405,7 @@ class CommunityStore {
 
     return {
       comments: visibleDocs.map(item =>
-        CommunityComment.from(this.toCommentData(item.id, item.data()))
+        CommunityComment.from(toCommunityCommentData(item.id, item.data()))
       ),
       cursor: hasMore ? visibleDocs[visibleDocs.length - 1] : null,
       hasMore,
@@ -821,7 +821,11 @@ class CommunityStore {
   // `commentId`(자동 생성 ID라 전역에서 겹치지 않는다)다. 박지 후기는 후기 문서 id가 작성자 uid라 박지마다
   // 겹치므로 `{박지 id}_{작성자 uid}`로 쓴다 — uid만 쓰면 같은 사람의 다른 박지 후기 신고가 중복으로 묻힌다.
   private getReportTargetId(input: CommunityReportInput) {
-    if (input.targetType === CommunityReportTargetType.Post) {
+    // 공개 배낭(TX-5)은 배낭 id가 대상이다 — 게시글처럼 `postId`에 담아 넘긴다.
+    if (
+      input.targetType === CommunityReportTargetType.Post ||
+      input.targetType === CommunityReportTargetType.Trip
+    ) {
       return input.postId;
     }
 
@@ -902,28 +906,6 @@ class CommunityStore {
       ),
       cursor: hasMore ? visibleDocs[visibleDocs.length - 1] : null,
       hasMore,
-    };
-  }
-
-  private toCommentData(id: string, data: DocumentData): CommunityCommentData {
-    return {
-      id,
-      status: data.status as CommunityContentStatus,
-      ...(data.deletedReason
-        ? { deletedReason: data.deletedReason as CommunityCommentDeletedReason }
-        : {}),
-      authorId: data.authorId ?? '',
-      authorName: data.authorName ?? '',
-      body: data.body ?? '',
-      ...(data.parentId ? { parentId: data.parentId } : {}),
-      ...(data.mentionedUserId
-        ? { mentionedUserId: data.mentionedUserId }
-        : {}),
-      ...(data.mentionedUserName
-        ? { mentionedUserName: data.mentionedUserName }
-        : {}),
-      createdAt: toDate(data.createdAt),
-      updatedAt: toDate(data.updatedAt),
     };
   }
 

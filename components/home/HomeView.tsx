@@ -21,6 +21,7 @@ import HomeSkeletonView from '@/components/home/HomeSkeletonView';
 import HomeHeroBackgroundView from '@/components/home/HomeHeroBackgroundView';
 import HomeMountainBandView from '@/components/home/HomeMountainBandView';
 import HomeRecommendedSpotsView from '@/components/home/HomeRecommendedSpotsView';
+import HomeTripExchangeView from '@/components/home/HomeTripExchangeView';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import Home from '@/model/home/Home';
 import app from '@/model/app/App';
@@ -96,11 +97,14 @@ const HomeView: FC<Props> = ({ home }) => {
     router.push('/info');
   };
 
+  // `다른 사람 배낭`(HM-18)은 창고 미리보기 다음·추천 박지 앞이다 — 비로그인 홈에서는 히어로 바로 아래.
+  // 0건·실패·로딩 중이면 자리를 잡지 않는다(HM-14).
   // 추천 박지 아래가 마지막 콘텐츠 섹션(챙겨갈 소모품, CP-5 / HM-16)이다 — 비로그인 홈에도 같다.
   // 로딩 중 자리를 잡지 않는다: 0개(조회 전·실패 포함)면 섹션이 아예 그려지지 않는다.
   const renderRecommendations = () => {
     return (
       <>
+        <HomeTripExchangeView preview={home.getTripExchangePreview()} />
         <HomeRecommendedSpotsView recommendations={home.getRecommendedSpots()} />
         <ConsumableCarouselSectionView
           title={app.getL10n().t('consumable.homeTitle')}

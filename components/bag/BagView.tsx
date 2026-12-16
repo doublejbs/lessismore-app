@@ -29,6 +29,13 @@ import GroupList from '@/model/group-list/GroupList';
 import GroupListDispatcher from '@/model/group-list/GroupListDispatcher';
 import GroupListView from '@/components/group/list/GroupListView';
 import OfflineTripListView from '@/components/offline/OfflineTripListView';
+import TripExchangeSegmentView from '@/components/trip-exchange/TripExchangeSegmentView';
+import TripExchangeList from '@/model/trip-exchange/TripExchangeList';
+import TripExchangeDispatcher from '@/model/trip-exchange/TripExchangeDispatcher';
+import TripExchangePreview from '@/model/trip-exchange/TripExchangePreview';
+import { consumePendingBagViewSegment } from '@/model/bag/BagViewSegmentHandoff';
+import { createQuickBag } from '@/model/bag/QuickBagDefaults';
+import { useRouter } from 'expo-router';
 
 // iOS는 리스트가 탭바 뒤로 흐르도록(edge-to-edge) 하단 세이프에어리어를 뺀다.
 const IOS_EDGES = ['top', 'left', 'right'] as const;
@@ -48,7 +55,17 @@ const BagView = () => {
   const [groupList] = useState(() =>
     GroupList.from(GroupListDispatcher.new())
   );
+  // 둘러보기 목록(TX-4)도 세그먼트를 오갈 때 다시 읽거나(조회 이벤트 재기록) 조건·스크롤을 잃지 않게
+  // 화면 수명 동안 1회 만든다.
+  const [tripExchangeList] = useState(() =>
+    TripExchangeList.from(TripExchangeDispatcher.new())
+  );
+  // 동의 전·자격 미달의 미리 보기(TX-12). 조회 결과는 스토어가 앱 세션 동안 캐시한다(홈 HM-18과 공유).
+  const [tripExchangePreview] = useState(() =>
+    TripExchangePreview.from(TripExchangeDispatcher.new())
+  );
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const isLoggedIn = app.getFirebase().isLoggedIn();
   const isLoading = bag.isLoading();
   const bags = bag.getBags();
@@ -65,6 +82,7 @@ const BagView = () => {
   const isBagSegment = activeSegment === BagViewSegment.Bags;
   const isTemplateSegment = activeSegment === BagViewSegment.Templates;
   const isGroupSegment = activeSegment === BagViewSegment.Groups;
+  const isExploreSegment = activeSegment === BagViewSegment.Explore;
 
   const loadTemplates = useCallback(async () => {
     if (!isLoggedIn) {
@@ -109,6 +127,19 @@ const BagView = () => {
     }, [bag, groupList, isGroupSegment, isOfflineList, loadTemplates])
   );
 
+  // 다른 화면이 고른 세그먼트로 연다(HM-18 홈 `전체 보기` → `둘러보기`). 일회성이라 소비하고 지운다.
+  useFocusEffect(
+    useCallback(() => {
+      const pendingSegment = consumePendingBagViewSegment();
+
+      if (!pendingSegment) {
+        return;
+      }
+
+      setSegment(pendingSegment);
+    }, [])
+  );
+
   // 템플릿·그룹 칩: 오프라인이면 열지 않고 알린다(OF-4).
   const handleSelectSegment = (next: BagViewSegment) => {
     if (isOfflineList && next !== BagViewSegment.Bags) {
@@ -119,6 +150,7 @@ const BagView = () => {
       return;
     }
 
+    // 둘러보기는 비로그인도 연다 — 미리 보기는 누구나 보고, 로그인은 잠금 카드에서 요구한다(TX-12).
     // 같은 세그먼트를 다시 누르면 남기지 않는다 — 그룹 세그먼트를 몇 명이 여는지 본다(Analytics).
     if (next !== activeSegment) {
       app.getAnalyticsManager()?.logClick('bag_segment', { segment: next });
@@ -133,6 +165,19 @@ const BagView = () => {
       bag.dispose();
     };
   }, [bag]);
+
+  // 자격 미달 안내 `여행 만들기`(TX-3) — `여행 추가` 버튼(BAG-2)과 같은 분기.
+  const handleCreateTripForExplore = () => {
+    if (!bag.isEmpty()) {
+      router.push('/bag-add-options');
+
+      return;
+    }
+
+    void createQuickBag(router).catch(error => {
+      console.warn('둘러보기에서 여행 만들기 실패:', error); // l10n-ignore: 개발자 로그
+    });
+  };
 
   const handleSelectOrder = (option: OrderOption) => {
     app
@@ -155,11 +200,23 @@ const BagView = () => {
 
   const renderSegment = () => (
     <View style={styles.segmentContainer}>
-      <View style={styles.segmentChips}>
+      {/* 칩이 넷이라(TX-2 `둘러보기` 추가) 좁은 화면·긴 언어에서 정렬 드롭다운과 겹치지 않게 가로로 스크롤한다. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.segmentScroll}
+        contentContainerStyle={styles.segmentChips}
+      >
         <CategoryChipView
           label={app.getL10n().t('bag.label')}
           selected={isBagSegment}
           onPress={() => handleSelectSegment(BagViewSegment.Bags)}
+        />
+        {/* 둘러보기는 여행 바로 다음 — 템플릿·그룹보다 앞에 둔다(TX-2, 2026-12-16). */}
+        <CategoryChipView
+          label={app.getL10n().t('tripExchange.segment.label')}
+          selected={isExploreSegment}
+          onPress={() => handleSelectSegment(BagViewSegment.Explore)}
         />
         <CategoryChipView
           label={app.getL10n().t('bag.template.label')}
@@ -171,7 +228,7 @@ const BagView = () => {
           selected={isGroupSegment}
           onPress={() => handleSelectSegment(BagViewSegment.Groups)}
         />
-      </View>
+      </ScrollView>
       {isBagSegment && !isLoading && !isEmpty && !isOfflineList && (
         <OrderButtonView
           order={bag.getOrder()}
@@ -194,6 +251,10 @@ const BagView = () => {
   const renderHeaderTitle = () => {
     if (isOfflineList) {
       return app.getL10n().t('offline.list.title');
+    }
+
+    if (isExploreSegment) {
+      return app.getL10n().t('tripExchange.segment.title');
     }
 
     if (isGroupSegment) {
@@ -303,6 +364,21 @@ const BagView = () => {
       return <GroupListView groupList={groupList} />;
     }
 
+    if (isExploreSegment) {
+      return (
+        <TripExchangeSegmentView
+          list={tripExchangeList}
+          preview={tripExchangePreview}
+          onCreateTrip={handleCreateTripForExplore}
+          bottomInset={Platform.select({
+            ios: insets.bottom + AcgLayout.scrollBottom,
+            android: AcgLayout.scrollBottom,
+            default: AcgLayout.scrollBottom,
+          })}
+        />
+      );
+    }
+
     if (isTemplateSegment) {
       return renderTemplateContent();
     }
@@ -408,6 +484,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 8,
     paddingBottom: AcgLayout.section,
+  },
+  segmentScroll: {
+    flexShrink: 1,
+    marginRight: 8,
   },
   segmentChips: {
     flexDirection: 'row',
