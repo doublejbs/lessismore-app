@@ -3,9 +3,11 @@ import Firebase from '@/model/firebase/Firebase';
 import BlockedUserStore from '@/model/store/BlockedUserStore';
 import TripExchangeConsentStore from '@/model/store/TripExchangeConsentStore';
 import TripExchangeStore, {
+  PublicTripCommentPage,
   PublicTripCursor,
   PublicTripPage,
 } from '@/model/store/TripExchangeStore';
+import { CommunityReplyTarget } from '@/model/community/CommunityData';
 import PublicTrip from './PublicTrip';
 import TripExchangeFilterValue from './TripExchangeFilterValue';
 
@@ -59,6 +61,35 @@ class TripExchangeDispatcher {
 
   public async getTrip(bagId: string) {
     return await this.store.getTrip(bagId);
+  }
+
+  // 질문·댓글(TX-13).
+  public async getCommentsPage(
+    bagId: string,
+    cursor: PublicTripCursor | null
+  ): Promise<PublicTripCommentPage> {
+    return await this.store.getCommentsPage(bagId, cursor);
+  }
+
+  public async createComment(
+    bagId: string,
+    body: string,
+    replyTarget: CommunityReplyTarget | null
+  ) {
+    return await this.store.createComment(bagId, body, replyTarget);
+  }
+
+  public async deleteComment(bagId: string, commentId: string) {
+    await this.store.deleteComment(bagId, commentId);
+  }
+
+  // 차단한 사용자인가(CM-17) — 차단 목록이 observable이라 차단 순간 댓글이 다시 걸러진다.
+  public isBlocked(uid: string) {
+    return this.blockedUserStore?.isBlocked(uid) ?? false;
+  }
+
+  public getNickname() {
+    return this.firebase.getNickname();
   }
 
   public getConsentStore() {

@@ -11,14 +11,27 @@ import {
   Query,
   QueryConstraint,
   QueryDocumentSnapshot,
+  serverTimestamp,
+  setDoc,
   startAfter,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import Firebase from '../firebase/Firebase';
+import CommunityComment from '../community/CommunityComment';
+import CommunityCommentDeletedReason from '../community/CommunityCommentDeletedReason';
+import { toCommunityCommentData } from '../community/CommunityCommentParser';
+import CommunityContentStatus from '../community/CommunityContentStatus';
+import CommunityError from '../community/CommunityError';
+import CommunityValidationError from '../community/CommunityValidationError';
+import CommunityValidator from '../community/CommunityValidator';
+import { CommunityReplyTarget } from '../community/CommunityData';
 import PublicTrip from '../trip-exchange/PublicTrip';
 import TripExchangeFilterValue from '../trip-exchange/TripExchangeFilterValue';
 import {
+  PUBLIC_TRIP_COMMENTS_COLLECTION,
   PUBLIC_TRIPS_COLLECTION,
+  TRIP_EXCHANGE_COMMENT_PAGE_SIZE,
   TRIP_EXCHANGE_PAGE_SIZE,
   TRIP_EXCHANGE_PREVIEW_QUERY_LIMIT,
 } from '../trip-exchange/TripExchangeConstants';
@@ -32,8 +45,16 @@ export interface PublicTripPage {
   readonly hasMore: boolean;
 }
 
+export interface PublicTripCommentPage {
+  readonly comments: CommunityComment[];
+  readonly cursor: PublicTripCursor | null;
+  readonly hasMore: boolean;
+}
+
 /**
- * 공개 배낭 사본 읽기(DM-39 `public-trips`). **읽기만 한다** — 쓰기는 함수 몫이다(TX-8).
+ * 공개 배낭 사본 읽기(DM-39 `public-trips`). 사본은 **읽기만 한다** — 쓰기는 함수 몫이다(TX-8).
+ * 예외는 하위 `comments`(TX-13)다: 로그인 사용자가 질문·댓글을 쓰고 본인 것을 소프트 삭제한다.
+ * `commentCount`는 함수가 관리하므로 여기서 건드리지 않는다.
  *
  * 쿼리 모양은 DM-39에 적힌 복합 색인과 정확히 같아야 한다. `hidden`은 조건에 넣지 않고 호출측이
  * 거른다(숨김은 드물다).
@@ -123,6 +144,106 @@ class TripExchangeStore {
     return PublicTrip.from(snapshot.id, snapshot.data());
   }
 
+  /**
+   * 질문·댓글(TX-13) — 오래된 순 20개씩. 커뮤니티 댓글(CM-7)과 같은 쿼리 모양이다
+   * (`status in [published, deleted]` + `createdAt asc`).
+   */
+  public async getCommentsPage(
+    bagId: string,
+    cursor: PublicTripCursor | null
+  ): Promise<PublicTripCommentPage> {
+    const pageSize = TRIP_EXCHANGE_COMMENT_PAGE_SIZE;
+    const snapshot = await getDocs(
+      query(
+        this.getCommentsCollection(bagId),
+        where('status', 'in', [
+          CommunityContentStatus.Published,
+          CommunityContentStatus.Deleted,
+        ]),
+        orderBy('createdAt', 'asc'),
+        ...(cursor ? [startAfter(cursor)] : []),
+        limit(pageSize + 1)
+      )
+    );
+    const hasMore = snapshot.docs.length > pageSize;
+    const visibleDocs = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
+
+    return {
+      comments: visibleDocs.map(item =>
+        CommunityComment.from(toCommunityCommentData(item.id, item.data()))
+      ),
+      cursor: hasMore ? visibleDocs[visibleDocs.length - 1] : null,
+      hasMore,
+    };
+  }
+
+  /**
+   * 질문·답글 작성(TX-13). 답글은 한 단계 — 답글에 답하면 같은 최상위 댓글의 답글로 저장한다(CM-7).
+   * `authorName`은 규칙이 `users/{uid}.nickname`과 같기를 요구한다(커뮤니티와 같다).
+   * 만든 댓글 id와 실제로 저장한 최상위 댓글 id를 돌려준다.
+   */
+  public async createComment(
+    bagId: string,
+    body: string,
+    replyTarget: CommunityReplyTarget | null
+  ): Promise<{ commentId: string; parentId: string | null }> {
+    const userId = this.requireUserId();
+
+    CommunityValidator.validateComment(body);
+
+    let parentId: string | null = null;
+
+    if (replyTarget) {
+      const parentSnapshot = await getDoc(
+        doc(this.getCommentsCollection(bagId), replyTarget.parentId)
+      );
+
+      if (!parentSnapshot.exists()) {
+        throw new CommunityError(CommunityValidationError.CommentNotFound);
+      }
+
+      const parentData = parentSnapshot.data();
+
+      parentId =
+        typeof parentData.parentId === 'string' && parentData.parentId
+          ? parentData.parentId
+          : parentSnapshot.id;
+    }
+
+    const commentRef = doc(this.getCommentsCollection(bagId));
+    const commentData: Record<string, unknown> = {
+      status: CommunityContentStatus.Published,
+      authorId: userId,
+      authorName: this.firebase.getNickname(),
+      body: body.trim(),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    if (parentId && replyTarget) {
+      commentData.parentId = parentId;
+      commentData.mentionedUserId = replyTarget.mentionedUserId;
+      commentData.mentionedUserName = replyTarget.mentionedUserName;
+    }
+
+    await setDoc(commentRef, commentData);
+
+    return { commentId: commentRef.id, parentId };
+  }
+
+  // 본인 질문·답글 소프트 삭제(TX-13) — 작성자 표시·본문을 지운 자리표시로 바꾼다(CM-7).
+  public async deleteComment(bagId: string, commentId: string) {
+    this.requireUserId();
+
+    await updateDoc(doc(this.getCommentsCollection(bagId), commentId), {
+      status: CommunityContentStatus.Deleted,
+      deletedReason: CommunityCommentDeletedReason.Author,
+      body: '',
+      authorName: '',
+      updatedAt: serverTimestamp(),
+    });
+  }
+
   // DM-39 / TX-12: `orderBy sharedAt desc limit 10` — 단일 필드 색인으로 충분하다.
   private async readPreview(): Promise<PublicTrip[]> {
     const snapshot = await getDocs(
@@ -206,6 +327,25 @@ class TripExchangeStore {
 
   private getCollection() {
     return collection(this.firebase.getStore(), PUBLIC_TRIPS_COLLECTION);
+  }
+
+  private getCommentsCollection(bagId: string) {
+    return collection(
+      this.firebase.getStore(),
+      PUBLIC_TRIPS_COLLECTION,
+      bagId,
+      PUBLIC_TRIP_COMMENTS_COLLECTION
+    );
+  }
+
+  private requireUserId() {
+    const userId = this.firebase.getUserId();
+
+    if (!userId) {
+      throw new CommunityError(CommunityValidationError.NotLoggedIn);
+    }
+
+    return userId;
   }
 }
 

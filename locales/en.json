@@ -1996,8 +1996,8 @@
     "consent": {
       "title": "Share your trips to explore other people's trips",
       "sharedTitle": "What's shared",
-      "sharedBody": "Trip name, month and length, season, total weight, gear list (name, brand, category, weight), nickname, and registered campsite name",
-      "notSharedBody": "Exact dates, location and routes, weather, notes, and photos are not shared.",
+      "sharedBody": "Trip name, month and length, season, total weight, gear list (name, brand, category, weight), nickname, destination name, and weather on past trips",
+      "notSharedBody": "Exact dates, coordinates and routes, forecasts for upcoming trips, notes, and photos are not shared.",
       "scopeBody_one": "All your trips with at least {{count}} item are shared, and you can exclude any trip.",
       "scopeBody_other": "All your trips with at least {{count}} items are shared, and you can exclude any trip.",
       "publicTitle": "Anyone can see them",
@@ -2008,7 +2008,8 @@
       "revokeBody": "Turn off \"Trip sharing\" in the Info tab and your trips come down from the web and app right away, and Explore closes.",
       "agree": "Share my trips and explore",
       "later": "Not now",
-      "failed": "Couldn't save. Please try again"
+      "failed": "Couldn't save. Please try again",
+      "commentBody": "Other people can leave questions on your trips."
     },
     "preview": {
       "lockTitle": "Share your trips to search them all by season, nights, and weight",
@@ -2034,7 +2035,9 @@
       "gearCount_one": "{{count}} item",
       "gearCount_other": "{{count}} items",
       "campSpotLabel": "Destination",
-      "gearHint": "See other trips that use this gear"
+      "gearHint": "See other trips that use this gear",
+      "weatherLabel": "Weather",
+      "weatherDay": "Day {{day}}"
     },
     "copy": {
       "done": "Copied to your trips. Check the dates",
@@ -2076,6 +2079,15 @@
       "revokeConfirm": "Turn off",
       "revokeFailed": "Couldn't change the setting. Please try again",
       "loginRequired": "Log in to set up trip sharing"
+    },
+    "comment": {
+      "title_one": "Questions & comments {{count}}",
+      "title_other": "Questions & comments {{count}}",
+      "empty": "Ask about anything you're curious about",
+      "placeholder": "Ask about the gear or the trip",
+      "ownerLabel": "Author",
+      "loadFailed": "Couldn't load comments",
+      "failed": "Couldn't do that. Please try again"
     }
   }
 }

@@ -1,7 +1,8 @@
 // 여행 둘러보기(TripExchange.md · DM-39) 상수.
 
 // 동의한 공유 범위 버전(DM-39 `termsVersion`). 공유 범위가 바뀌면 올리고 다시 동의를 받는다(TX-2).
-export const TRIP_EXCHANGE_TERMS_VERSION = 1;
+// 2 = 2026-12-16 여행지 이름·끝난 여행 날씨·질문·댓글 추가.
+export const TRIP_EXCHANGE_TERMS_VERSION = 2;
 
 // 목록 페이지 크기(TX-4 무한 스크롤).
 export const TRIP_EXCHANGE_PAGE_SIZE = 20;
@@ -33,5 +34,9 @@ export const TRIP_EXCHANGE_WEIGHT_LIMITS: readonly number[] = [
   5000, 8000, 10000, 12000,
 ];
 
+// 질문·댓글(TX-13) 한 페이지 — 커뮤니티 댓글(CM-7)과 같은 20개.
+export const TRIP_EXCHANGE_COMMENT_PAGE_SIZE = 20;
+
 export const TRIP_EXCHANGE_CONSENTS_COLLECTION = 'trip-exchange-consents';
 export const PUBLIC_TRIPS_COLLECTION = 'public-trips';
+export const PUBLIC_TRIP_COMMENTS_COLLECTION = 'comments';

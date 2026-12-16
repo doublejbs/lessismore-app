@@ -3,12 +3,19 @@ import { ImperativeRouter } from 'expo-router';
 import { QueryDocumentSnapshot } from 'firebase/firestore';
 import app from '@/model/app/App';
 import CommunityComment from '@/model/community/CommunityComment';
+import {
+  filterVisibleComments,
+  sortCommentThread,
+} from '@/model/community/CommentThreadOrder';
 import CommunityCommentDeletedReason from '@/model/community/CommunityCommentDeletedReason';
 import CommunityContentStatus from '@/model/community/CommunityContentStatus';
-import { CommunityCommentData } from '@/model/community/CommunityData';
+import {
+  CommunityCommentData,
+  CommunityReplyTarget,
+  CommunityReportTarget,
+} from '@/model/community/CommunityData';
 import CommunityError from '@/model/community/CommunityError';
 import CommunityReportReason from '@/model/community/CommunityReportReason';
-import CommunityReportTargetType from '@/model/community/CommunityReportTargetType';
 import CommunityValidationError from '@/model/community/CommunityValidationError';
 import CommunityPost from '@/model/community/CommunityPost';
 import { notifyCommunityPostDeleted } from '@/model/community/CommunityFeedInvalidation';
@@ -16,21 +23,10 @@ import { COMMUNITY_COMMENT_MAX_LENGTH } from '@/model/community/CommunityLimits'
 import { CampSpot } from '@/model/camp-site/CampSpotTypes';
 import { BLOCKED_AUTO_PAGE_LIMIT } from '@/model/block/BlockLimits';
 import { watchBlockedEmptyList } from '@/model/block/BlockedAutoPaging';
+import { CommentThread } from './CommentThread';
 import CommunityDetailDispatcher from './CommunityDetailDispatcher';
 
-export interface CommunityReplyTarget {
-  parentId: string;
-  mentionedUserId: string;
-  mentionedUserName: string;
-}
-
-export interface CommunityReportTarget {
-  targetType: CommunityReportTargetType;
-  targetAuthorId: string;
-  commentId?: string;
-}
-
-class CommunityDetail {
+class CommunityDetail implements CommentThread {
   public static from(router: ImperativeRouter, postId: string) {
     return new CommunityDetail(
       router,
@@ -570,24 +566,11 @@ class CommunityDetail {
    */
   public getComments() {
     const blockedUserStore = app.getBlockedUserStore();
-    const isBlocked = (comment: CommunityComment) =>
-      blockedUserStore?.isBlocked(comment.getAuthorId()) ?? false;
-    const comments = this.comments.filter(
-      comment => !(comment.isReply() && isBlocked(comment))
-    );
-    const replyParentIds = new Set(
-      comments
-        .filter(comment => comment.isReply())
-        .map(comment => comment.getParentId())
-    );
 
-    return comments.filter(comment => {
-      if (!comment.isDeletedPlaceholder() && !isBlocked(comment)) {
-        return true;
-      }
-
-      return replyParentIds.has(comment.getId());
-    });
+    return filterVisibleComments(
+      this.comments,
+      authorId => blockedUserStore?.isBlocked(authorId) ?? false
+    );
   }
 
   public getPostId() {
@@ -664,25 +647,7 @@ class CommunityDetail {
   }
 
   private sortComments(comments: CommunityComment[]) {
-    const roots = comments
-      .filter(comment => !comment.isReply())
-      .sort((left, right) => left.getCreatedAt().getTime() - right.getCreatedAt().getTime());
-    const replies = comments.filter(comment => comment.isReply());
-    const sorted: CommunityComment[] = [];
-
-    roots.forEach(root => {
-      sorted.push(root);
-      replies
-        .filter(reply => reply.getParentId() === root.getId())
-        .sort((left, right) => left.getCreatedAt().getTime() - right.getCreatedAt().getTime())
-        .forEach(reply => sorted.push(reply));
-    });
-
-    replies
-      .filter(reply => !roots.some(root => root.getId() === reply.getParentId()))
-      .forEach(reply => sorted.push(reply));
-
-    return sorted;
+    return sortCommentThread(comments);
   }
 
   private setPost(value: CommunityPost | null) {

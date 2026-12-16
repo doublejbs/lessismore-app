@@ -41,6 +41,56 @@ const getCompositionRank = (gear: PublicTripGear) => {
   return index === -1 ? COMPOSITION_CORE_GROUPS.length : index;
 };
 
+// 일별 날씨 한 칸(DM-39 `weather[]`, TX-1) — 끝난 여행의 실제 날씨. 날짜는 없고 배열 순서가 일차다.
+export interface PublicTripWeatherDay {
+  readonly code: number;
+  readonly tempMin: number;
+  readonly tempMax: number;
+  readonly precipSum: number | null;
+  readonly windSpeedMax: number | null;
+}
+
+// 사본에 넣는 최대 일수(DM-39) — 그 이상은 잘못된 값으로 보고 자른다.
+// 배열 순서가 곧 일차라, 형식이 어긋난 항목이 하나라도 있으면 일차가 밀리므로 날씨 전체를 버린다.
+const WEATHER_MAX_DAYS = 14;
+
+const isFiniteNumber = (value: unknown): value is number => {
+  return typeof value === 'number' && Number.isFinite(value);
+};
+
+const toWeatherDays = (value: unknown): PublicTripWeatherDay[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const days: PublicTripWeatherDay[] = [];
+
+  for (const day of value.slice(0, WEATHER_MAX_DAYS)) {
+    if (!day || typeof day !== 'object') {
+      return [];
+    }
+
+    const { code, tempMin, tempMax, precipSum, windSpeedMax } = day as Record<
+      string,
+      unknown
+    >;
+
+    if (!isFiniteNumber(code) || !isFiniteNumber(tempMin) || !isFiniteNumber(tempMax)) {
+      return [];
+    }
+
+    days.push({
+      code,
+      tempMin,
+      tempMax,
+      precipSum: isFiniteNumber(precipSum) ? precipSum : null,
+      windSpeedMax: isFiniteNumber(windSpeedMax) ? windSpeedMax : null,
+    });
+  }
+
+  return days;
+};
+
 const toOptionalText = (value: unknown) => {
   return typeof value === 'string' && value !== '' ? value : null;
 };
@@ -54,7 +104,7 @@ const isEnumValue = <T extends string>(
 
 /**
  * 공개 배낭 사본 한 건(DM-39 `public-trips/{bagId}`). 읽기 전용 — 함수만 쓴다.
- * 정확한 날짜·좌표·메모·사진·코스는 사본에 없다(TX-1).
+ * 정확한 날짜·좌표·메모·사진·코스·예정 여행의 예보는 사본에 없다(TX-1).
  */
 class PublicTrip {
   public static from(id: string, data: DocumentData): PublicTrip {
@@ -80,6 +130,12 @@ class PublicTrip {
       Number(data.totalWeight) || 0,
       gears,
       toOptionalText(data.campSpotName),
+      toOptionalText(
+        typeof data.locationName === 'string' ? data.locationName.trim() : null
+      ),
+      toOptionalText(data.campSpotId),
+      toWeatherDays(data.weather),
+      isFiniteNumber(data.commentCount) ? Math.max(0, data.commentCount) : 0,
       data.sharedAt ? toDate(data.sharedAt) : null,
       data.hidden === true
     );
@@ -97,6 +153,12 @@ class PublicTrip {
     private readonly totalWeight: number,
     private readonly gears: PublicTripGear[],
     private readonly campSpotName: string | null,
+    // 동의 버전 2 이상 소유자의 여행에만 있다(TX-1) — 버전 1 사본은 null·빈 배열.
+    private readonly locationName: string | null,
+    private readonly campSpotId: string | null,
+    private readonly weather: PublicTripWeatherDay[],
+    // 삭제되지 않은 댓글·답글 수(TX-13) — 함수만 쓴다.
+    private readonly commentCount: number,
     private readonly sharedAt: Date | null,
     private readonly hidden: boolean
   ) {}
@@ -133,6 +195,24 @@ class PublicTrip {
 
   public getCampSpotName() {
     return this.campSpotName;
+  }
+
+  public getCampSpotId() {
+    return this.campSpotId;
+  }
+
+  // 여행지 표시 이름(TX-5) — 버전 2 사본의 `locationName`, 없으면 버전 1의 등록 박지 이름.
+  public getLocationName() {
+    return this.locationName ?? this.campSpotName;
+  }
+
+  // 일차 순서 날씨(TX-1) — 끝난 여행만. 없으면 빈 배열.
+  public getWeatherDays() {
+    return this.weather;
+  }
+
+  public getCommentCount() {
+    return this.commentCount;
   }
 
   public getSharedAt() {

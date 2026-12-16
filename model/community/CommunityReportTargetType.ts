@@ -9,6 +9,8 @@ enum CommunityReportTargetType {
   User = 'user',
   // 여행 둘러보기 공개 배낭(TX-5) — targetId=targetPostId=배낭 id, targetAuthorId=소유자 uid.
   Trip = 'trip',
+  // 공개 배낭 질문·댓글(TX-13) — targetPostId=배낭 id, targetCommentId=댓글 id(문서 id 대상 조각도 댓글 id).
+  TripComment = 'trip_comment',
 }
 
 export default CommunityReportTargetType;

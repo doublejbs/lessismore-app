@@ -1,4 +1,5 @@
-import CommunityDetail, { CommunityReportTarget } from '@/model/community-detail/CommunityDetail';
+import CommunityDetail from '@/model/community-detail/CommunityDetail';
+import { CommunityReportTarget } from '@/model/community/CommunityData';
 import getReportReasonMenuItems from '@/components/report/ReportReasonMenuItems';
 
 export interface CommunityReportSheetTarget {

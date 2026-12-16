@@ -75,6 +75,20 @@ export interface CommunityPostData {
   updatedAt: Date;
 }
 
+// 답글 대상(CM-7) — 답글의 답글도 같은 최상위 댓글(parentId)에 달고 대상 닉네임을 멘션한다.
+export interface CommunityReplyTarget {
+  parentId: string;
+  mentionedUserId: string;
+  mentionedUserName: string;
+}
+
+// 신고 사유 시트를 열 대상(CM-10).
+export interface CommunityReportTarget {
+  targetType: CommunityReportTargetType;
+  targetAuthorId: string;
+  commentId?: string;
+}
+
 export interface CommunityCommentData {
   id: string;
   status: CommunityContentStatus;

@@ -33,6 +33,9 @@ const TripExchangeDetailWrapper: FC = () => {
     void detail.initialize();
   }, [detail]);
 
+  // CM-17: 보이는 질문·댓글이 차단 필터로 0이 되면 다음 페이지를 받는다(TX-13).
+  useEffect(() => detail.getComments().watchBlockedEmpty(), [detail]);
+
   return <TripExchangeDetailView detail={detail} />;
 };
 

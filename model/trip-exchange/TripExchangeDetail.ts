@@ -9,6 +9,7 @@ import CommunityReportReason from '@/model/community/CommunityReportReason';
 import CommunityReportTargetType from '@/model/community/CommunityReportTargetType';
 import { reportContent } from '@/model/report/ContentReportFlow';
 import PublicTrip from './PublicTrip';
+import TripExchangeComments from './TripExchangeComments';
 import TripExchangeCopy, {
   TripExchangeCopyResult,
 } from './TripExchangeCopy';
@@ -29,6 +30,8 @@ class TripExchangeDetail {
   private excluding = false;
   private copying = false;
   private viewLogged = false;
+  // 질문·댓글(TX-13) — 사본을 읽은 뒤 그 주인·댓글 수로 초기화한다.
+  private readonly comments: TripExchangeComments;
 
   public static from(
     dispatcher: TripExchangeDispatcher,
@@ -43,8 +46,10 @@ class TripExchangeDetail {
     private readonly bagId: string,
     private readonly source: TripExchangeDetailSource
   ) {
-    makeAutoObservable<TripExchangeDetail, 'dispatcher'>(this, {
+    this.comments = TripExchangeComments.from(dispatcher, bagId);
+    makeAutoObservable<TripExchangeDetail, 'dispatcher' | 'comments'>(this, {
       dispatcher: false,
+      comments: false,
     });
   }
 
@@ -67,6 +72,10 @@ class TripExchangeDetail {
 
   public isInitialized() {
     return this.initialized;
+  }
+
+  public getComments() {
+    return this.comments;
   }
 
   public getTrip() {
@@ -239,6 +248,12 @@ class TripExchangeDetail {
       this.setLoadFailed(true);
     } finally {
       this.setInitialized(true);
+    }
+
+    const trip = this.trip;
+
+    if (trip && !this.isUnavailable()) {
+      await this.comments.initialize(trip.getOwnerId(), trip.getCommentCount());
     }
   }
 

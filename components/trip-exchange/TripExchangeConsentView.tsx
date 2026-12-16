@@ -49,7 +49,8 @@ const TripExchangeConsentView: FC<Props> = ({
     {
       icon: 'globe-outline',
       title: l10n.t('tripExchange.consent.publicTitle'),
-      body: l10n.t('tripExchange.consent.publicBody'),
+      // 공유 범위 버전 2(TX-2) — 공개된 여행에는 누구나 질문을 남길 수 있다(TX-13).
+      body: `${l10n.t('tripExchange.consent.publicBody')}\n${l10n.t('tripExchange.consent.commentBody')}`,
     },
     {
       icon: 'search-outline',

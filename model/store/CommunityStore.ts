@@ -19,12 +19,12 @@ import {
 import Firebase from '../firebase/Firebase';
 import CommunityComment from '../community/CommunityComment';
 import CommunityCommentDeletedReason from '../community/CommunityCommentDeletedReason';
+import { toCommunityCommentData } from '../community/CommunityCommentParser';
 import CommunityContentStatus from '../community/CommunityContentStatus';
 import CommunityError from '../community/CommunityError';
 import CommunityFeedFilter from '../community/CommunityFeedFilter';
 import CommunityFeedSort from '../community/CommunityFeedSort';
 import {
-  CommunityCommentData,
   CommunityLikeData,
   CommunityPoll,
   CommunityPollInput,
@@ -405,7 +405,7 @@ class CommunityStore {
 
     return {
       comments: visibleDocs.map(item =>
-        CommunityComment.from(this.toCommentData(item.id, item.data()))
+        CommunityComment.from(toCommunityCommentData(item.id, item.data()))
       ),
       cursor: hasMore ? visibleDocs[visibleDocs.length - 1] : null,
       hasMore,
@@ -906,28 +906,6 @@ class CommunityStore {
       ),
       cursor: hasMore ? visibleDocs[visibleDocs.length - 1] : null,
       hasMore,
-    };
-  }
-
-  private toCommentData(id: string, data: DocumentData): CommunityCommentData {
-    return {
-      id,
-      status: data.status as CommunityContentStatus,
-      ...(data.deletedReason
-        ? { deletedReason: data.deletedReason as CommunityCommentDeletedReason }
-        : {}),
-      authorId: data.authorId ?? '',
-      authorName: data.authorName ?? '',
-      body: data.body ?? '',
-      ...(data.parentId ? { parentId: data.parentId } : {}),
-      ...(data.mentionedUserId
-        ? { mentionedUserId: data.mentionedUserId }
-        : {}),
-      ...(data.mentionedUserName
-        ? { mentionedUserName: data.mentionedUserName }
-        : {}),
-      createdAt: toDate(data.createdAt),
-      updatedAt: toDate(data.updatedAt),
     };
   }
 
