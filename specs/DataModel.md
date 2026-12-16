@@ -1245,7 +1245,7 @@ hit → `Gear` 변환 시 `useless: []`, `used: []`, `bags: []`, `createDate: Da
 | `totalWeight` | number | 그램. `gears` 무게 합 |
 | `gearCount` | number | |
 | `gears` | array | `{id, name, nameKorean, company, companyKorean, category, weight(number, g), isCustom}` — 원본 장비 문서의 표시 필드만. `memo`·`imageUrl`·`used`·`useless`·`bags`는 넣지 않는다 |
-| `gearIds` | string[] | `isCustom == false`인 장비 id만(중복 제거) — 장비별 여행(TX-10) `array-contains` 쿼리용 |
+| `gearIds` | string[] | `isCustom == false`인 장비 id만(중복 제거) — 웹 장비별 페이지 `/trips/gear/{gearId}`(TX-11) `array-contains` 쿼리용. 앱은 더 이상 쓰지 않는다(TX-10 폐기 2026-12-16). 필드·색인은 유지 |
 | `campSpotName` | string? | `bag.location.campSpotId`가 있을 때만 그 박지 이름(버전 1 범위 — 유지) |
 | `locationName` | string? | `bag.location.name`(등록 박지·직접 고른 위치 모두, 앞뒤 공백 제거·최대 60자)에서 끝의 번지 토큰(`산`·숫자·`12-1`·`58번지` 등)을 떼어 낸 이름 — 주소형 이름이 좌표 수준으로 정밀해지지 않게. **소유자 `termsVersion >= 2`일 때만.** 좌표는 넣지 않는다 |
 | `campSpotId` | string? | `bag.location.campSpotId`. `termsVersion >= 2`일 때만 |
@@ -1267,7 +1267,7 @@ hit → `Gear` 변환 시 `useless: []`, `used: []`, `bags: []`, `createDate: Da
 - 쿼리와 복합 색인(`hidden`은 쿼리 조건에 넣지 않고 클라이언트에서 거른다 — 숨김은 드물다):
   - 목록(무게 조건 없음): `[season ==] [nightsBucket ==] orderBy sharedAt desc`
   - 목록(무게 조건): `[season ==] [nightsBucket ==] totalWeight <= X orderBy totalWeight asc`
-  - 장비별: `gearIds array-contains {id} orderBy sharedAt desc`
+  - 장비별(웹 `/trips/gear/{gearId}` 전용 — 앱은 TX-10 폐기로 쓰지 않음): `gearIds array-contains {id} orderBy sharedAt desc`
   - 색인: (season, sharedAt↓), (nightsBucket, sharedAt↓), (season, nightsBucket, sharedAt↓), (season, totalWeight↑), (nightsBucket, totalWeight↑), (season, nightsBucket, totalWeight↑), (gearIds CONTAINS, sharedAt↓). 이 레포 `docs/firebase/deployed/firestore.indexes.json`(배포 병합본)과 `community-firestore.indexes.json`에 둔다. 인덱스 배포는 파일에 없는 인덱스를 지우려 하므로 신규 7개만 개별 생성해도 된다.
 
 ### DM-25 `in` 쿼리 30개 상한

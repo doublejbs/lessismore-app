@@ -123,14 +123,6 @@ class TripExchangeStore {
     return await this.count(this.getListConstraints(filter));
   }
 
-  // 장비별 여행(TX-10) — 이 장비가 담긴 공유 여행, 최근 공유순.
-  public async getGearPage(
-    gearId: string,
-    cursor: PublicTripCursor | null
-  ): Promise<PublicTripPage> {
-    return await this.readPage(this.getGearConstraints(gearId), cursor);
-  }
-
   // 여행 상세(TX-5). 사본이 없으면 null.
   public async getTrip(bagId: string): Promise<PublicTrip | null> {
     const snapshot = await getDoc(
@@ -285,14 +277,6 @@ class TripExchangeStore {
     }
 
     return constraints;
-  }
-
-  // DM-39: `gearIds array-contains {id} orderBy sharedAt desc`
-  private getGearConstraints(gearId: string): QueryConstraint[] {
-    return [
-      where('gearIds', 'array-contains', gearId),
-      orderBy('sharedAt', 'desc'),
-    ];
   }
 
   private async readPage(

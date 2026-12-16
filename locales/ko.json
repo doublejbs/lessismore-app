@@ -2007,14 +2007,6 @@
       "failed": "복사하지 못했어요. 다시 시도해 주세요",
       "copying": "복사하는 중..."
     },
-    "gearTrips": {
-      "title": "이 장비를 쓰는 여행",
-      "sectionTitle": "이 장비를 쓰는 여행",
-      "gearInfo": "장비 정보 보기",
-      "empty": "이 장비가 담긴 공유 여행이 아직 없어요",
-      "entry_other": "이 장비를 쓰는 여행 {{count}}",
-      "entryMore": "이 장비를 쓰는 여행 {{limit}}+"
-    },
     "exclude": {
       "menuExclude": "둘러보기에 공유하지 않기",
       "menuInclude": "둘러보기에 다시 공유하기",

@@ -102,11 +102,9 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
     }
   }, [isComposerOpen]);
 
+  // 장비 행은 장비 상세로 간다(TX-5). 커스텀 장비 행은 누를 수 없어 여기 오지 않는다.
   const handlePressGear = (gear: PublicTripGear) => {
-    router.push({
-      pathname: '/trip-exchange/gear/[id]',
-      params: { id: gear.getId() },
-    });
+    router.push(`/gear-detail/${gear.getId()}`);
   };
 
   const handleCopy = () => {

@@ -47,13 +47,6 @@ class TripExchangeDispatcher {
     return await this.store.getTotalTripCount();
   }
 
-  public async getGearPage(
-    gearId: string,
-    cursor: PublicTripCursor | null
-  ): Promise<PublicTripPage> {
-    return await this.store.getGearPage(gearId, cursor);
-  }
-
   // 미리 보기(TX-12) 원본 — 앱 세션 동안 캐시된다(TripExchangeStore).
   public async getPreviewTrips(refresh = false) {
     return await this.store.getPreviewTrips(refresh);

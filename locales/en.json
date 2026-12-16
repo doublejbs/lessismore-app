@@ -2048,15 +2048,6 @@
       "failed": "Couldn't copy. Please try again",
       "copying": "Copying..."
     },
-    "gearTrips": {
-      "title": "Trips using this gear",
-      "sectionTitle": "Trips using this gear",
-      "gearInfo": "View gear details",
-      "empty": "No shared trips use this gear yet",
-      "entry_one": "{{count}} trip uses this gear",
-      "entry_other": "{{count}} trips use this gear",
-      "entryMore": "{{limit}}+ trips use this gear"
-    },
     "exclude": {
       "menuExclude": "Don't share in Explore",
       "menuInclude": "Share in Explore again",

@@ -8,7 +8,6 @@ import TripExchangeDetailView from './TripExchangeDetailView';
 
 const IN_APP_SOURCES: readonly string[] = [
   TripExchangeDetailSource.List,
-  TripExchangeDetailSource.Gear,
   TripExchangeDetailSource.Preview,
   TripExchangeDetailSource.Home,
 ];

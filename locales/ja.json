@@ -2007,14 +2007,6 @@
       "failed": "コピーできませんでした。もう一度お試しください",
       "copying": "コピー中..."
     },
-    "gearTrips": {
-      "title": "このギアを使う旅行",
-      "sectionTitle": "このギアを使う旅行",
-      "gearInfo": "ギア情報を見る",
-      "empty": "このギアが入った共有旅行はまだありません",
-      "entry_other": "このギアを使う旅行 {{count}}",
-      "entryMore": "このギアを使う旅行 {{limit}}+"
-    },
     "exclude": {
       "menuExclude": "みんなの旅に共有しない",
       "menuInclude": "みんなの旅に再び共有する",
