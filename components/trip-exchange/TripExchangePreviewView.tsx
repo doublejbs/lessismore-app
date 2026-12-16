@@ -10,7 +10,6 @@ import {
 import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { observer } from 'mobx-react-lite';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PretendardText from '@/components/PretendardText';
 import {
@@ -24,7 +23,6 @@ import { getFloatingActionBottom } from '@/constants/FloatingAction';
 import TripExchangeBlurSurface from '@/model/trip-exchange/TripExchangeBlurSurface';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import { TRIP_EXCHANGE_PREVIEW_BLURRED_SIZE } from '@/model/trip-exchange/TripExchangeConstants';
-import TripExchangeDetailSource from '@/model/trip-exchange/TripExchangeDetailSource';
 import TripExchangePreview from '@/model/trip-exchange/TripExchangePreview';
 import app from '@/model/app/App';
 import TripExchangeBlurVeilView from './TripExchangeBlurVeilView';
@@ -53,7 +51,6 @@ const TripExchangePreviewView: FC<Props> = ({
   renderLockCard,
   bottomInset,
 }) => {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   // 여행 만들기 플로팅 버튼(BagAddView)과 같은 기준 — 탭바 바로 위.
   const dockBottom = getFloatingActionBottom(insets.bottom);
@@ -69,13 +66,6 @@ const TripExchangePreviewView: FC<Props> = ({
     // 잠금 카드 문구의 실제 개수(TX-12 원칙 4) — 세션 동안 한 번만 센다.
     void preview.loadTotalCount();
   }, [preview]);
-
-  const handlePressTrip = (trip: PublicTrip) => {
-    router.push({
-      pathname: '/trip-exchange/[id]',
-      params: { id: trip.getId(), source: TripExchangeDetailSource.Preview },
-    });
-  };
 
   const handleRetry = () => {
     void preview.load(true);
@@ -100,8 +90,6 @@ const TripExchangePreviewView: FC<Props> = ({
             <TripExchangeTripCardView
               key={trip.getId()}
               trip={trip}
-              onPress={handlePressTrip}
-              disabled
             />
           ))}
         </BlurTargetView>
@@ -154,11 +142,10 @@ const TripExchangePreviewView: FC<Props> = ({
       );
     }
 
-    // 첫 카드도 차트까지만 또렷하게 — 장비 줄부터는 흐린다(TX-12).
+    // 첫 카드도 차트까지만 또렷하게 — 장비 줄부터는 흐리고, 동의 전에는 누를 수 없다(TX-12).
     return (
       <TripExchangeTripCardView
         trip={trips[0]}
-        onPress={handlePressTrip}
         gearsLocked
       />
     );

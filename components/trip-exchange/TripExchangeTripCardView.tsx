@@ -24,10 +24,9 @@ import TripExchangeCategoryBarView from './TripExchangeCategoryBarView';
 
 interface Props {
   trip: PublicTrip;
-  onPress: (trip: PublicTrip) => void;
-  // 미리 보기(TX-12)의 흐린 카드 — 누를 수 없다(포커스 숨김은 감싸는 쪽이 맡는다).
-  disabled?: boolean;
-  // 미리 보기(TX-12)의 첫 카드 — 차트까지만 또렷하고 장비 줄부터는 흐린다. 카드는 그대로 눌린다.
+  // 없으면 누를 수 없는 카드다(TX-12 동의 전 미리 보기).
+  onPress?: (trip: PublicTrip) => void;
+  // 미리 보기(TX-12)의 첫 카드 — 차트까지만 또렷하고 장비 줄부터는 흐린다.
   gearsLocked?: boolean;
   // 캐러셀 폭 등 자리 조정용(HM-18).
   style?: StyleProp<ViewStyle>;
@@ -44,7 +43,6 @@ const LEGEND_LIMIT = 3;
 const TripExchangeTripCardView: FC<Props> = ({
   trip,
   onPress,
-  disabled = false,
   gearsLocked = false,
   style,
 }) => {
@@ -111,16 +109,16 @@ const TripExchangeTripCardView: FC<Props> = ({
   };
 
   const handlePress = () => {
-    onPress(trip);
+    onPress?.(trip);
   };
 
   return (
     <TouchableOpacity
       style={[styles.card, style]}
       onPress={handlePress}
-      disabled={disabled}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : 'summary'}
       activeOpacity={0.7}
-      accessibilityRole='button'
       accessibilityLabel={accessibilityLabel}
     >
       <View style={styles.head}>
