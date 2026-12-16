@@ -21,6 +21,7 @@ import {
   Spacing,
 } from '@/constants/DesignTokens';
 import { getFloatingActionBottom } from '@/constants/FloatingAction';
+import TripExchangeBlurSurface from '@/model/trip-exchange/TripExchangeBlurSurface';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import { TRIP_EXCHANGE_PREVIEW_BLURRED_SIZE } from '@/model/trip-exchange/TripExchangeConstants';
 import TripExchangeDetailSource from '@/model/trip-exchange/TripExchangeDetailSource';
@@ -104,7 +105,10 @@ const TripExchangePreviewView: FC<Props> = ({
             />
           ))}
         </BlurTargetView>
-        <TripExchangeBlurVeilView blurTarget={blurTargetRef} />
+        <TripExchangeBlurVeilView
+          blurTarget={blurTargetRef}
+          surface={TripExchangeBlurSurface.Paper}
+        />
         {/* 아래가 갑자기 끝나지 않게 흰 지면으로 녹인다 — 목록이 계속되는 느낌. */}
         <LinearGradient
           colors={[Acg.paperClear, Acg.paper]}

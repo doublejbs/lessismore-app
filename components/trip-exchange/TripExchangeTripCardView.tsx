@@ -12,11 +12,14 @@ import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
+import TripExchangeBlurSurface from '@/model/trip-exchange/TripExchangeBlurSurface';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import { TRIP_EXCHANGE_COMPOSITION_LIMIT } from '@/model/trip-exchange/TripExchangeConstants';
 import { formatGearWeight } from '@/model/trip-exchange/TripExchangeFormat';
 import app from '@/model/app/App';
-import TripExchangeBlurVeilView from './TripExchangeBlurVeilView';
+import TripExchangeBlurVeilView, {
+  TRIP_EXCHANGE_BLUR_EDGE_HEIGHT,
+} from './TripExchangeBlurVeilView';
 import TripExchangeCategoryBarView from './TripExchangeCategoryBarView';
 
 interface Props {
@@ -144,7 +147,10 @@ const TripExchangeTripCardView: FC<Props> = ({
           <BlurTargetView ref={blurTargetRef} style={styles.lockedBodyContent}>
             {renderBody()}
           </BlurTargetView>
-          <TripExchangeBlurVeilView blurTarget={blurTargetRef} />
+          <TripExchangeBlurVeilView
+            blurTarget={blurTargetRef}
+            surface={TripExchangeBlurSurface.Card}
+          />
         </View>
       ) : (
         renderBody()
@@ -200,6 +206,8 @@ const styles = StyleSheet.create({
   // 흐린 자리는 카드 좌우·아래 끝까지 넓힌다 — 블러가 안쪽 패딩에서 칼같이 잘리지 않게(TX-12).
   lockedBody: {
     flexGrow: 1,
+    // 차트 바로 아래부터 블러가 서서히 걸리게 위로 넓힌다 — 장비 첫 줄은 구간 끝(다 흐려진 뒤)에서 시작한다.
+    marginTop: -AcgLayout.communityCardGap,
     marginHorizontal: -AcgLayout.communityCardPadding,
     marginBottom: -AcgLayout.communityCardPadding,
     borderBottomLeftRadius: AcgRadius.thumb,
@@ -209,7 +217,7 @@ const styles = StyleSheet.create({
   lockedBodyContent: {
     flexGrow: 1,
     padding: AcgLayout.communityCardPadding,
-    paddingTop: 0,
+    paddingTop: TRIP_EXCHANGE_BLUR_EDGE_HEIGHT,
     gap: AcgLayout.communityCardGap,
   },
   spacer: {

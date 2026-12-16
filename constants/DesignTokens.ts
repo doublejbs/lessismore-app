@@ -124,6 +124,8 @@ export const Acg = {
   // 종이 지면(#F4F3EF) 기준으로 뽑은 따뜻한 회색이라 순백 위에서는 누렇게 뜬다.
   // `controlFill`은 검색 필드·필터 칩·담기 버튼의 채움.
   controlFill: '#F2F2F2',
+  // `controlFill` 면 위에서 그라디언트를 투명으로 끝낼 때 쓰는 같은 색의 투명값(TX-12 블러 경계).
+  controlFillClear: 'rgba(242,242,242,0)',
   // 순백 위 중간 회색 — 플레이스홀더와 목록 행의 브랜드 줄. 대비 4.5:1로 AA를 넘긴다.
   textMuted: '#767676',
   /**
