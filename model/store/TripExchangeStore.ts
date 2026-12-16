@@ -48,7 +48,7 @@ class TripExchangeStore {
   public constructor(private readonly firebase: Firebase) {}
 
   /**
-   * 미리 보기(TX-12) — 최근 공유순 원본(거르기 전). 거르기(숨김·내 여행·차단)는 로그인·차단 목록이
+   * 미리 보기(TX-12) — 최근 공유순 원본(거르기 전). 거르기(숨김·차단)는 로그인·차단 목록이
    * 바뀔 때마다 달라지므로 호출측이 한다. `refresh`면 캐시를 버리고 새로 읽는다(당겨서 새로고침).
    */
   public async getPreviewTrips(refresh = false): Promise<PublicTrip[]> {
@@ -67,7 +67,7 @@ class TripExchangeStore {
   }
 
   /**
-   * 조건 없는 전체 공유 여행 수(TX-12 잠금 카드). 숨김·내 여행·차단 사용자까지 센 서버 값이라
+   * 조건 없는 전체 공유 여행 수(TX-12 잠금 카드). 숨김·차단 사용자까지 센 서버 값이라
    * 근사치다. 앱 세션 동안 캐시하고, 실패하면 비워 다음에 다시 센다.
    */
   public async getTotalTripCount(): Promise<number> {
@@ -97,7 +97,7 @@ class TripExchangeStore {
     return await this.readPage(this.getListConstraints(filter), cursor);
   }
 
-  // 목록 위 요약의 개수(TX-4). 숨김·내 여행·차단 사용자까지 센 서버 값이다.
+  // 목록 위 요약의 개수(TX-4). 숨김·차단 사용자까지 센 서버 값이다.
   public async countTrips(filter: TripExchangeFilterValue): Promise<number> {
     return await this.count(this.getListConstraints(filter));
   }

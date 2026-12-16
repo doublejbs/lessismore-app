@@ -74,17 +74,12 @@ class TripExchangeDispatcher {
   }
 
   /**
-   * 목록·미리 보기에 보일 여행인가(TX-4·TX-12) — 운영자 숨김, 내 여행, 내가 차단한 사용자의 여행은 뺀다.
+   * 목록·미리 보기에 보일 여행인가(TX-4·TX-12) — 운영자 숨김, 내가 차단한 사용자의 여행은 뺀다.
+   * 내 여행은 빼지 않는다(2026-12-16 사용자 지시 — 내 공유가 어떻게 보이는지 같은 목록에서 확인한다).
    * 차단 목록이 observable이라 차단하는 순간 목록에서 빠진다(CM-17).
    */
   public isListable(trip: PublicTrip) {
     if (trip.isHidden()) {
-      return false;
-    }
-
-    const userId = this.firebase.getUserId();
-
-    if (userId && trip.getOwnerId() === userId) {
       return false;
     }
 

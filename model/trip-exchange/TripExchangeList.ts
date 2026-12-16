@@ -128,7 +128,7 @@ class TripExchangeList {
 
   /**
    * 목록 위 조건 요약(TX-4) — `겨울 · 1박 · 8kg 이하 · 23개`. 조건이 없으면 개수만.
-   * 개수는 서버 집계라 숨김·내 여행·차단 사용자 몫까지 센다.
+   * 개수는 서버 집계라 숨김·차단 사용자 몫까지 센다.
    */
   public getSummary() {
     const l10n = app.getL10n();
