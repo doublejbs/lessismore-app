@@ -212,6 +212,12 @@ const BagView = () => {
           selected={isBagSegment}
           onPress={() => handleSelectSegment(BagViewSegment.Bags)}
         />
+        {/* 둘러보기는 여행 바로 다음 — 템플릿·그룹보다 앞에 둔다(TX-2, 2026-12-16). */}
+        <CategoryChipView
+          label={app.getL10n().t('tripExchange.segment.label')}
+          selected={isExploreSegment}
+          onPress={() => handleSelectSegment(BagViewSegment.Explore)}
+        />
         <CategoryChipView
           label={app.getL10n().t('bag.template.label')}
           selected={isTemplateSegment}
@@ -221,11 +227,6 @@ const BagView = () => {
           label={app.getL10n().t('group.segment.label')}
           selected={isGroupSegment}
           onPress={() => handleSelectSegment(BagViewSegment.Groups)}
-        />
-        <CategoryChipView
-          label={app.getL10n().t('tripExchange.segment.label')}
-          selected={isExploreSegment}
-          onPress={() => handleSelectSegment(BagViewSegment.Explore)}
         />
       </ScrollView>
       {isBagSegment && !isLoading && !isEmpty && !isOfflineList && (

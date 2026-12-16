@@ -2,13 +2,12 @@ import { FC, ReactNode, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   LayoutChangeEvent,
-  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { BlurTargetView, BlurView } from 'expo-blur';
+import { BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { observer } from 'mobx-react-lite';
 import { useRouter } from 'expo-router';
@@ -27,6 +26,7 @@ import { TRIP_EXCHANGE_PREVIEW_BLURRED_SIZE } from '@/model/trip-exchange/TripEx
 import TripExchangeDetailSource from '@/model/trip-exchange/TripExchangeDetailSource';
 import TripExchangePreview from '@/model/trip-exchange/TripExchangePreview';
 import app from '@/model/app/App';
+import TripExchangeBlurVeilView from './TripExchangeBlurVeilView';
 import TripExchangeTripCardView from './TripExchangeTripCardView';
 
 interface Props {
@@ -37,15 +37,11 @@ interface Props {
   bottomInset: number;
 }
 
-// 카드 모양·색 막대는 남고 글자는 읽히지 않을 만큼의 블러 세기(TX-12).
-const BLUR_INTENSITY = 20;
-// 안드로이드는 세기를 이 값으로 나눈다(기본 4는 너무 약해 글자가 읽힌다).
-const ANDROID_BLUR_REDUCTION_FACTOR = 1.5;
 // 흐린 자리 아래쪽이 흰 지면으로 녹아드는 페이드 — 자리 높이 중 이 비율부터 시작한다(TX-12).
 const BOTTOM_FADE_START = 0.45;
 
 /**
- * `둘러보기` 미리 보기(TX-12) — 동의 + 자격이 없을 때. 첫 여행은 목록 카드(TX-4)로 또렷하게,
+ * `둘러보기` 미리 보기(TX-12) — 동의 + 자격이 없을 때. 첫 여행은 목록 카드(TX-4)를 차트까지만 또렷하게(장비 줄부터 흐림),
  * 그 아래 카드 최대 2장을 화면 폭 전체로 흐리게 깐다(아래로 흰색 페이드). 흐린 카드는 누를 수 없고
  * 스크린 리더에서도 숨긴다. 잠금 카드는 스크롤과 무관하게 화면 하단(탭바 위)에 고정한다 —
  * 여행이 몇 개든(0개·로딩·실패 포함) 같은 자리다.
@@ -88,24 +84,6 @@ const TripExchangePreviewView: FC<Props> = ({
     setLockCardHeight(event.nativeEvent.layout.height);
   };
 
-  const renderVeil = () => {
-    if (Platform.OS === 'web') {
-      return <View style={[StyleSheet.absoluteFill, styles.webVeil]} />;
-    }
-
-    return (
-      <BlurView
-        intensity={BLUR_INTENSITY}
-        tint='light'
-        blurTarget={blurTargetRef}
-        blurMethod='dimezisBlurView'
-        // 안드로이드는 세기를 기본 4로 나눠 iOS보다 약하다 — 카드 모양만 남고 글자는 읽히지 않게 맞춘다.
-        blurReductionFactor={ANDROID_BLUR_REDUCTION_FACTOR}
-        style={StyleSheet.absoluteFill}
-      />
-    );
-  };
-
   // 흐린 자리는 화면 폭 전체다 — 좌우 패딩에서 블러가 칼같이 잘리지 않게 패딩 밖까지 넓힌다(TX-12).
   const renderLockedTrips = (lockedTrips: PublicTrip[]) => {
     return (
@@ -126,7 +104,7 @@ const TripExchangePreviewView: FC<Props> = ({
             />
           ))}
         </BlurTargetView>
-        {renderVeil()}
+        <TripExchangeBlurVeilView blurTarget={blurTargetRef} />
         {/* 아래가 갑자기 끝나지 않게 흰 지면으로 녹인다 — 목록이 계속되는 느낌. */}
         <LinearGradient
           colors={[Acg.paperClear, Acg.paper]}
@@ -172,7 +150,14 @@ const TripExchangePreviewView: FC<Props> = ({
       );
     }
 
-    return <TripExchangeTripCardView trip={trips[0]} onPress={handlePressTrip} />;
+    // 첫 카드도 차트까지만 또렷하게 — 장비 줄부터는 흐린다(TX-12).
+    return (
+      <TripExchangeTripCardView
+        trip={trips[0]}
+        onPress={handlePressTrip}
+        gearsLocked
+      />
+    );
   };
 
   // 첫 카드 아래 흐리게 깔 카드(로딩·실패·0~1개면 없다).
@@ -237,9 +222,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-  },
-  webVeil: {
-    backgroundColor: Acg.veilFill,
   },
   loading: {
     marginVertical: AcgLayout.emptyStateTop,

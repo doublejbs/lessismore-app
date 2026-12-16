@@ -1,4 +1,4 @@
-import { FC } from 'react';
+import { FC, useRef } from 'react';
 import {
   StyleProp,
   StyleSheet,
@@ -6,20 +6,17 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { BlurTargetView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
-import {
-  Acg,
-  AcgLayout,
-  AcgRadius,
-  AcgType,
-} from '@/constants/DesignTokens';
+import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import { TRIP_EXCHANGE_COMPOSITION_LIMIT } from '@/model/trip-exchange/TripExchangeConstants';
 import { formatGearWeight } from '@/model/trip-exchange/TripExchangeFormat';
 import app from '@/model/app/App';
+import TripExchangeBlurVeilView from './TripExchangeBlurVeilView';
 import TripExchangeCategoryBarView from './TripExchangeCategoryBarView';
 
 interface Props {
@@ -27,6 +24,8 @@ interface Props {
   onPress: (trip: PublicTrip) => void;
   // 미리 보기(TX-12)의 흐린 카드 — 누를 수 없다(포커스 숨김은 감싸는 쪽이 맡는다).
   disabled?: boolean;
+  // 미리 보기(TX-12)의 첫 카드 — 차트까지만 또렷하고 장비 줄부터는 흐린다. 카드는 그대로 눌린다.
+  gearsLocked?: boolean;
   // 캐러셀 폭 등 자리 조정용(HM-18).
   style?: StyleProp<ViewStyle>;
 }
@@ -43,9 +42,11 @@ const TripExchangeTripCardView: FC<Props> = ({
   trip,
   onPress,
   disabled = false,
+  gearsLocked = false,
   style,
 }) => {
   const l10n = app.getL10n();
+  const blurTargetRef = useRef<View>(null);
   const metaParts = trip.getListMetaParts();
   const compositionGears = trip.getCompositionGears(
     TRIP_EXCHANGE_COMPOSITION_LIMIT
@@ -63,13 +64,48 @@ const TripExchangeTripCardView: FC<Props> = ({
     trip.getName(),
     trip.getWeightLabel(),
     ...metaParts,
-    ...compositionGears.map(
-      gear => `${gear.getDisplayName()} ${formatGearWeight(gear.getWeight())}`
-    ),
-    compositionMore,
+    // 흐린 장비 줄은 읽지 않는다(TX-12 — 흐린 내용은 스크린 리더에서도 숨긴다).
+    ...(gearsLocked
+      ? []
+      : [
+          ...compositionGears.map(
+            gear =>
+              `${gear.getDisplayName()} ${formatGearWeight(gear.getWeight())}`
+          ),
+          compositionMore,
+        ]),
   ]
     .filter(Boolean)
     .join(', ');
+
+  const renderBody = () => {
+    return (
+      <>
+        {compositionGears.length > 0 ? (
+          <View style={styles.gears}>
+            {compositionGears.map((gear, index) => (
+              <View key={`${gear.getId()}-${index}`} style={styles.gearLine}>
+                <PretendardText style={styles.gearName} numberOfLines={1}>
+                  {gear.getDisplayName()}
+                </PretendardText>
+                <AcgDisplayText style={styles.gearWeight}>
+                  {formatGearWeight(gear.getWeight())}
+                </AcgDisplayText>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {/* 캐러셀에서 카드 높이를 맞출 때 꼬리를 바닥에 붙인다. */}
+        <View style={styles.spacer} />
+        <View style={styles.footer}>
+          <PretendardText style={styles.more} numberOfLines={1}>
+            {compositionMore}
+          </PretendardText>
+          <Ionicons name='chevron-forward' size={16} color={Acg.textMuted} />
+        </View>
+      </>
+    );
+  };
 
   const handlePress = () => {
     onPress(trip);
@@ -95,34 +131,24 @@ const TripExchangeTripCardView: FC<Props> = ({
         ) : null}
       </View>
       <View style={styles.weightBlock}>
-        <AcgDisplayText style={styles.weight}>{trip.getWeightLabel()}</AcgDisplayText>
+        <AcgDisplayText style={styles.weight}>
+          {trip.getWeightLabel()}
+        </AcgDisplayText>
         <TripExchangeCategoryBarView
           shares={trip.getCategoryShares()}
           legendLimit={LEGEND_LIMIT}
         />
       </View>
-      {compositionGears.length > 0 ? (
-        <View style={styles.gears}>
-          {compositionGears.map((gear, index) => (
-            <View key={`${gear.getId()}-${index}`} style={styles.gearLine}>
-              <PretendardText style={styles.gearName} numberOfLines={1}>
-                {gear.getDisplayName()}
-              </PretendardText>
-              <AcgDisplayText style={styles.gearWeight}>
-                {formatGearWeight(gear.getWeight())}
-              </AcgDisplayText>
-            </View>
-          ))}
+      {gearsLocked ? (
+        <View style={styles.lockedBody}>
+          <BlurTargetView ref={blurTargetRef} style={styles.lockedBodyContent}>
+            {renderBody()}
+          </BlurTargetView>
+          <TripExchangeBlurVeilView blurTarget={blurTargetRef} />
         </View>
-      ) : null}
-      {/* 캐러셀에서 카드 높이를 맞출 때 꼬리를 바닥에 붙인다. */}
-      <View style={styles.spacer} />
-      <View style={styles.footer}>
-        <PretendardText style={styles.more} numberOfLines={1}>
-          {compositionMore}
-        </PretendardText>
-        <Ionicons name='chevron-forward' size={16} color={Acg.textMuted} />
-      </View>
+      ) : (
+        renderBody()
+      )}
     </TouchableOpacity>
   );
 };
@@ -170,6 +196,21 @@ const styles = StyleSheet.create({
   gearWeight: {
     ...AcgType.rowSubtitle,
     color: Acg.ink,
+  },
+  // 흐린 자리는 카드 좌우·아래 끝까지 넓힌다 — 블러가 안쪽 패딩에서 칼같이 잘리지 않게(TX-12).
+  lockedBody: {
+    flexGrow: 1,
+    marginHorizontal: -AcgLayout.communityCardPadding,
+    marginBottom: -AcgLayout.communityCardPadding,
+    borderBottomLeftRadius: AcgRadius.thumb,
+    borderBottomRightRadius: AcgRadius.thumb,
+    overflow: 'hidden',
+  },
+  lockedBodyContent: {
+    flexGrow: 1,
+    padding: AcgLayout.communityCardPadding,
+    paddingTop: 0,
+    gap: AcgLayout.communityCardGap,
   },
   spacer: {
     flexGrow: 1,
