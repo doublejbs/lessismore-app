@@ -2,6 +2,7 @@ import { makeAutoObservable } from 'mobx';
 import { ImperativeRouter } from 'expo-router';
 import { QueryDocumentSnapshot } from 'firebase/firestore';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import CommunityComment from '@/model/community/CommunityComment';
 import {
   filterVisibleComments,
@@ -112,7 +113,10 @@ class CommunityDetail implements CommentThread {
         throw new Error('Community detail load failed');
       }
 
-      const campSpotId = post.getBagSnapshot()?.campSpotId;
+      // 박지는 스냅샷 카드의 지도 밴드에만 쓴다 — 해외판은 지도를 두지 않아 읽지 않는다(L10N-15).
+      const campSpotId = isOverseasEdition()
+        ? undefined
+        : post.getBagSnapshot()?.campSpotId;
 
       if (campSpotId) {
         try {

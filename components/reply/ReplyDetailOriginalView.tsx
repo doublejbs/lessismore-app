@@ -17,6 +17,11 @@ import CommunityReportReason from '@/model/community/CommunityReportReason';
 import CommunityReportTargetType from '@/model/community/CommunityReportTargetType';
 import { reportContent, requireReportLogin } from '@/model/report/ContentReportFlow';
 import { useRouter } from 'expo-router';
+import TranslationToggleView from '@/components/translation/TranslationToggleView';
+import {
+  createGearCommentContent,
+  TRANSLATION_BODY_FIELD,
+} from '@/model/translation/TranslatableContent';
 
 interface Props {
   comment: Comment;
@@ -126,6 +131,11 @@ const ReplyDetailOriginalView: FC<Props> = ({ comment, replyDetail }) => {
     );
   }
 
+  const translatable = createGearCommentContent(
+    replyDetail.getGearId(),
+    comment
+  );
+
   return (
     <>
       <View style={styles.container}>
@@ -159,8 +169,14 @@ const ReplyDetailOriginalView: FC<Props> = ({ comment, replyDetail }) => {
             )}
           </View>
           <PretendardText style={styles.commentText}>
-            {comment.content}
+            {app
+              .getContentTranslationStore()
+              .getText(translatable, TRANSLATION_BODY_FIELD)}
           </PretendardText>
+          <TranslationToggleView
+            content={translatable}
+            style={styles.translation}
+          />
           <View style={styles.footer}>
             <TouchableOpacity
               style={styles.iconWithText}
@@ -252,6 +268,10 @@ const styles = StyleSheet.create({
   commentText: {
     ...AcgType.body,
     color: Acg.ink,
+  },
+  // 44pt 버튼의 여유만큼 위로만 당긴다 — 아래 좋아요 버튼의 터치 여유(hitSlop 12)를 덮지 않게.
+  translation: {
+    marginTop: -16,
   },
   footer: {
     flexDirection: 'row',

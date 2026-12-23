@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import CommunityWriteMode from '@/model/community-write/CommunityWriteMode';
 import CommunityWriteWrapper from '@/components/community/write/CommunityWriteWrapper';
-import OverseasRouteGuardView from '@/components/l10n/OverseasRouteGuardView';
 
 /**
  * 커뮤니티 게시글 수정 라우트다(CM-9, CM-6, DM-28).
@@ -23,11 +22,7 @@ const CommunityEditRoute = () => {
     return null;
   }
 
-  return (
-    <OverseasRouteGuardView>
-      <CommunityWriteWrapper mode={CommunityWriteMode.Edit} postId={postId} />
-    </OverseasRouteGuardView>
-  );
+  return <CommunityWriteWrapper mode={CommunityWriteMode.Edit} postId={postId} />;
 };
 
 export default CommunityEditRoute;

@@ -1003,20 +1003,22 @@
 현재 배포된 규칙은 커뮤니티 4개 컬렉션을 제외한 나머지가 전면 개방(`allow read, write: if !isCommunityCollection()`)이다. `groups/*`는 신규라 처음부터 멤버십 기반으로 잠글 수 있지만, `bag`·`users`가 열려 있는 한 "그룹원만 본다"는 약속은 앱 화면 안에서만 성립한다. 그룹 출시와 별개로 기존 컬렉션을 좁히는 작업이 필요하다.
 
 
-### DM-37 `bag`·`users` 접근 좁히기 `[제안]` (2026-10-15)
+### DM-37 `bag`·`users` 접근 좁히기 (2026-10-15 제안, 2026-12-23 운영 적용)
+
+> **운영 적용됨** — 룰셋 `27bc84ed`(되돌릴 때는 직전 룰셋 `f31bfb17`). 사용자 문서에 새 필드를 쓰는 기능을 만들면 규칙의 `userDocKeys()`에도 넣고 **앱보다 먼저** 배포한다. 빠뜨리면 그 저장만 조용히 거부된다(`gearOrder`가 그럴 뻔했다).
 
 > 사용자 결정 — "쓰기 규칙 먼저 정리해줘". 지금 `bag/{bagId}`·`users/{userId}`는 `allow read, write: if true`라 누구나 남의 배낭·사용자 문서를 고치거나 지울 수 있다(DM-29 "선행 보안 작업"). 클라이언트 조사(앱 2.0.1·2.0.2, 웹) 결과 정상 경로의 쓰기는 **전부 본인 문서**다.
 
 **규칙**
 
 - `bag/{bagId}`
-  - 주인 = `resource.data.userId == auth.uid` **하나로만** 판정한다. `userId`가 없는 옛 문서는 2026-10-15 주인이 확인되는 21건에 `userId`를 채웠고, 남은 14건(어느 사용자 목록에도 없는 고아)은 공유된 것이 아니면 아무도 열 수 없다. 사용자 문서의 `bags` 목록으로 주인을 대신 판정하지 않는다 — 누구나 자기 `bags`에 남의 ID를 넣을 수 있어 고아 문서를 가로챌 수 있다.
+  - 주인 = `resource.data.userId == auth.uid` **하나로만** 판정한다. `userId`가 없는 옛 문서는 2026-10-15 주인이 확인되는 21건에 `userId`를 채웠고, 남은 14건(어느 사용자 목록에도 없는 고아)은 ID를 아는 로그인 사용자가 읽고 **`weight`·`gears`만** 고칠 수 있다(2026-12-23 — 사용자 2명의 장비가 아직 이 배낭을 가리켜, 막으면 그 장비의 삭제·무게 수정이 실패한다). `userId`는 넣을 수 없다. 사용자 문서의 `bags` 목록으로 주인을 대신 판정하지 않는다 — 누구나 자기 `bags`에 남의 ID를 넣을 수 있어 고아 문서를 가로챌 수 있다.
   - `get`: 문서가 없거나, 주인이거나, `shared == true` 또는 `reviewShared == true`(비로그인 공유 링크 BD-7·CS-8).
   - `list`: 주인 문서만.
   - `create`: 로그인 + `userId == auth.uid`.
   - `update`: 주인 + 바뀐 뒤에도 `userId == auth.uid`(`updateShared`·`updateReviewShared`가 같은 값을 다시 쓴다).
   - `delete`: 문서가 없거나 주인(회원 탈퇴 일괄 삭제에 지운 ID가 섞여도 통과).
-- `users/{userId}`: 읽기·쓰기 모두 본인만(`list` 금지). 갱신은 바뀌는 키만 검사한다(`termsAgreed`·`privacyAgreed`·`marketingAgreed`·`personalInfoAgreed`·`over14Agreed`·`smsAgreed`·`agreedAt`·`createdAt`·`nickname`·`bags`). 하위 컬렉션(`groups`·`push-tokens` 제외 — 각자 규칙이 있다)은 **읽기는 그대로 열고 쓰기는 본인만** 한다 — 비로그인 공유 배낭이 `users/{owner}/gears`를 읽고, 앱·웹의 하위 컬렉션 쓰기는 모두 본인 uid다(2026-10-15 조사).
+- `users/{userId}`: 읽기·쓰기 모두 본인만(`list` 금지). 갱신은 바뀌는 키만 검사한다(`termsAgreed`·`privacyAgreed`·`marketingAgreed`·`personalInfoAgreed`·`over14Agreed`·`smsAgreed`·`agreedAt`·`createdAt`·`nickname`·`bags`·`gearOrder`). 하위 컬렉션(`groups`·`push-tokens` 제외 — 각자 규칙이 있다)은 **읽기는 그대로 열고 쓰기는 본인만** 한다 — 비로그인 공유 배낭이 `users/{owner}/gears`를 읽고, 앱·웹의 하위 컬렉션 쓰기는 모두 본인 uid다(2026-10-15 조사).
 
 **앱 선행 변경 — 배낭 목록은 문서마다 읽는다**
 
@@ -1088,7 +1090,7 @@
 | `appVersion` | string? | 등록 시점 앱 버전 |
 | `updatedAt` | timestamp | |
 
-- **해외판**([Localization.md](Localization.md) L10N-15): 앱 언어가 한국어가 아니면 토글·권한과 무관하게 `briefingEnabled`·`communityEnabled`를 `false`로 쓰고, 한국어로 돌아오면 원래 규칙(토글 ON ∧ OS 권한 허용)으로 다시 쓴다. 기기의 토글 저장값은 바꾸지 않는다.
+- **해외판**([Localization.md](Localization.md) L10N-15): 앱 언어가 한국어가 아니면 토글·권한과 무관하게 `briefingEnabled`를 `false`로 쓰고(`communityEnabled`는 2026-12-23부터 언어와 무관), 한국어로 돌아오면 원래 규칙(토글 ON ∧ OS 권한 허용)으로 다시 쓴다. 기기의 토글 저장값은 바꾸지 않는다.
 - **보안 규칙**: 본인(`request.auth.uid == uid`)만 읽고 쓴다. `users/{uid}/{subCollection}` 개방 절에 걸리면 **다른 로그인 사용자도 토큰을 읽을 수 있으므로** `groups`처럼 개방에서 빼고 전용 규칙을 둔다(Rules REST 배포).
 - 삭제: 로그아웃 시 클라이언트가 그 기기 문서를, 탈퇴 시 서버 정리 함수가 트리를 지운다(AU-8). 함수가 FCM 거절(`UNREGISTERED`) 토큰도 지운다(NT-11).
 - 인덱스: 컬렉션 그룹 쿼리 `push-tokens where briefingEnabled == true` — **컬렉션 그룹 단일 필드 인덱스**(`briefingEnabled`, COLLECTION_GROUP)를 콘솔에서 켠다.
@@ -1274,6 +1276,40 @@ hit → `Gear` 변환 시 `useless: []`, `used: []`, `bags: []`, `createDate: Da
   - 목록(무게 조건): `[season ==] [nightsBucket ==] totalWeight <= X orderBy totalWeight asc`
   - 장비별(웹 `/trips/gear/{gearId}` 전용 — 앱은 TX-10 폐기로 쓰지 않음): `gearIds array-contains {id} orderBy sharedAt desc`
   - 색인: (season, sharedAt↓), (nightsBucket, sharedAt↓), (season, nightsBucket, sharedAt↓), (season, totalWeight↑), (nightsBucket, totalWeight↑), (season, nightsBucket, totalWeight↑), (gearIds CONTAINS, sharedAt↓). 이 레포 `docs/firebase/deployed/firestore.indexes.json`(배포 병합본)과 `community-firestore.indexes.json`에 둔다. 인덱스 배포는 파일에 없는 인덱스를 지우려 하므로 신규 7개만 개별 생성해도 된다.
+
+### DM-40 콘텐츠 번역 캐시 `content-translations/{key}` · `content-translation-usage/{day}` `[제안 2026-12-23]`
+
+[Translation.md](Translation.md) TR-4. **함수(Admin SDK)만 읽고 쓴다** — 보안 규칙의 `isLockedCollection`에 두 컬렉션을 넣어 개방 절에서 뺀다. 열어 두면 누구나 가짜 번역을 심을 수 있으므로 **규칙을 함수보다 먼저 배포한다**.
+
+| 필드 | 타입 | 비고 |
+| --- | --- | --- |
+| (문서 id) | string | SHA-256(프롬프트 버전 + 언어 + 종류 + 그 항목의 원문 필드 전체) hex |
+| `lang` | string | `ko`·`en`·`ja` |
+| `fields` | map | 필드 키 → 번역문 |
+| `model` | string | 번역한 모델 |
+| `createdAt` | timestamp | |
+| `expireAt` | timestamp | 만든 날 + 30일. Firestore TTL 정책 대상 — 원문이 삭제된 뒤 번역만 남지 않게 한다. 만료된 문서는 함수가 쓰지 않는다 |
+
+원문·작성자·콘텐츠 id는 저장하지 않는다. `content-translation-usage/{YYYY-MM-DD}`(KST)는 `{ calls, updatedAt }` — 하루 모델 호출 상한용. 부르는 사람별 상한은 `{YYYY-MM-DD}_{uid 또는 IP의 해시}`에 같은 모양 + `expireAt`(2일 뒤, TTL)으로 센다. uid·IP 원문은 저장하지 않는다.
+
+### DM-41 여행지 검색 함수 `searchPlaces` · 캐시 `place-search-cache/{key}` `[2026-12-23 운영 배포]`
+
+[Localization.md](Localization.md) L10N-15 해외판 여행지 검색. callable, `asia-northeast3`, 비로그인 허용.
+
+- 요청 `{ query: string(앞뒤 공백 제거 후 1~100자), lang: 'en' | 'ja' }`. 글자나 숫자가 하나도 없거나 형식이 틀리면 `invalid-argument`.
+- 응답 `{ places: [{ name, latitude, longitude, subtitle? }] (최대 12건), attribution: { text, url } }`. 결과가 없으면 빈 배열이다.
+- 제공자 호출은 **앱 전체에서 초당 1회를 넘지 않는다.** 함수 인스턴스를 하나로 묶고(`maxInstances: 1`) 그 안에서 한 줄로 세워 간격을 둔다. 줄이 길거나(대기 3건·6초), 한 사람이 끝나지 않은 검색을 2건 넘게 갖거나 분당 10회를 넘기면 `resource-exhausted`, 제공자 오류·시간 초과는 `unavailable`. 제공자가 429를 주면 1분, 403이면 30분 호출을 멈춘다(`Retry-After`가 있으면 그 값, 5초~24시간). 최악 응답 시간은 앱의 대기 시간(20초)보다 짧은 16초 이내로 둔다. 자동 재시도는 하지 않는다.
+- 같은 검색어가 동시에 오면 제공자는 한 번만 부른다. 캐시 적중은 제공자를 부르지 않는다.
+- 함수 로그에 검색어·결과·IP를 남기지 않는다(플랫폼 요청 로그는 별개). 사용자 정보(uid·IP)를 제공자에 보내지 않는다.
+
+캐시는 **함수(Admin SDK)만 읽고 쓴다** — 보안 규칙의 `isLockedCollection`에 넣고, **규칙을 함수보다 먼저 배포한다**(열려 있으면 누구나 가짜 장소를 심을 수 있다).
+
+| 필드 | 타입 | 비고 |
+| --- | --- | --- |
+| (문서 id) | string | SHA-256(제공자·정렬 버전 + 언어 + 정규화한 검색어) hex. 검색어 원문은 저장하지 않는다 |
+| `places` | array | 응답의 `places`와 같은 모양. 0건도 저장한다 |
+| `createdAt` | timestamp | |
+| `expireAt` | timestamp | 만든 날 + 30일(0건은 1일). TTL 정책 대상이고, 만료된 문서는 함수가 쓰지 않는다 |
 
 ### DM-25 `in` 쿼리 30개 상한
 

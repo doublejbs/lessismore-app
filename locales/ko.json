@@ -184,7 +184,6 @@
     "useless": "사용 여부 기록 알림",
     "reengage": "여행 추천 알림",
     "community": "커뮤니티 알림",
-    "comments": "댓글 알림",
     "notice": "공지 알림",
     "reminder": {
       "packingTitle": "{{name}} 여행 하루 전!",
@@ -417,17 +416,25 @@
       "search": "여행지 이름 검색",
       "idle": "이름으로 여행지를 찾아보세요",
       "idleHint": "고른 곳의 여행 기간 날씨를 함께 보여 드려요",
+      "notSearched": "이 이름으로 찾아볼까요?",
+      "notSearchedHint": "키보드의 검색 버튼이나 아래 버튼을 눌러 주세요",
+      "submit": "검색",
       "empty": "검색 결과가 없어요",
       "emptyHint": "철자를 확인하거나 가까운 산·마을 이름으로 찾아보세요",
       "failed": "여행지를 검색하지 못했어요",
-      "failedHint": "인터넷 연결을 확인하고 다시 시도해 주세요",
+      "failedHint": "인터넷 연결을 확인하거나 잠시 후 다시 시도해 주세요",
+      "resultCount_other": "여행지 {{count}}곳을 찾았어요",
       "current": "현재 여행지",
       "resultLabel": "{{name}}, {{region}}",
       "remove": "여행지 삭제",
       "removeTitle": "여행지를 삭제할까요?",
       "removeMessage": "여행지의 날씨 정보도 함께 사라져요.",
       "removeFailed": "여행지를 삭제하지 못했어요. 다시 시도해 주세요.",
-      "attributionLabel": "OpenStreetMap 저작권 정보 열기"
+      "attributionLabel": "{{attribution}}, 저작권 정보 열기",
+      "near": "{{place}} 부근",
+      "zoomHint": "장소를 검색하거나 지도를 확대해 주세요",
+      "closeResults": "검색 결과 닫기",
+      "selected": "지도를 옮겼어요. {{name}}"
     },
     "weekdays": [
       "일",
@@ -2094,5 +2101,14 @@
       "loadFailed": "댓글을 불러오지 못했어요",
       "failed": "처리하지 못했어요. 다시 시도해 주세요"
     }
+  },
+  "translation": {
+    "show": "번역 보기",
+    "showOriginal": "원문 보기",
+    "loading": "번역 중…",
+    "aiMark": "AI 번역",
+    "failed": "번역하지 못했어요. 다시 시도해 주세요",
+    "unavailable": "삭제되었거나 볼 수 없는 글이라 번역할 수 없어요",
+    "limitReached": "오늘 번역할 수 있는 횟수를 모두 썼어요"
   }
 }

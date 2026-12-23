@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import app from '@/model/app/App';
@@ -15,6 +15,11 @@ interface Options {
   moveCamera: (coordinate: MapCoordinate) => void;
   // 개발자 로그 접두사(어느 화면에서 난 실패인지).
   logTag: string;
+  /**
+   * 안내를 시스템 Alert로 띄운다. 풀스크린 모달에서는 전역 토스트·알림이 모달 뒤에 가려진다(DST-3).
+   * 기본은 전역 토스트·알림이다.
+   */
+  useSystemAlert?: boolean;
 }
 
 interface MapCurrentLocation {
@@ -43,6 +48,7 @@ const CAN_OPEN_SETTINGS = Platform.OS !== 'web';
 export const useMapCurrentLocation = ({
   moveCamera,
   logTag,
+  useSystemAlert = false,
 }: Options): MapCurrentLocation => {
   const [granted, setGranted] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<MapCoordinate | null>(
@@ -152,8 +158,50 @@ export const useMapCurrentLocation = ({
     }, [granted, startWatch, stopWatch])
   );
 
+  const showFailed = useCallback(() => {
+    const l10n = app.getL10n();
+    const message = l10n.t('app.location.failed');
+
+    if (useSystemAlert) {
+      Alert.alert(l10n.t('bagDestination.locationFailedTitle'), message);
+
+      return;
+    }
+
+    app.getToastManager()?.show({ message });
+  }, [useSystemAlert]);
+
   const showSettingsGuide = useCallback(() => {
     const l10n = app.getL10n();
+    const openSettings = async () => {
+      if (!CAN_OPEN_SETTINGS) {
+        return;
+      }
+
+      try {
+        await Linking.openSettings();
+      } catch (error) {
+        console.warn(`[${logTag}] 설정 열기 실패`, error); // l10n-ignore: 개발자 로그
+      }
+    };
+
+    if (useSystemAlert) {
+      Alert.alert(
+        l10n.t('bagDestination.permissionTitle'),
+        l10n.t('app.location.permissionDenied'),
+        [
+          { text: l10n.t('common.cancel'), style: 'cancel' },
+          {
+            text: l10n.t('app.location.openSettings'),
+            onPress: () => {
+              void openSettings();
+            },
+          },
+        ]
+      );
+
+      return;
+    }
 
     app.getAlertManager()?.show({
       message: l10n.t('app.location.permissionDenied'),
@@ -161,19 +209,9 @@ export const useMapCurrentLocation = ({
         ? l10n.t('app.location.openSettings')
         : l10n.t('common.confirm'),
       ...(CAN_OPEN_SETTINGS ? { cancelText: l10n.t('common.cancel') } : {}),
-      onConfirm: async () => {
-        if (!CAN_OPEN_SETTINGS) {
-          return;
-        }
-
-        try {
-          await Linking.openSettings();
-        } catch (error) {
-          console.warn(`[${logTag}] 설정 열기 실패`, error); // l10n-ignore: 개발자 로그
-        }
-      },
+      onConfirm: openSettings,
     });
-  }, [logTag]);
+  }, [logTag, useSystemAlert]);
 
   // 권한 확보. 이미 있으면 바로 true, 물을 수 있으면 묻고, 다시 물을 수 없으면 설정으로 안내한다.
   const ensurePermission = useCallback(async (): Promise<boolean> => {
@@ -227,9 +265,7 @@ export const useMapCurrentLocation = ({
       }
 
       if (!position) {
-        app
-          .getToastManager()
-          ?.show({ message: app.getL10n().t('app.location.failed') });
+        showFailed();
 
         return false;
       }
@@ -245,13 +281,11 @@ export const useMapCurrentLocation = ({
       return true;
     } catch (error) {
       console.warn(`[${logTag}] 현재 위치 이동 실패`, error); // l10n-ignore: 개발자 로그
-      app
-        .getToastManager()
-        ?.show({ message: app.getL10n().t('app.location.failed') });
+      showFailed();
 
       return false;
     }
-  }, [ensurePermission, logTag, moveCamera, updateCurrentLocation]);
+  }, [ensurePermission, logTag, moveCamera, showFailed, updateCurrentLocation]);
 
   return {
     granted,

@@ -1,5 +1,4 @@
 import { GeocodeResult } from './GeocodeResult';
-import { searchPhotonPlaces } from './PhotonGeocodeProvider';
 
 // 여행지 선택(BagDestination DST-3/DST-4)의 지오코딩. 한국 POI 정확도를 위해
 // Kakao 로컬 API를 쓴다(REST 키 필요). 날씨 도메인은 좌표만 소비하므로 여기 있다.
@@ -108,23 +107,6 @@ const reverseGeocode = async (
   return FALLBACK_LOCATION_NAME;
 };
 
-/**
- * 해외판(L10N-15) 지명 → 좌표 후보 목록. 카카오는 한국만 다루므로 별도 제공자를 쓴다.
- * 제공자를 바꿀 때는 이 함수 안만 고친다 — 화면은 GeocodeResult만 안다.
- */
-const searchOverseasPlaces = async (
-  name: string,
-  signal: AbortSignal
-): Promise<GeocodeResult[]> => {
-  const trimmed = name.trim();
-
-  if (!trimmed) {
-    return [];
-  }
-
-  return searchPhotonPlaces(trimmed, signal);
-};
-
-const geocodeService = { geocode, reverseGeocode, searchOverseasPlaces };
+const geocodeService = { geocode, reverseGeocode };
 
 export default geocodeService;

@@ -138,22 +138,6 @@ class CommunityPost {
     return this.images[0] ?? null;
   }
 
-  public getBodyPreview(maxLen: number) {
-    if (maxLen <= 0) {
-      return '';
-    }
-
-    if (this.body.length <= maxLen) {
-      return this.body;
-    }
-
-    if (maxLen === 1) {
-      return '…';
-    }
-
-    return `${this.body.slice(0, maxLen - 1)}…`;
-  }
-
   public applyLikeCountDelta(delta: number) {
     this.setLikeCount(Math.max(0, this.likeCount + delta));
   }

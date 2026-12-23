@@ -18,7 +18,7 @@ const BagDestinationPickerRoute = () => {
     return null;
   }
 
-  // 해외판은 같은 라우트·핸드오프로 지도 없는 이름 검색을 그린다(L10N-15).
+  // 해외판은 같은 라우트·핸드오프로 해외판 지도 검색 화면을 그린다(L10N-15).
   if (isOverseasEdition()) {
     return (
       <OverseasDestinationSearchView

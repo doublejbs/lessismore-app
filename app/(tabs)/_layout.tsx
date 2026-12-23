@@ -10,7 +10,6 @@ import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import { OVERSEAS_HIDDEN_TABS } from '@/model/l10n/OverseasHiddenTabRoute';
 
 const MAP_TAB = 'map';
-const COMMUNITY_TAB = 'community';
 const HOME_TAB = 'index';
 
 interface TabLayoutProps {
@@ -58,10 +57,7 @@ const NativeTabLayout: FC<TabLayoutProps> = observer(({ isTabHidden }) => {
         />
         <NativeTabs.Trigger.Label>{app.getL10n().t('app.tabs.bag')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger
-        name={COMMUNITY_TAB}
-        hidden={isTabHidden(COMMUNITY_TAB)}
-      >
+      <NativeTabs.Trigger name='community'>
         <NativeTabs.Trigger.Icon
           sf='person.2.fill'
           drawable='ic_menu_allfriends'
@@ -131,13 +127,12 @@ const JsTabLayout: FC<TabLayoutProps> = observer(({ isTabHidden }) => {
         }}
       />
       <Tabs.Screen
-        name={COMMUNITY_TAB}
+        name='community'
         options={{
           title: app.getL10n().t('app.tabs.community'),
           tabBarIcon: ({ color }) => (
             <IconSymbol size={28} name='person.2.fill' color={color} />
           ),
-          ...(isTabHidden(COMMUNITY_TAB) ? { href: null } : {}),
         }}
       />
     </Tabs>

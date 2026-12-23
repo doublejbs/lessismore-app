@@ -10,12 +10,21 @@ import { BlurTargetView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
+import TranslationToggleView, {
+  TRANSLATION_TOGGLE_HEIGHT,
+} from '@/components/translation/TranslationToggleView';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
+import useCatalogGearNames from '@/hooks/useCatalogGearNames';
 import TripExchangeBlurSurface from '@/model/trip-exchange/TripExchangeBlurSurface';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
+import PublicTripGear from '@/model/trip-exchange/PublicTripGear';
 import { TRIP_EXCHANGE_COMPOSITION_LIMIT } from '@/model/trip-exchange/TripExchangeConstants';
 import { formatGearWeight } from '@/model/trip-exchange/TripExchangeFormat';
+import {
+  createTripContent,
+  TRANSLATION_NAME_FIELD,
+} from '@/model/translation/TranslatableContent';
 import app from '@/model/app/App';
 import TripExchangeBlurVeilView, {
   TRIP_EXCHANGE_BLUR_EDGE_HEIGHT,
@@ -38,7 +47,8 @@ const LEGEND_LIMIT = 3;
 /**
  * 공유 여행 목록 아이템 = 상세 미리 보기 카드(TX-4). 홈(HM-18)·미리 보기(TX-12)·전체 목록·장비별
  * 여행(TX-10) 공용. 위 → 아래: 이름 + 메타 → 총 무게 + 카테고리 막대 → 주요 장비 3줄 → `외 N개` + 셰브론.
- * 연회색 면 + 모서리 12, 그림자 없음(HM-8). 카드 전체가 버튼 하나이고 라벨은 쉼표로 이어 한 번에 읽는다.
+ * 연회색 면 + 모서리 12, 그림자 없음(HM-8). 카드 본체가 버튼 하나이고 라벨은 쉼표로 이어 한 번에 읽는다.
+ * `번역 보기`(TR-3)는 본체의 형제로 카드 맨 아래에 둔다. 누를 수 없는 미리 보기 카드(TX-12)에는 두지 않는다.
  */
 const TripExchangeTripCardView: FC<Props> = ({
   trip,
@@ -48,10 +58,26 @@ const TripExchangeTripCardView: FC<Props> = ({
 }) => {
   const l10n = app.getL10n();
   const blurTargetRef = useRef<View>(null);
+  const translatable = createTripContent(trip);
+  const translationStore = app.getContentTranslationStore();
+  // 미리 보기 카드는 되돌릴 버튼이 없으므로 늘 원문이다.
+  const name = onPress
+    ? translationStore.getText(translatable, TRANSLATION_NAME_FIELD)
+    : trip.getName();
+  const hasToggle = !!onPress && translationStore.isOffered(translatable);
   const metaParts = trip.getListMetaParts();
   const compositionGears = trip.getCompositionGears(
     TRIP_EXCHANGE_COMPOSITION_LIMIT
   );
+  const catalogNames = useCatalogGearNames(
+    compositionGears.flatMap(gear => gear.getCatalogId() ?? [])
+  );
+  const getGearName = (gear: PublicTripGear) => {
+    return catalogNames.getDisplayName(
+      gear.getCatalogId(),
+      gear.getDisplayName()
+    );
+  };
   const remainingCount = trip.getCompositionRemainingCount(
     TRIP_EXCHANGE_COMPOSITION_LIMIT
   );
@@ -62,7 +88,7 @@ const TripExchangeTripCardView: FC<Props> = ({
       : '';
   // 스크린 리더는 가운뎃점을 읽으므로 라벨에서는 쉼표로 잇는다.
   const accessibilityLabel = [
-    trip.getName(),
+    name,
     trip.getWeightLabel(),
     ...metaParts,
     // 흐린 장비 줄은 읽지 않는다(TX-12 — 흐린 내용은 스크린 리더에서도 숨긴다).
@@ -71,7 +97,7 @@ const TripExchangeTripCardView: FC<Props> = ({
       : [
           ...compositionGears.map(
             gear =>
-              `${gear.getDisplayName()} ${formatGearWeight(gear.getWeight())}`
+              `${getGearName(gear)} ${formatGearWeight(gear.getWeight())}`
           ),
           compositionMore,
         ]),
@@ -87,7 +113,7 @@ const TripExchangeTripCardView: FC<Props> = ({
             {compositionGears.map((gear, index) => (
               <View key={`${gear.getId()}-${index}`} style={styles.gearLine}>
                 <PretendardText style={styles.gearName} numberOfLines={1}>
-                  {gear.getDisplayName()}
+                  {getGearName(gear)}
                 </PretendardText>
                 <AcgDisplayText style={styles.gearWeight}>
                   {formatGearWeight(gear.getWeight())}
@@ -113,56 +139,76 @@ const TripExchangeTripCardView: FC<Props> = ({
   };
 
   return (
-    <TouchableOpacity
-      style={[styles.card, style]}
-      onPress={handlePress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : 'summary'}
-      activeOpacity={0.7}
-      accessibilityLabel={accessibilityLabel}
-    >
-      <View style={styles.head}>
-        <PretendardText style={styles.name} weight='medium' numberOfLines={2}>
-          {trip.getName()}
-        </PretendardText>
-        {metaParts.length > 0 ? (
-          <PretendardText style={styles.meta} numberOfLines={1}>
-            {metaParts.join(l10n.t('common.metaSeparator'))}
+    <View style={[styles.card, style]}>
+      <TouchableOpacity
+        style={[styles.cardBody, hasToggle && styles.cardBodyWithToggle]}
+        onPress={handlePress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : 'summary'}
+        activeOpacity={0.7}
+        accessibilityLabel={accessibilityLabel}
+      >
+        <View style={styles.head}>
+          <PretendardText style={styles.name} weight='medium' numberOfLines={2}>
+            {name}
           </PretendardText>
-        ) : null}
-      </View>
-      <View style={styles.weightBlock}>
-        <AcgDisplayText style={styles.weight}>
-          {trip.getWeightLabel()}
-        </AcgDisplayText>
-        <TripExchangeCategoryBarView
-          shares={trip.getCategoryShares()}
-          legendLimit={LEGEND_LIMIT}
-        />
-      </View>
-      {gearsLocked ? (
-        <View style={styles.lockedBody}>
-          <BlurTargetView ref={blurTargetRef} style={styles.lockedBodyContent}>
-            {renderBody()}
-          </BlurTargetView>
-          <TripExchangeBlurVeilView
-            blurTarget={blurTargetRef}
-            surface={TripExchangeBlurSurface.Card}
+          {metaParts.length > 0 ? (
+            <PretendardText style={styles.meta} numberOfLines={1}>
+              {metaParts.join(l10n.t('common.metaSeparator'))}
+            </PretendardText>
+          ) : null}
+        </View>
+        <View style={styles.weightBlock}>
+          <AcgDisplayText style={styles.weight}>
+            {trip.getWeightLabel()}
+          </AcgDisplayText>
+          <TripExchangeCategoryBarView
+            shares={trip.getCategoryShares()}
+            legendLimit={LEGEND_LIMIT}
           />
         </View>
-      ) : (
-        renderBody()
-      )}
-    </TouchableOpacity>
+        {gearsLocked ? (
+          <View style={styles.lockedBody}>
+            <BlurTargetView ref={blurTargetRef} style={styles.lockedBodyContent}>
+              {renderBody()}
+            </BlurTargetView>
+            <TripExchangeBlurVeilView
+              blurTarget={blurTargetRef}
+              surface={TripExchangeBlurSurface.Card}
+            />
+          </View>
+        ) : (
+          renderBody()
+        )}
+      </TouchableOpacity>
+      {hasToggle ? (
+        <TranslationToggleView
+          content={translatable}
+          style={styles.translation}
+        />
+      ) : null}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    padding: AcgLayout.communityCardPadding,
-    gap: AcgLayout.communityCardGap,
     backgroundColor: Acg.controlFill,
     borderRadius: AcgRadius.thumb,
+  },
+  // 캐러셀에서 카드가 늘어나면 본체도 함께 늘어 꼬리가 바닥에 붙는다.
+  cardBody: {
+    flexGrow: 1,
+    padding: AcgLayout.communityCardPadding,
+    gap: AcgLayout.communityCardGap,
+  },
+  // 버튼 줄까지 본체를 늘리고 버튼을 그 위에 겹친다 — 버튼 옆 빈자리를 눌러도 카드가 열린다(TR-3).
+  cardBodyWithToggle: {
+    paddingBottom: TRANSLATION_TOGGLE_HEIGHT,
+  },
+  translation: {
+    marginTop: -TRANSLATION_TOGGLE_HEIGHT,
+    paddingHorizontal: AcgLayout.communityCardPadding,
   },
   head: {
     gap: 2,

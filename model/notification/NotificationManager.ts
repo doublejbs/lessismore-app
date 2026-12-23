@@ -213,7 +213,7 @@ class NotificationManager {
 
     await this.settingsReady;
 
-    // 해외판은 주말 박지 리마인더(NT-8)와 박지 브리핑·커뮤니티 푸시(NT-11·NT-14)를 두지 않는다 —
+    // 해외판은 주말 박지 리마인더(NT-8)와 박지 브리핑(NT-11)을 두지 않는다 —
     // 언어가 바뀌면 예약을 바로 취소·재예약하고 토큰 문서의 수신 플래그도 다시 쓴다(L10N-15).
     // 푸시 문구(토큰 locale)와 공지 토픽은 en↔ja 전환에도 바뀌므로 판이 아니라 언어를 본다(NT-5·NT-12).
     // 매니저는 앱 수명과 같아 해제하지 않는다.
@@ -850,7 +850,7 @@ class NotificationManager {
 
         await this.settingsReady;
 
-        return this.settings.community && !isOverseasEdition();
+        return this.settings.community;
       },
       isTripCommentToggleOn: async () => {
         if (!this.settingsReady) {

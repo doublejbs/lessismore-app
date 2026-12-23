@@ -16,12 +16,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
+import ToastView from '@/components/toast/ToastView';
 import CommunityFeedCardView from '@/components/community/feed/CommunityFeedCardView';
 import CommunityFeedSkeletonView from '@/components/community/feed/CommunityFeedSkeletonView';
 import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import CommunityPost from '@/model/community/CommunityPost';
 import CommunitySearch from '@/model/community-search/CommunitySearch';
 import app from '@/model/app/App';
+import useKeyboard from '@/hooks/useKeyboard';
 
 interface Props {
   search: CommunitySearch;
@@ -30,11 +32,13 @@ interface Props {
 const NATIVE_HEADER_HEIGHT = 44;
 const IS_IOS = Platform.OS === 'ios';
 const END_REACHED_THRESHOLD = 0.3;
+const TOAST_BOTTOM = 100;
 
 const CommunitySearchView: FC<Props> = ({ search }) => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const l10n = app.getL10n();
+  const { keyboardHeight } = useKeyboard();
   const query = search.getQuery();
   const trimmedQuery = query.trim();
   const posts = search.getPosts();
@@ -241,6 +245,11 @@ const CommunitySearchView: FC<Props> = ({ search }) => {
           />
         )}
       </View>
+      {/* 검색 키보드가 열린 채 번역에 실패해도 토스트가 가리지 않게 키보드 위로 띄운다(TR-3). */}
+      <ToastView
+        toastManager={app.getToastManager()!}
+        bottom={keyboardHeight + TOAST_BOTTOM}
+      />
     </View>
   );
 };

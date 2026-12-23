@@ -5,6 +5,10 @@ import PretendardText from '@/components/PretendardText';
 import { Acg, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import CommunityPost from '@/model/community/CommunityPost';
 import CommunityDetail from '@/model/community-detail/CommunityDetail';
+import {
+  createCommunityPostContent,
+  getPollOptionTranslationField,
+} from '@/model/translation/TranslatableContent';
 import app from '@/model/app/App';
 
 interface Props {
@@ -20,6 +24,8 @@ const CommunityDetailPollView = observer(({ post, detail }: Props) => {
   }
 
   const expired = post.isPollExpired();
+  const translationStore = app.getContentTranslationStore();
+  const translatable = createCommunityPostContent(post);
   const myOptionIds = detail.getMyVoteOptionIds();
   const showResults = post.getAuthorId() === app.getFirebase().getUserId()
     || myOptionIds.length > 0
@@ -69,7 +75,10 @@ const CommunityDetailPollView = observer(({ post, detail }: Props) => {
                 weight={showResults && selected ? 'semibold' : 'regular'}
                 numberOfLines={2}
               >
-                {option.text}
+                {translationStore.getText(
+                  translatable,
+                  getPollOptionTranslationField(option.id)
+                )}
               </PretendardText>
               {showResults && (
                 <View style={styles.percentContainer}>

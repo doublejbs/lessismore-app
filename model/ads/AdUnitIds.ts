@@ -61,8 +61,7 @@ export const isAdTestEnvironment = (): boolean => {
 };
 
 export const getAdUnitId = (placement: AdPlacement): string | null => {
-  // 커뮤니티는 해외판에 없는 자리라 요청하지 않는다(L10N-15).
-  if (!isAdEdition() || placement === AdPlacement.Community) {
+  if (!isAdEdition()) {
     return null;
   }
 

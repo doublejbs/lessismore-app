@@ -13,6 +13,7 @@ import {
   Platform,
   StyleProp,
   StyleSheet,
+  View,
   ViewStyle,
 } from 'react-native';
 import {
@@ -30,6 +31,7 @@ import {
   NO_CAMERA_PADDING,
 } from '@/components/map/MapConstants';
 import MapSatelliteLayersView from '@/components/map/MapSatelliteLayersView';
+import useMapStyle from '@/components/map/useMapStyle';
 import { AcgLayout } from '@/constants/DesignTokens';
 import {
   boundsToLngLatBounds,
@@ -37,7 +39,6 @@ import {
 } from '@/model/map/MapCamera';
 import MapCameraChangeReason from '@/model/map/MapCameraChangeReason';
 import MapLayer from '@/model/map/MapLayer';
-import { MAP_STYLE_URL } from '@/model/map/MapStyle';
 import { RouteCameraRegion } from '@/model/route/RouteCamera';
 import { RouteBounds } from '@/model/route/RouteData';
 
@@ -203,6 +204,7 @@ const toCoordinate = (
  *   로드 뒤에야 지도에 붙어(SDK `MLRNMapView.addQueuedFeatures`) 그 전 명령은 조용히 버려진다. 이미 로드된 뒤의
  *   명령은 즉시 실행한다. 명령 실패(`setStop`의 동기 예외·거부된 Promise)는 삼킨다 — 카메라 한 번 못 옮긴 것으로
  *   화면이 죽지 않게. 언마운트 시 큐를 비운다.
+ * - 해외판은 지명을 앱 언어로 바꾼 스타일을 쓴다(`useMapStyle`, L10N-15). 한국어판은 스타일 URL 그대로다.
  * - 이 파일은 MapLibre를 정적 import한다 — 옛 바이너리(MapLibre 없음) 방어는 화면 쪽 게이트
  *   (`isMapLibreAvailable`)가 맡는다. 웹은 `AppMapView.web.tsx`(지도 없음, APP-5).
  */
@@ -228,6 +230,7 @@ const AppMapView = ({
   children,
   ref,
 }: Props) => {
+  const mapStyle = useMapStyle();
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef | null>(null);
   const pendingCommandsRef = useRef<CameraCommand[]>([]);
@@ -402,11 +405,16 @@ const AppMapView = ({
     [androidScaleBarTopOffset, attributionBottom, ornamentTopOffset]
   );
 
+  // 해외판에서 라벨을 바꾼 스타일을 기다리는 동안의 빈 자리. 그 사이 카메라 명령은 큐에 쌓인다.
+  if (mapStyle === null) {
+    return <View style={[styles.map, style]} />;
+  }
+
   return (
     <Map
       ref={mapRef}
       style={[styles.map, style]}
-      mapStyle={MAP_STYLE_URL}
+      mapStyle={mapStyle}
       attribution={showAttribution}
       attributionPosition={ornaments.attributionPosition}
       logo={false}

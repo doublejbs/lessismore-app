@@ -1,137 +1,125 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, Linking } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Linking,
+  NativeSyntheticEvent,
+  Platform,
+  TextInputSubmitEditingEventData,
+} from 'react-native';
+import { reaction } from 'mobx';
 import app from '@/model/app/App';
-import { BagLocation } from '@/model/bag-destination/BagLocation';
 import DestinationSearch from '@/model/bag-destination/DestinationSearch';
-import { GeocodeResult } from '@/model/bag-destination/GeocodeResult';
-import { confirmDestinationRemoval } from './ConfirmDestinationRemoval';
+import DestinationSearchStatus from '@/model/bag-destination/DestinationSearchStatus';
+import PlaceSearchService from '@/model/bag-destination/PlaceSearchService';
 
-const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
+// 검색이 끝났을 때 스크린 리더로 읽을 문구. 읽을 것이 없으면 null.
+const getOutcomeMessage = (search: DestinationSearch): string | null => {
+  const l10n = app.getL10n();
+  const status = search.getStatus();
+  const count = search.getPlaces().length;
 
-interface Params {
-  onConfirm: (location: BagLocation) => Promise<void>;
-  onClear: (() => Promise<void>) | undefined;
-  onDone: (() => void) | undefined;
-}
+  if (status === DestinationSearchStatus.Loaded && count > 0) {
+    return l10n.t('bagDestination.overseas.resultCount', { count });
+  }
 
-// 해외판 여행지 검색(L10N-15) 화면 상태 — 저장·삭제가 끝나야 닫고, 실패하면 열린 채 둔다(DST-6).
-const useOverseasDestinationSearchState = ({
-  onConfirm,
-  onClear,
-  onDone,
-}: Params) => {
-  const router = useRouter();
-  const [search] = useState(() => DestinationSearch.new());
-  const [saving, setSaving] = useState(false);
-  const [savingPlace, setSavingPlace] = useState<GeocodeResult | null>(null);
-  const savingRef = useRef(false);
-  const mountedRef = useRef(false);
+  // 없음·실패 안내는 라이브 영역이라 안드로이드가 스스로 읽는다. iOS만 직접 알린다.
+  if (Platform.OS !== 'ios') {
+    return null;
+  }
+
+  if (status === DestinationSearchStatus.Loaded) {
+    return l10n.t('bagDestination.overseas.empty');
+  }
+
+  if (status === DestinationSearchStatus.Failed) {
+    return l10n.t('bagDestination.overseas.failed');
+  }
+
+  return null;
+};
+
+// 해외판 여행지 이름 검색(L10N-15)의 입력과 결과 목록 여닫기. 조회는 검색 버튼을 눌렀을 때만 한다.
+const useOverseasDestinationSearchState = () => {
+  const [search] = useState(() =>
+    DestinationSearch.new(
+      PlaceSearchService.new(app.getFirebase(), app.getNetworkStatus())
+    )
+  );
+  const [isListOpen, setIsListOpen] = useState(false);
 
   useEffect(() => {
-    mountedRef.current = true;
-
     return () => {
-      mountedRef.current = false;
       search.cancel();
     };
   }, [search]);
 
-  // 저장 중 추가 탭은 무시한다. 안드로이드 뒤로 가기로 먼저 닫혔으면 back()을 또 부르지 않는다.
-  const runSave = useCallback(
-    async (task: () => Promise<void>, errorKey: string) => {
-      if (savingRef.current) {
-        return;
-      }
+  // 상태가 실제로 바뀔 때만 알린다. 화면이 닫히면 구독을 푼다.
+  useEffect(() => {
+    return reaction(
+      () => search.getStatus(),
+      () => {
+        const message = getOutcomeMessage(search);
 
-      savingRef.current = true;
-      setSaving(true);
-      Keyboard.dismiss();
-
-      try {
-        await task();
-
-        if (mountedRef.current) {
-          router.back();
-        }
-      } catch (error) {
-        console.error('해외판 여행지 저장·삭제 실패:', error); // l10n-ignore: 개발자 로그
-
-        if (mountedRef.current) {
-          Alert.alert(app.getL10n().t('common.error'), app.getL10n().t(errorKey));
-        }
-      } finally {
-        savingRef.current = false;
-
-        if (mountedRef.current) {
-          setSaving(false);
-          setSavingPlace(null);
+        if (message) {
+          AccessibilityInfo.announceForAccessibility(message);
         }
       }
-    },
-    [router]
-  );
-
-  const handleSelectPlace = useCallback(
-    async (place: GeocodeResult) => {
-      if (savingRef.current) {
-        return;
-      }
-
-      setSavingPlace(place);
-      await runSave(async () => {
-        await onConfirm({
-          name: place.name,
-          latitude: place.latitude,
-          longitude: place.longitude,
-        });
-        onDone?.();
-      }, 'bagDestination.saveFailed');
-    },
-    [onConfirm, onDone, runSave]
-  );
-
-  const handleRemove = useCallback(() => {
-    if (!onClear) {
-      return;
-    }
-
-    // 풀스크린 모달이라 토스트가 가려지므로 시스템 Alert로 알린다.
-    if (app.getNetworkStatus().isOffline()) {
-      Alert.alert(
-        app.getL10n().t('common.alert'),
-        app.getL10n().t('offline.toast.onlineOnly')
-      );
-
-      return;
-    }
-
-    confirmDestinationRemoval(() =>
-      runSave(onClear, 'bagDestination.overseas.removeFailed')
     );
-  }, [onClear, runSave]);
+  }, [search]);
 
-  const handleClose = useCallback(() => {
-    if (!savingRef.current) {
-      router.back();
-    }
-  }, [router]);
+  const closeList = useCallback(() => {
+    Keyboard.dismiss();
+    setIsListOpen(false);
+  }, []);
+
+  // 검색창을 누르면 받아 둔 결과를 다시 보여준다. 새로 조회하지 않는다.
+  const handleFocus = useCallback(() => {
+    setIsListOpen(true);
+  }, []);
+
+  const handleChangeQuery = useCallback(
+    (value: string) => {
+      search.changeQuery(value);
+      setIsListOpen(true);
+    },
+    [search]
+  );
+
+  // 일본어 변환을 확정한 최종 글자로 검색하도록 상태가 아니라 이벤트의 글자를 쓴다.
+  // 변환 중의 Enter는 확정만 하고 이 이벤트를 내지 않는다.
+  const handleSubmitEditing = useCallback(
+    (event: NativeSyntheticEvent<TextInputSubmitEditingEventData>) => {
+      search.changeQuery(event.nativeEvent.text);
+      search.submit();
+      setIsListOpen(true);
+    },
+    [search]
+  );
+
+  const handleSearch = useCallback(() => {
+    Keyboard.dismiss();
+    search.submit();
+  }, [search]);
 
   const handleOpenAttribution = useCallback(async () => {
     try {
-      await Linking.openURL(OSM_COPYRIGHT_URL);
+      await Linking.openURL(search.getAttribution().url);
     } catch (error) {
-      console.warn('OpenStreetMap 저작권 페이지 열기 실패:', error); // l10n-ignore: 개발자 로그
+      console.warn('여행지 검색 출처 페이지 열기 실패:', error); // l10n-ignore: 개발자 로그
     }
-  }, []);
+  }, [search]);
 
   return {
     search,
-    saving,
-    savingPlace,
-    handleSelectPlace,
-    handleRemove,
-    handleClose,
+    // 검색어가 없으면 보여줄 것이 없어 지도를 덮지 않는다.
+    isListVisible:
+      isListOpen && search.getStatus() !== DestinationSearchStatus.Idle,
+    closeList,
+    handleFocus,
+    handleChangeQuery,
+    handleSubmitEditing,
+    handleSearch,
     handleOpenAttribution,
   };
 };

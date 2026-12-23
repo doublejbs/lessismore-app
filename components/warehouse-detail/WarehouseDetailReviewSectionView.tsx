@@ -7,6 +7,13 @@ import PretendardText from '../PretendardText';
 import WarehouseDetailSectionView from './WarehouseDetailSectionView';
 import { Acg, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import StarRatingView from '../camp-site/StarRatingView';
+import TranslationToggleView, {
+  TRANSLATION_TOGGLE_HEIGHT,
+} from '@/components/translation/TranslationToggleView';
+import {
+  createGearCommentContent,
+  TRANSLATION_BODY_FIELD,
+} from '@/model/translation/TranslatableContent';
 import app from '@/model/app/App';
 
 interface Props {
@@ -45,22 +52,41 @@ const WarehouseDetailReviewSectionView: FC<Props> = ({ warehouseDetail }) => {
       <View style={styles.repliesContainer}>
         {hasReplies ? (
           <>
-            {replies.map(reply => (
-              <TouchableOpacity
-                key={reply.getID()}
-                style={styles.replyItem}
-                onPress={handleAddReviewPress}
-              >
-                <View style={styles.replyContent}>
-                  <PretendardText weight='semibold' style={styles.replyName}>
-                    {reply.getContent()}
-                  </PretendardText>
-                  <PretendardText style={styles.replyDate}>
-                    {reply.getCreateDate()}
-                  </PretendardText>
+            {replies.map(reply => {
+              // 미리보기는 최상위 리뷰만 담는다(`ReplyStore.getLatestComment`) — 부모 id가 없다.
+              const translatable = createGearCommentContent(
+                warehouseDetail.getId(),
+                { id: reply.getID(), content: reply.getContent() }
+              );
+
+              return (
+                <View key={reply.getID()} style={styles.replyItem}>
+                  <TouchableOpacity
+                    style={[
+                      styles.replyContent,
+                      app
+                        .getContentTranslationStore()
+                        .isOffered(translatable) &&
+                        styles.replyContentWithToggle,
+                    ]}
+                    onPress={handleAddReviewPress}
+                  >
+                    <PretendardText weight='semibold' style={styles.replyName}>
+                      {app
+                        .getContentTranslationStore()
+                        .getText(translatable, TRANSLATION_BODY_FIELD)}
+                    </PretendardText>
+                    <PretendardText style={styles.replyDate}>
+                      {reply.getCreateDate()}
+                    </PretendardText>
+                  </TouchableOpacity>
+                  <TranslationToggleView
+                    content={translatable}
+                    style={styles.replyTranslation}
+                  />
                 </View>
-              </TouchableOpacity>
-            ))}
+              );
+            })}
             <TouchableOpacity
               onPress={handleAddReviewPress}
               style={styles.moreReviewButton}
@@ -143,14 +169,22 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   replyItem: {
-    paddingVertical: 13,
-    paddingHorizontal: 14,
     backgroundColor: Acg.controlFill,
     borderRadius: AcgRadius.thumb,
     width: '100%',
   },
   replyContent: {
     flexDirection: 'column',
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+  },
+  // 버튼 줄까지 본체를 늘리고 버튼을 그 위에 겹친다 — 버튼 옆 빈자리를 눌러도 카드가 열린다(TR-3).
+  replyContentWithToggle: {
+    paddingBottom: TRANSLATION_TOGGLE_HEIGHT,
+  },
+  replyTranslation: {
+    marginTop: -TRANSLATION_TOGGLE_HEIGHT,
+    paddingHorizontal: 14,
   },
   replyName: {
     ...AcgType.rowSubtitle,

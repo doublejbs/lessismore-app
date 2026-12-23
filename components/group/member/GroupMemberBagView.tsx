@@ -103,7 +103,9 @@ const GroupMemberBagView: FC<Props> = ({ bag }) => {
                 {/* 장비 목록은 커뮤니티 스냅샷과 같은 공용 뷰다 — 문구만 그룹 것을 쓴다. */}
                 <BagSnapshotGearListView
                   gears={snapshot.gears}
-                  gearUnitText={l10n.t('group.member.sectionGearUnit')}
+                  getGearUnitText={count =>
+                    l10n.t('group.member.sectionGearUnit', { count })
+                  }
                   weightUnitText={l10n.t('group.member.sectionWeightUnit')}
                   separatorText={l10n.t('group.member.sectionSeparator')}
                   emptyText={l10n.t('group.member.emptyGears')}

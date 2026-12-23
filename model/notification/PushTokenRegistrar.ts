@@ -26,9 +26,9 @@ type PushTokenRegistrarDependencies = {
   isPermissionGranted: () => Promise<boolean>;
   // `여행 추천 알림` 토글(NT-6) 값(해외판은 항상 false, L10N-15). 설정 로드가 끝난 값을 돌려줘야 한다.
   isBriefingToggleOn: () => Promise<boolean>;
-  // `커뮤니티 알림` 토글(NT-6·NT-14) 값(해외판은 항상 false, L10N-15). 설정 로드가 끝난 값을 돌려줘야 한다.
+  // `커뮤니티 알림` 토글(NT-6·NT-14) 값(언어와 무관). 설정 로드가 끝난 값을 돌려줘야 한다.
   isCommunityToggleOn: () => Promise<boolean>;
-  // 같은 토글의 언어와 무관한 값 — 둘러보기 여행 댓글(TX-13)은 해외판에서도 받는다.
+  // 같은 토글 값 — 둘러보기 여행 댓글(TX-13)용 필드라 따로 쓴다.
   isTripCommentToggleOn: () => Promise<boolean>;
   getLocale: () => string | null;
   getAppVersion: () => string | null;
@@ -49,7 +49,7 @@ type StoredRegistration = {
 };
 
 // 토큰 문서에 미러하는 등록 상태(DM-34). 하나라도 바뀌면 상한·중복 묶음을 건너뛰고 바로 쓴다.
-// briefing·community는 토글 ON ∧ OS 권한 허용 ∧ 한국어판, tripComment는 언어와 무관(L10N-15).
+// 모두 토글 ON ∧ OS 권한 허용이고, briefing만 한국어판 조건이 더 붙는다(L10N-15).
 type PushTokenState = {
   briefingEnabled: boolean;
   communityEnabled: boolean;

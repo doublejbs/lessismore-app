@@ -5,6 +5,7 @@ import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { Acg, AcgRow, AcgType } from '@/constants/DesignTokens';
+import useCatalogGearNames from '@/hooks/useCatalogGearNames';
 import { getFineCategoryLabel } from '@/model/gear/GearCategoryGroups';
 import PublicTripGear from '@/model/trip-exchange/PublicTripGear';
 import { formatGearWeight } from '@/model/trip-exchange/TripExchangeFormat';
@@ -21,7 +22,13 @@ interface Props {
  * 카탈로그 장비는 누르면 장비별 여행(TX-10)으로, 커스텀 장비는 누를 수 없다(셰브론 없음).
  */
 const TripExchangeGearRowView: FC<Props> = ({ gear, divided, onPress }) => {
-  const company = gear.getDisplayCompany();
+  const catalogId = gear.getCatalogId();
+  const catalogNames = useCatalogGearNames(catalogId ? [catalogId] : []);
+  const name = catalogNames.getDisplayName(catalogId, gear.getDisplayName());
+  const company = catalogNames.getDisplayCompany(
+    catalogId,
+    gear.getDisplayCompany()
+  );
   const category = getFineCategoryLabel(gear.getCategory());
   const weightLabel = formatGearWeight(gear.getWeight());
   const isPressable = !gear.isCustom();
@@ -42,7 +49,7 @@ const TripExchangeGearRowView: FC<Props> = ({ gear, divided, onPress }) => {
           </PretendardText>
         ) : null}
         <PretendardText style={styles.name} weight='medium' numberOfLines={2}>
-          {gear.getDisplayName()}
+          {name}
         </PretendardText>
         <PretendardText style={styles.meta} numberOfLines={1}>
           <AcgDisplayText style={styles.meta}>{weightLabel}</AcgDisplayText>
@@ -54,7 +61,7 @@ const TripExchangeGearRowView: FC<Props> = ({ gear, divided, onPress }) => {
       )}
     </>
   );
-  const accessibilityLabel = [company, gear.getDisplayName(), weightLabel, category]
+  const accessibilityLabel = [company, name, weightLabel, category]
     .filter(Boolean)
     .join(', ');
 

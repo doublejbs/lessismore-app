@@ -13,7 +13,6 @@ import Layout from '@/components/Layout';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgType, Color } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
-import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import NotificationType from '@/model/notification/NotificationType';
 import { observer } from 'mobx-react-lite';
 
@@ -44,8 +43,6 @@ const NotificationSettingsView: FC = () => {
   const insets = useSafeAreaInsets();
   const notificationManager = app.getNotificationManager();
   const l10n = app.getL10n();
-  // 해외판은 커뮤니티가 없지만 둘러보기 여행 댓글(TX-13)은 있어 같은 토글을 댓글 알림으로 부른다(NT-6).
-  const isOverseas = isOverseasEdition();
   const [settings, setSettings] = useState(
     () =>
       notificationManager?.getSettings() ?? {
@@ -152,11 +149,7 @@ const NotificationSettingsView: FC = () => {
             ]}
           >
             <PretendardText weight='medium' style={styles.rowLabel}>
-              {l10n.t(
-                isOverseas && row.key === 'community'
-                  ? 'notification.comments'
-                  : row.labelKey
-              )}
+              {l10n.t(row.labelKey)}
             </PretendardText>
             <Switch
               value={settings[row.key]}

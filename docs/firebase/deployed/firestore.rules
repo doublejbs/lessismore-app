@@ -1137,7 +1137,10 @@ service cloud.firestore {
         'community-reports', 'groups', 'groupInvites', 'users', 'bag',
         'consumable-product', 'feed-content', 'feed-rotation-runs', 'weekend-briefing-runs',
         'route-draw-quota', 'community-push-events',
-        'trip-exchange-consents', 'public-trips', 'trip-exchange-push-events'
+        'trip-exchange-consents', 'public-trips', 'trip-exchange-push-events',
+        'content-translations', 'content-translation-usage',
+        // 여행지 검색 캐시(DM-41) — searchPlaces 함수(Admin SDK)만 읽고 쓴다.
+        'place-search-cache'
       ];
     }
 
@@ -1262,6 +1265,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 콘텐츠 번역 캐시·하루 호출 수(DM-40, Translation TR-4) — 함수(Admin SDK) 전용. 열어 두면 누구나
+    // 가짜 번역을 심거나 호출 상한을 되돌릴 수 있다. 개방 절에서도 뺐다(`isLockedCollection`).
+    match /content-translations/{key} {
+      allow read, write: if false;
+    }
+
+    match /content-translation-usage/{day} {
+      allow read, write: if false;
+    }
+
     // users 문서 자체(DM-37, 2026-10-15) — 읽기·쓰기 모두 본인만, 목록 금지.
     // 정상 경로의 쓰기(약관 동의·닉네임·배낭 목록 arrayUnion/arrayRemove·회원 탈퇴 삭제)는 전부
     // 본인 문서다. 갱신은 **바뀌는 키만** 허용 목록으로 검사한다 — 옛 문서에 목록 밖 키가 남아
@@ -1272,7 +1285,9 @@ service cloud.firestore {
       function userDocKeys() {
         return [
           'termsAgreed', 'privacyAgreed', 'marketingAgreed', 'personalInfoAgreed',
-          'over14Agreed', 'smsAgreed', 'agreedAt', 'createdAt', 'nickname', 'bags'
+          'over14Agreed', 'smsAgreed', 'agreedAt', 'createdAt', 'nickname', 'bags',
+          // 창고 직접 정렬 순서(WH-9, 2026-12-09) — GearStore.saveGearOrder 가 배열 전체를 덮어쓴다.
+          'gearOrder'
         ];
       }
 
@@ -1288,13 +1303,15 @@ service cloud.firestore {
       allow create: if isOwner(userId)
         && request.resource.data.keys().hasOnly(userDocKeys())
         && (!('nickname' in request.resource.data) || isValidNickname(request.resource.data))
-        && (!('bags' in request.resource.data) || request.resource.data.bags is list);
+        && (!('bags' in request.resource.data) || request.resource.data.bags is list)
+        && (!('gearOrder' in request.resource.data) || request.resource.data.gearOrder is list);
 
       allow update: if isOwner(userId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(userDocKeys())
         && (!('nickname' in request.resource.data.diff(resource.data).affectedKeys())
           || isValidNickname(request.resource.data))
-        && (!('bags' in request.resource.data) || request.resource.data.bags is list);
+        && (!('bags' in request.resource.data) || request.resource.data.bags is list)
+        && (!('gearOrder' in request.resource.data) || request.resource.data.gearOrder is list);
 
       allow delete: if isOwner(userId);
     }
@@ -1334,11 +1351,20 @@ service cloud.firestore {
           || resource.data.get('reviewShared', false) == true;
       }
 
-      allow get: if resource == null || isBagDocOwner() || isBagDocPublic();
+      // 주인 없는 옛 배낭(userId 없음, 2026-12-23 기준 14건). 사용자 2명의 장비가 아직 이 배낭을
+      // 가리켜서, 막으면 그 장비의 삭제·무게 수정(배낭 무게를 함께 고친다)이 통째로 실패한다.
+      // ID를 아는 로그인 사용자가 무게·장비 목록만 고칠 수 있고, userId 를 넣어 가로챌 수는 없다.
+      function isOrphanBagDoc() {
+        return signedIn() && resource.data.get('userId', null) == null;
+      }
+
+      allow get: if resource == null || isBagDocOwner() || isBagDocPublic() || isOrphanBagDoc();
       allow list: if isBagDocOwner();
       allow create: if signedIn() && request.resource.data.get('userId', null) == request.auth.uid;
-      allow update: if isBagDocOwner()
-        && request.resource.data.get('userId', null) == request.auth.uid;
+      allow update: if (isBagDocOwner()
+          && request.resource.data.get('userId', null) == request.auth.uid)
+        || (isOrphanBagDoc()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weight', 'gears']));
       allow delete: if resource == null || isBagDocOwner();
     }
 

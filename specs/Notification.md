@@ -101,7 +101,7 @@
   - 여행 추천 → NT-7·NT-8 예약을 모두 취소하고 이후 예약하지 않는다. 다시 ON → NT-9 동기화로 재예약.
   - 공지 → 공지 토픽 전부 구독 해제. ON → 현재 언어 토픽 구독(NT-5).
   - 커뮤니티 → 그 기기 토큰 문서 `communityEnabled`·`tripCommentEnabled`를 `false`로 갱신(NT-12). ON → 원래 규칙으로 다시 쓴다.
-  - **해외판**([Localization.md](Localization.md) L10N-15)에서는 같은 토글을 `댓글 알림`(en `Comments`, ja `コメント通知`)으로 보여 준다 — 커뮤니티는 없지만 둘러보기 여행 댓글(TX-13)은 있기 때문이다. 저장 키는 같다.
+  - **해외판**([Localization.md](Localization.md) L10N-15)에서도 이름은 `커뮤니티 알림`이다 — 2026-12-23 커뮤니티를 해외판에 다시 열면서 `댓글 알림`으로 바꿔 부르던 것을 없앴다.
 - 설정은 **기기 로컬 저장**(AsyncStorage 등). 로컬 리마인더가 기기 종속이므로 설정도 기기 단위(재설치 시 초기화 — known issue).
 - OS 레벨에서 앱 알림이 꺼져 있으면 앱 내 토글과 무관하게 표시되지 않음(별도 처리 없음).
 
@@ -199,7 +199,7 @@
 
 - **등록 시점**: ① 로그인 상태 + OS 알림 권한 허용이 확인된 뒤(NT-1 초기화 끝) ② FCM 토큰 갱신 콜백(`onTokenRefresh`) ③ `여행 추천 알림`·`커뮤니티 알림` 토글 변경(NT-6) ④ 앱 포그라운드 복귀 시 하루 1회 상한으로 재확인. 등록은 멱등(`setDoc` merge)이다.
 - **문서**: `users/{uid}/push-tokens/{tokenId}`(DM-34). `tokenId`는 토큰의 SHA-256 앞 32자(토큰 원문을 문서 id로 쓰지 않는다 — URL·로그에 노출되는 자리라서). 필드 `token`·`platform`·`briefingEnabled`·`locale`·`appVersion`·`updatedAt`.
-- `communityEnabled` = `커뮤니티 알림` 토글 ON **그리고** OS 권한 허용 **그리고** 한국어판(NT-14).
+- `communityEnabled` = `커뮤니티 알림` 토글 ON **그리고** OS 권한 허용. 언어와 무관하다(2026-12-23 커뮤니티 해외판 복원 — 문구는 토큰 `locale`로 고른다, NT-14).
 - `tripCommentEnabled` = 같은 토글 ON **그리고** OS 권한 허용(언어와 무관, TX-13 — 2026-12-23). 문구는 토큰 `locale`을 따른다.
 - `locale`은 등록 상태의 일부다 — 플래그가 같아도 언어가 바뀌면(ko·en·ja 어느 쪽이든) 바로 다시 등록한다. 그래야 댓글 알림이 지금 쓰는 언어로 온다.
 - `briefingEnabled` = `여행 추천 알림` 토글 ON **그리고** OS 권한 허용. 둘 중 하나라도 아니면 `false`로 **갱신**한다(문서를 지우지 않는다 — 다른 유형의 개인 푸시가 생겼을 때 재사용).

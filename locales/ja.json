@@ -184,7 +184,6 @@
     "useless": "ギアの使用記録通知",
     "reengage": "旅行のおすすめ通知",
     "community": "コミュニティ通知",
-    "comments": "コメント通知",
     "notice": "お知らせ通知",
     "reminder": {
       "packingTitle": "{{name}}への旅行は明日です！",
@@ -415,19 +414,27 @@
     "overseas": {
       "searchPlaceholder": "山・国立公園・トレイル・町",
       "search": "目的地を名前で検索",
-      "idle": "行き先を名前で検索できます",
+      "idle": "目的地を名前で検索できます",
       "idleHint": "選んだ場所の旅行期間中の天気も表示します",
+      "notSearched": "この名前で検索しますか？",
+      "notSearchedHint": "キーボードの検索キーか、下のボタンを押してください",
+      "submit": "検索",
       "empty": "場所が見つかりませんでした",
       "emptyHint": "表記を確認するか、近くの山や町の名前でお試しください",
       "failed": "場所を検索できませんでした",
-      "failedHint": "通信環境を確認して、もう一度お試しください",
+      "failedHint": "通信環境を確認するか、しばらくしてからもう一度お試しください",
+      "resultCount_other": "{{count}}件の場所が見つかりました",
       "current": "現在の目的地",
       "resultLabel": "{{name}}、{{region}}",
       "remove": "目的地を削除",
       "removeTitle": "目的地を削除しますか？",
       "removeMessage": "この場所の天気も表示されなくなります。",
       "removeFailed": "目的地を削除できませんでした。もう一度お試しください。",
-      "attributionLabel": "OpenStreetMapの著作権情報を開く"
+      "attributionLabel": "{{attribution}}、著作権情報を開く",
+      "near": "{{place}}付近",
+      "zoomHint": "場所を検索するか、地図を拡大してください",
+      "closeResults": "検索結果を閉じる",
+      "selected": "地図を移動しました。{{name}}"
     },
     "weekdays": [
       "日",
@@ -2094,5 +2101,14 @@
       "loadFailed": "コメントを読み込めませんでした",
       "failed": "処理できませんでした。もう一度お試しください"
     }
+  },
+  "translation": {
+    "show": "翻訳を見る",
+    "showOriginal": "原文を見る",
+    "loading": "翻訳中…",
+    "aiMark": "AI翻訳",
+    "failed": "翻訳できませんでした。もう一度お試しください",
+    "unavailable": "削除されたか表示できない内容のため、翻訳できません",
+    "limitReached": "本日の翻訳回数の上限に達しました"
   }
 }

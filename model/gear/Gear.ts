@@ -1,6 +1,6 @@
 import GearFilter from './GearFilter';
 import AppLanguage from '../l10n/AppLanguage';
-import { getGearDisplayName } from './GearDisplayName';
+import { getGearDisplayCompany, getGearDisplayName } from './GearDisplayName';
 import { getAppLanguage } from '../l10n/L10nRegistry';
 import {
   getFineCategoryLabel,
@@ -164,11 +164,10 @@ class Gear {
 
   public getDisplayCompany() {
     // 브랜드도 같은 규칙(L10N-13) — 카탈로그 실측 company 영문 100%.
-    if (getAppLanguage() !== AppLanguage.Korean) {
-      return this.company || this.companyKorean;
-    }
-
-    return this.companyKorean || this.company;
+    return getGearDisplayCompany(
+      { company: this.company, companyKorean: this.companyKorean },
+      getAppLanguage()
+    );
   }
 
   public getWeight() {

@@ -1,7 +1,7 @@
 import { isOverseasEdition } from './AppEdition';
 
 // 해외판에서 빼는 탭(L10N-15) — `app/(tabs)` 라우트 이름이다.
-export const OVERSEAS_HIDDEN_TABS: readonly string[] = ['map', 'community'];
+export const OVERSEAS_HIDDEN_TABS: readonly string[] = ['map'];
 
 const HOME_PATH = '/';
 

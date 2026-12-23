@@ -65,8 +65,7 @@ const InfoView: FC = () => {
   const isOverseas = isOverseasEdition();
   const isSubscriptionRowVisible =
     !isOverseas && subscriptionStore.isAvailable();
-  // 해외판은 커뮤니티가 없어 `내 게시글`도 없다(L10N-15).
-  const isMyPostsRowVisible = isLoggedIn && !isOverseas;
+  const isMyPostsRowVisible = isLoggedIn;
   const subscriptionRowLabel = subscriptionStore.isSubscribed()
     ? l10n.t('subscription.settingsRowSubscribed')
     : l10n.t('subscription.settingsRow');

@@ -184,7 +184,6 @@
     "useless": "Gear-use reminders",
     "reengage": "Trip suggestions",
     "community": "Community activity",
-    "comments": "Comments",
     "notice": "Announcements",
     "reminder": {
       "packingTitle": "Your trip to {{name}} is tomorrow!",
@@ -426,17 +425,26 @@
       "search": "Search destinations by name",
       "idle": "Find your destination by name",
       "idleHint": "We'll show the weather there for your trip dates",
+      "notSearched": "Ready to search",
+      "notSearchedHint": "Press the search key on your keyboard, or tap the button below",
+      "submit": "Search",
       "empty": "No places found",
       "emptyHint": "Check the spelling, or try a nearby mountain or town",
       "failed": "Couldn't search for places",
-      "failedHint": "Check your connection and try again",
+      "failedHint": "Check your connection, or try again in a moment",
+      "resultCount_one": "{{count}} place found",
+      "resultCount_other": "{{count}} places found",
       "current": "Current destination",
       "resultLabel": "{{name}}, {{region}}",
       "remove": "Remove destination",
       "removeTitle": "Remove this destination?",
       "removeMessage": "Its weather will be removed too.",
       "removeFailed": "Couldn't remove the destination. Please try again.",
-      "attributionLabel": "Open OpenStreetMap copyright information"
+      "attributionLabel": "{{attribution}}, opens copyright information",
+      "near": "Near {{place}}",
+      "zoomHint": "Search for a place, or zoom in on the map",
+      "closeResults": "Close search results",
+      "selected": "Map moved to {{name}}"
     },
     "weekdays": [
       "Sun",
@@ -1278,12 +1286,14 @@
         "previewDestination": "Destination: {{name}}",
         "previewWeight": "Total weight: {{weight}}kg",
         "previewCount": "{{count}} items",
+        "previewCount_one": "{{count}} item",
         "previewGear": "{{company}} {{name}} · {{weight}}g",
         "selected": "{{name}} · {{date}} · {{weight}}kg",
         "previewVisibility": "Public: {{destination}} · {{weather}}",
         "previewDestinationIncluded": "Destination included",
         "previewDestinationOmitted": "No destination",
         "previewWeatherIncluded": "{{count}} days of weather",
+        "previewWeatherIncluded_one": "{{count}} day of weather",
         "previewWeatherOmitted": "No weather"
       },
       "poll": {
@@ -1339,8 +1349,9 @@
       "loadFailed": "Could not load posts",
       "pollOpen": "Open",
       "pollClosed": "Closed",
-      "pollMeta": "{{count}} options · {{votes}} votes · {{status}}",
+      "pollMeta": "{{count}} options · {{votes}} voted · {{status}}",
       "bagMeta": "{{name}} · {{weight}}kg · {{count}} items",
+      "bagMeta_one": "{{name}} · {{weight}}kg · {{count}} item",
       "writeButton": "Write",
       "justNow": "Just now",
       "minutesAgo": "{{count}}m ago",
@@ -1366,7 +1377,9 @@
       "retry": "Try again",
       "emptyComments": "No comments yet",
       "gearCount": "{{count}} items",
+      "gearCount_one": "{{count}} item",
       "snapshotSectionGearUnit": " items",
+      "snapshotSectionGearUnit_one": " item",
       "snapshotSectionSeparator": " · ",
       "snapshotSectionWeightUnit": "g",
       "bagSnapshot": {
@@ -1557,6 +1570,7 @@
       "emptyGears": "Nothing packed yet",
       "sectionSeparator": " · ",
       "sectionGearUnit": " items",
+      "sectionGearUnit_one": " item",
       "sectionWeightUnit": "g",
       "syncedAt": "As of {{time}}",
       "syncedJustNow": "just now",
@@ -2141,5 +2155,14 @@
       "loadFailed": "Couldn't load comments",
       "failed": "Couldn't do that. Please try again"
     }
+  },
+  "translation": {
+    "show": "See translation",
+    "showOriginal": "See original",
+    "loading": "Translating…",
+    "aiMark": "AI translation",
+    "failed": "Couldn't translate. Please try again",
+    "unavailable": "This content is no longer available, so it can't be translated",
+    "limitReached": "The daily translation limit has been reached"
   }
 }
