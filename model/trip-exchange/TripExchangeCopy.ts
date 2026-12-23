@@ -1,6 +1,6 @@
 import app from '@/model/app/App';
 import { getUpcomingWeekend } from '@/model/bag/QuickBagDefaults';
-import Gear from '@/model/gear/Gear';
+import Gear, { toGearExtra } from '@/model/gear/Gear';
 import BagStore from '@/model/store/BagStore';
 import { parseGearWeight } from '@/model/gear/GearWeight';
 import GearStore, { GearData } from '@/model/store/GearStore';
@@ -207,7 +207,8 @@ class TripExchangeCopy {
       Date.now(),
       '',
       gear.getCompanyKorean(),
-      gear.getNameKorean()
+      gear.getNameKorean(),
+      toGearExtra({ nameJapanese: gear.getNameJapanese() })
     );
   }
 

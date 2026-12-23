@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   limit,
   query,
 } from 'firebase/firestore';
@@ -42,6 +43,8 @@ export interface GearData {
   color: string;
   companyKorean: string;
   nameKorean: string;
+  // 일본 공식 표기를 확인한 카탈로그 장비와 그 사용자 사본에만 있다(DM-3, L10N-13).
+  nameJapanese?: string;
   // 문서 경로에 따라 의미가 다르다(DM-3): 사용자 문서는 본인 업로드 사진, 카탈로그는 크롤 이미지.
   imageUrl?: string;
   coupangUrl?: string;
@@ -67,6 +70,15 @@ export interface GearExternalLinks {
 
 // 장비 등록 배치 하나에 담는 장비 수 — 장비당 쓰기 최대 3건 × 150 = 450 < Firestore 배치 한도 500.
 const REGISTER_CHUNK_SIZE = 150;
+
+// 불러온 커스텀 장비 배치 크기(GE-10) — 장비당 쓰기 1건(< Firestore 배치 한도 500).
+const CUSTOM_IMPORT_CHUNK_SIZE = 450;
+
+/** 메모를 함께 저장할 커스텀 장비(GE-10). 메모가 없으면 빈 문자열. */
+export interface CustomGearWithMemo {
+  gear: Gear;
+  memo: string;
+}
 
 class GearStore {
   // 외부 링크(coupangUrl·productUrl)는 /gear 문서에만 있어 카드 마운트마다 getDoc이 반복된다.
@@ -361,13 +373,16 @@ class GearStore {
   /**
    * 창고 장비 문서 전체(정렬 없음). 남의 배낭 복사(TX-9)가 같은 장비가 이미 창고에 있는지 한 번에 가른다.
    * 문서 id를 `id`로 채운다 — 옛 문서에 `id` 필드가 비어 있을 수 있다.
+   *
+   * 중복 판정에 쓰므로 **서버에서만** 읽고, 연결이 없으면 던진다 — `getDocs`는 재연결 전에 빈 캐시를
+   * 정상 결과로 돌려줘 이미 있는 장비를 또 만들게 된다(TX-9, GE-10).
    */
   public async getWarehouseGearData(): Promise<GearData[]> {
     if (!this.getUserId()) {
       return [];
     }
 
-    const snapshot = await getDocs(
+    const snapshot = await getDocsFromServer(
       collection(this.getStore(), 'users', this.getUserId(), 'gears')
     );
 
@@ -501,7 +516,42 @@ class GearStore {
     await batch.commit();
   }
 
-  public async update(gear: Gear) {
+  /**
+   * 새 id로 만든 커스텀 장비를 메모와 함께 한꺼번에 저장한다(GE-10). 실패는 던진다.
+   *
+   * 커스텀 장비라 `gear-rank`·`brand-rank`는 건드리지 않는다(GE-3). 새 id뿐이라 존재 확인 읽기도 없다.
+   * 메모는 `Gear.getData()`에 없는 필드라(DM-3) 장비 생성과 같은 쓰기에 따로 더한다.
+   */
+  public async registerCustomGearsWithMemo(
+    entries: CustomGearWithMemo[]
+  ): Promise<void> {
+    if (entries.some(({ gear }) => !gear.getIsCustom())) {
+      throw new Error('Only custom gear can be imported');
+    }
+
+    for (
+      let index = 0;
+      index < entries.length;
+      index += CUSTOM_IMPORT_CHUNK_SIZE
+    ) {
+      const batch = writeBatch(this.getStore());
+
+      entries
+        .slice(index, index + CUSTOM_IMPORT_CHUNK_SIZE)
+        .forEach(({ gear, memo }) => {
+          batch.set(this.getUserGearRef(gear.getId()), {
+            ...gear.getData(),
+            ...(memo ? { memo } : {}),
+          });
+        });
+
+      await batch.commit();
+    }
+  }
+
+  // `clearNameJapanese`: 사용자가 이름을 고쳤을 때 일본어 이름을 지운다(GE-4, L10N-13). merge 쓰기에서
+  // 키 누락은 삭제가 아니라 옛 값이 남아 고친 이름을 가리므로 `deleteField()`로 명시한다(DM-11).
+  public async update(gear: Gear, clearNameJapanese = false) {
     try {
       const gearRef = doc(
         this.getStore(),
@@ -513,7 +563,14 @@ class GearStore {
       // 부분 갱신(merge)으로 쓴다 — 전체 덮어쓰기는 `Gear.getData()` 페이로드에 없는 필드를
       // 전부 지운다. 실제로 이 경로로 imageUrl이 유실됐고, 크롤 파이프라인이 넣는
       // specs·groupId 등 앱이 모델에 담지 않는 필드도 같은 위험에 있다(DM-11).
-      await setDoc(gearRef, gear.getData(), { merge: true });
+      await setDoc(
+        gearRef,
+        {
+          ...gear.getData(),
+          ...(clearNameJapanese ? { nameJapanese: deleteField() } : {}),
+        },
+        { merge: true }
+      );
     } catch (error) {
       console.error('Error updating gear:', error);
     }
@@ -733,8 +790,9 @@ class GearStore {
   }
 
   // 장비 외부 후기 공유 캐시 조회 (GearDetail GD-6, DataModel DM-19). 문서가 없으면 null.
-  public async getReviewCache(gearId: string): Promise<ReviewCache | null> {
-    const snapshot = await getDoc(doc(this.getStore(), 'gear-review', gearId));
+  // `cacheId`는 언어별 문서 id다(`getGearReviewCacheId`).
+  public async getReviewCache(cacheId: string): Promise<ReviewCache | null> {
+    const snapshot = await getDoc(doc(this.getStore(), 'gear-review', cacheId));
 
     if (!snapshot.exists()) {
       return null;
@@ -743,13 +801,13 @@ class GearStore {
     return snapshot.data() as ReviewCache;
   }
 
-  // 장비 외부 후기 공유 캐시 갱신 (DM-19). 문서 통째 덮어쓰기 — 두 소스 모두
-  // 조회에 성공한 결과만 저장해야 한다(실패로 캐시를 오염시키지 않기, 호출측 책임).
+  // 장비 외부 후기 공유 캐시 갱신 (DM-19). 문서 통째 덮어쓰기 —
+  // 유튜브 조회에 성공한 결과만 저장해야 한다(실패로 캐시를 오염시키지 않기, 호출측 책임).
   public async saveReviewCache(
-    gearId: string,
+    cacheId: string,
     cache: ReviewCache
   ): Promise<void> {
-    await setDoc(doc(this.getStore(), 'gear-review', gearId), cache);
+    await setDoc(doc(this.getStore(), 'gear-review', cacheId), cache);
   }
 
   private getStore() {

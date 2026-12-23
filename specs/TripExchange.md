@@ -135,7 +135,7 @@
 - 여행 주인의 댓글·답글에는 닉네임 옆에 `작성자` 표시(메타 조각, 배지 아님).
 - 본인 댓글은 삭제할 수 있다(답글이 남은 댓글은 자리표시로 — CM-7). 수정은 두지 않는다(v1).
 - 남의 댓글은 `신고`(CM-10, 대상 유형 `trip_comment` — `targetPostId`=배낭 id, `targetCommentId`=댓글 id)·`이 사용자 차단`(CM-17, 차단 자리 `surface`는 상세와 같은 `trip_exchange`, 댓글 id를 함께 남긴다). 차단한 사용자의 댓글은 보이지 않는다.
-- **알림**(NT-14 문법): 질문(최상위 댓글)이 달리면 여행 주인에게, 답글이 달리면 대상(멘션 대상이 그 스레드 참여자면 그 사람, 아니면 부모 댓글 작성자)과 **여행 주인**에게 푸시. 본인이 본인에게는 보내지 않는다. 탭하면 그 여행 상세로. 페이로드 data는 `{type: 'trip_comment', bagId, commentId, route: '/trip-exchange/{bagId}'}` — 앱은 `route`로 이동한다(NT-10 값은 snake_case). 수신 설정은 `커뮤니티 알림` 토글(`communityEnabled`)을 따른다. 중복 발송 방지는 서버 전용 `trip-exchange-push-events`.
+- **알림**(NT-14 문법): 질문(최상위 댓글)이 달리면 여행 주인에게, 답글이 달리면 대상(멘션 대상이 그 스레드 참여자면 그 사람, 아니면 부모 댓글 작성자)과 **여행 주인**에게 푸시. 본인이 본인에게는 보내지 않는다. 탭하면 그 여행 상세로. 페이로드 data는 `{type: 'trip_comment', bagId, commentId, route: '/trip-exchange/{bagId}'}` — 앱은 `route`로 이동한다(NT-10 값은 snake_case). 수신 설정은 `커뮤니티 알림` 토글(해외판 이름 `댓글 알림`)을 따른다 — 토큰의 `tripCommentEnabled`, 없으면 `communityEnabled`(DM-34). 문구는 토큰 `locale`(ko·en·ja)로 고른다. 중복 발송 방지는 서버 전용 `trip-exchange-push-events`.
 - 댓글은 공유 사본에 딸린다: 여행이 공유에서 내려가면(철회·제외·장비 5개 미만) 상세가 닫혀 댓글도 보이지 않고, 다시 공유하면 다시 보인다. 소유자 탈퇴 시 댓글까지 지우고, 댓글 작성자 탈퇴 시 그 사람 댓글은 CM-12와 같이 처리한다.
 - 웹 페이지(TX-11)에는 댓글을 싣지 않는다(v1 — 앱에서만).
 - 애널리틱스: `trip_exchange_comment_create`(`is_reply`, `is_owner`).

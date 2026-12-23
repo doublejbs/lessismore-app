@@ -1,5 +1,6 @@
 import GearFilter from './GearFilter';
 import AppLanguage from '../l10n/AppLanguage';
+import { getGearDisplayName } from './GearDisplayName';
 import { getAppLanguage } from '../l10n/L10nRegistry';
 import {
   getFineCategoryLabel,
@@ -10,6 +11,8 @@ import { isOwnGearImageUrl } from '../gear-image/GearImageOwnership';
 // 웹 크롤 파이프라인이 기록하는 신규 옵셔널 필드 + 사용자 업로드 사진(imageUrl) 묶음(DM-3).
 // exactOptionalPropertyTypes — 값이 없으면 키 자체를 생략한다.
 export interface GearExtra {
+  // 일본어 이름(DM-3, L10N-13). 창고에 담을 때 함께 복사한다.
+  nameJapanese?: string;
   colorKorean?: string;
   size?: string;
   sizeKorean?: string;
@@ -41,6 +44,7 @@ const capitalizeFirstLetter = (value: string) => {
 // 기본형인 이 함수는 어느 경로에서 불려도 안전하도록 imageUrl을 무시하고,
 // 보는 사람이 업로더 본인인 화면만 아래 toOwnerGearExtra를 쓴다.
 export const toGearExtra = (data: {
+  nameJapanese?: unknown;
   colorKorean?: unknown;
   size?: unknown;
   sizeKorean?: unknown;
@@ -56,6 +60,9 @@ export const toGearExtra = (data: {
   };
 
   return {
+    ...(isNonEmptyString(data.nameJapanese)
+      ? { nameJapanese: data.nameJapanese }
+      : {}),
     ...(isNonEmptyString(data.colorKorean)
       ? { colorKorean: data.colorKorean }
       : {}),
@@ -77,6 +84,7 @@ export const toGearExtra = (data: {
 // 인정한다(GearImageOwnership §1). 그 밖(크롤 `gears/`·외부 호스트·형식 불명)은 전부 버린다.
 export const toOwnerGearExtra = (
   data: {
+    nameJapanese?: unknown;
     colorKorean?: unknown;
     size?: unknown;
     sizeKorean?: unknown;
@@ -129,17 +137,25 @@ class Gear {
   }
 
   public getDisplayName() {
-    // en/ja에서는 영문 캐논컬을 우선한다(L10N-13 — 카탈로그 실측 name 영문 95%).
+    // en은 영문 캐논컬, ja는 일본어 이름을 우선한다(L10N-13 — 카탈로그 실측 name 영문 95%).
     // 캐논컬 용도(중복 키·정렬)는 getName()으로 불변이다(DM-3). 편집 폼은 표시값으로 프리필한다(GE-4).
-    if (getAppLanguage() !== AppLanguage.Korean) {
-      return this.name || this.nameKorean;
-    }
-
-    return this.nameKorean || this.name;
+    return getGearDisplayName(
+      {
+        name: this.name,
+        nameKorean: this.nameKorean,
+        nameJapanese: this.extra.nameJapanese,
+      },
+      getAppLanguage()
+    );
   }
 
   public getNameKorean() {
     return this.nameKorean;
+  }
+
+  // 일본어 이름(DM-3). 없으면 빈 문자열.
+  public getNameJapanese() {
+    return this.extra.nameJapanese ?? '';
   }
 
   public getCompany() {
@@ -193,6 +209,9 @@ class Gear {
       companyKorean: this.companyKorean,
       nameKorean: this.nameKorean,
       // 신규 옵셔널 필드는 값이 있을 때만 포함한다(Firestore는 undefined 거부).
+      ...(this.extra.nameJapanese
+        ? { nameJapanese: this.extra.nameJapanese }
+        : {}),
       ...(this.extra.colorKorean
         ? { colorKorean: this.extra.colorKorean }
         : {}),
@@ -295,11 +314,15 @@ class Gear {
     return this.extra.colorKorean ?? '';
   }
 
-  // 색상 표시값 — 한글 우선(colorKorean || color, DM-3).
+  // 색상 표시값 — ko는 한글 우선(colorKorean || color, DM-3), en·ja는 영문 우선(L10N-13).
   // colorKorean이 없어 크롤 원본값으로 떨어질 때만 첫 글자를 대문자로 정규화한다
   // (한글 매핑 확대는 별도 과제). 표시 정규화는 이 접근자 한 곳에서만 한다.
   public getDisplayColor() {
     const colorKorean = this.extra.colorKorean;
+
+    if (getAppLanguage() !== AppLanguage.Korean) {
+      return capitalizeFirstLetter(this.color) || colorKorean || '';
+    }
 
     if (colorKorean) {
       return colorKorean;
@@ -312,8 +335,12 @@ class Gear {
     return this.extra.size ?? '';
   }
 
-  // 사이즈 표시값 — 한글 우선(sizeKorean || size), 둘 다 없으면 빈 문자열.
+  // 사이즈 표시값 — ko는 한글 우선(sizeKorean || size), en·ja는 영문 우선(L10N-13). 둘 다 없으면 빈 문자열.
   public getDisplaySize() {
+    if (getAppLanguage() !== AppLanguage.Korean) {
+      return this.extra.size || this.extra.sizeKorean || '';
+    }
+
     return this.extra.sizeKorean || this.extra.size || '';
   }
 

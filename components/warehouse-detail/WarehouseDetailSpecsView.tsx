@@ -9,6 +9,7 @@ import {
   formatSpecValue,
   getSpecsSchemaFor,
 } from '@/model/gear/GearSpecsSchema';
+import { localizeSpecValue } from '@/model/gear/GearSpecTranslation';
 import app from '@/model/app/App';
 
 interface Props {
@@ -23,7 +24,14 @@ interface SpecRow {
 
 // 카테고리별 스펙 표(GD-8) — specs에 값이 있는 필드만 `라벨 : 값` 2열로 표시한다.
 const WarehouseDetailSpecsView: FC<Props> = ({ gear }) => {
-  const specs = gear.getSpecs();
+  const language = app.getL10n().language;
+  const specs = Object.fromEntries(
+    Object.entries(gear.getSpecs()).flatMap(([key, value]) => {
+      const localized = localizeSpecValue(value, language);
+
+      return localized === null ? [] : [[key, localized]];
+    })
+  );
   const schema = getSpecsSchemaFor(gear.getCategory());
 
   const getLabel = (key: string) =>

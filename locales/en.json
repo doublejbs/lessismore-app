@@ -184,6 +184,7 @@
     "useless": "Gear-use reminders",
     "reengage": "Trip suggestions",
     "community": "Community activity",
+    "comments": "Comments",
     "notice": "Announcements",
     "reminder": {
       "packingTitle": "Your trip to {{name}} is tomorrow!",
@@ -309,7 +310,7 @@
       "unlinkConfirm": "Remove this trip from {{name}}?",
       "unlink": "Unlink",
       "inviteTitle": "Going with someone?",
-      "inviteMeta": "Share packs and routes with your crew",
+      "inviteMeta": "Share packs with your crew",
       "inviteAction": "Invite"
     }
   },
@@ -420,6 +421,23 @@
     "add": "Add"
   },
   "bagDestination": {
+    "overseas": {
+      "searchPlaceholder": "Mountain, park, trail or town",
+      "search": "Search destinations by name",
+      "idle": "Find your destination by name",
+      "idleHint": "We'll show the weather there for your trip dates",
+      "empty": "No places found",
+      "emptyHint": "Check the spelling, or try a nearby mountain or town",
+      "failed": "Couldn't search for places",
+      "failedHint": "Check your connection and try again",
+      "current": "Current destination",
+      "resultLabel": "{{name}}, {{region}}",
+      "remove": "Remove destination",
+      "removeTitle": "Remove this destination?",
+      "removeMessage": "Its weather will be removed too.",
+      "removeFailed": "Couldn't remove the destination. Please try again.",
+      "attributionLabel": "Open OpenStreetMap copyright information"
+    },
     "weekdays": [
       "Sun",
       "Mon",
@@ -543,6 +561,46 @@
     "memoPlaceholder": "Condition, purchase date, price — anything",
     "memoSaveFailed": "Couldn't save the memo"
   },
+  "gearImport": {
+    "title": "Import from LighterPack",
+    "link": {
+      "guide": "In LighterPack, tap Share, copy the link, and paste it here.",
+      "label": "LighterPack share link",
+      "load": "Load list",
+      "loading": "Loading…",
+      "invalid": "That doesn't look like a LighterPack share link. Check the link and try again.",
+      "notFound": "We couldn't find that list. Make sure the link is correct.",
+      "network": "Couldn't load the list. Check your connection and try again.",
+      "empty": "There's nothing to import in this list."
+    },
+    "trip": {
+      "toggle": "Also create a trip from this list",
+      "name": "Trip name",
+      "dateHint": "We'll set it to one night this coming weekend. You can change the dates later."
+    },
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
+    "uncategorized": "Uncategorized",
+    "worn": "Worn",
+    "consumable": "Consumable",
+    "existing": "Already added",
+    "selectedCount_one": "{{count}} item selected",
+    "selectedCount_other": "{{count}} items selected",
+    "save_one": "Import {{count}} item",
+    "save_other": "Import {{count}} items",
+    "saving": "Importing…",
+    "pendingNotice": "Your last import hasn't finished yet, so the list is locked. Check your connection and tap again.",
+    "saveError": {
+      "offline": "Connect to the internet and try again.",
+      "gear": "Some gear couldn't be saved. Try again. Anything already saved won't be duplicated.",
+      "trip": "Your gear is in your warehouse, but we couldn't create the trip. Tap again to create just the trip."
+    },
+    "done_one": "Added {{count}} item to your warehouse.",
+    "done_other": "Added {{count}} items to your warehouse.",
+    "doneWithTrip_one": "Created a trip with {{count}} item.",
+    "doneWithTrip_other": "Created a trip with {{count}} items.",
+    "doneAllExisting": "Everything was already in your warehouse."
+  },
   "gearDetail": {
     "memo": "Memo",
     "memoEmpty": "Jot down condition, purchase date, price and more",
@@ -572,7 +630,7 @@
     "usageInputHint": "You can record whether it was used",
     "declutterWithWeight": "Not used on the last 3 trips — remove it from your bag to save {{weight}}g",
     "declutterWithoutWeight": "Not used on the last 3 trips",
-    "blogReviews": "Blog · YouTube reviews",
+    "externalReviews": "Reviews on YouTube and Google",
     "officialLinks": "Official links",
     "moreReviews": "See more reviews",
     "firstReview": "Write the first review",
@@ -847,7 +905,7 @@
       "facilityStore": "Store"
     },
     "review": {
-      "external": "Blog · Video",
+      "external": "Reviews on YouTube and Google",
       "user": "User reviews",
       "count_one": "{{count}} review",
       "count_other": "{{count}} reviews",
@@ -1052,7 +1110,9 @@
       "search": "Add from search",
       "searchSubtitle": "Find it in the catalog",
       "custom": "Enter manually",
-      "customSubtitle": "Enter product details yourself"
+      "customSubtitle": "Enter product details yourself",
+      "import": "Import from LighterPack",
+      "importSubtitle": "Bring in a whole list with a share link"
     },
     "announcement": {
       "close": "Close announcement",
@@ -1073,7 +1133,7 @@
     },
     "review": {
       "videoAccessibility": "Review video: {{title}}",
-      "accessibility": "Review: {{title}}"
+      "googleMore": "More reviews on Google"
     },
     "sharedBag": {
       "notShared": "This bag is no longer shared."
@@ -1729,6 +1789,7 @@
       "subtitle": "Set a destination to see the weather for your trip",
       "placeholder": "Choose a destination",
       "placeholderMeta": "Search campsites · Pick on the map",
+      "placeholderMetaOverseas": "Search by name",
       "campSite": "Campsite",
       "freeLocation": "Custom location",
       "pick": "Choose destination",
@@ -1845,7 +1906,7 @@
     },
     "list": {
       "title": "Saved trips",
-      "empty": "No saved trips yet. When you're online, save a trip from the Offline tile on its detail page.",
+      "empty": "No saved trips.",
       "meta": "Saved · {{size}}"
     },
     "detail": {

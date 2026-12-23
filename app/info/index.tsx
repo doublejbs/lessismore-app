@@ -21,6 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import InfoFooterView from '@/components/info/InfoFooterView';
 import InfoFooterBackgroundView from '@/components/info/InfoFooterBackgroundView';
 import PretendardText from '@/components/PretendardText';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import AppLanguage from '@/model/l10n/AppLanguage';
 import { openSubscription } from '@/model/subscription/OpenSubscription';
 import SubscriptionEntryPoint from '@/model/subscription/SubscriptionEntryPoint';
@@ -60,7 +61,12 @@ const InfoView: FC = () => {
   const isAdPrivacyOptionsVisible =
     adService.isPrivacyOptionsRequired() && !subscriptionStore.isSubscribed();
   // SUB §2·§5: 웹·공개 키 없음·구매 모듈 없는 옛 바이너리에서는 행을 두지 않는다.
-  const isSubscriptionRowVisible = subscriptionStore.isAvailable();
+  // 해외판은 혜택이 모두 숨긴 지도 기능이라 행을 두지 않는다(L10N-15).
+  const isOverseas = isOverseasEdition();
+  const isSubscriptionRowVisible =
+    !isOverseas && subscriptionStore.isAvailable();
+  // 해외판은 커뮤니티가 없어 `내 게시글`도 없다(L10N-15).
+  const isMyPostsRowVisible = isLoggedIn && !isOverseas;
   const subscriptionRowLabel = subscriptionStore.isSubscribed()
     ? l10n.t('subscription.settingsRowSubscribed')
     : l10n.t('subscription.settingsRow');
@@ -183,7 +189,8 @@ const InfoView: FC = () => {
 
   useEffect(() => {
     void adService.refreshPrivacyOptions();
-  }, [adService]);
+    // 언어 화면에서 해외판으로 바꾸고 돌아오면 다시 읽는다(한국어판이면 서비스가 아무것도 하지 않는다).
+  }, [adService, isOverseas]);
 
   return (
     <Layout
@@ -295,7 +302,7 @@ const InfoView: FC = () => {
             </TouchableOpacity>
           ) : null}
 
-          {isLoggedIn ? (
+          {isMyPostsRowVisible ? (
             <TouchableOpacity
               style={[styles.button, styles.buttonFirst]}
               onPress={handleOpenMyPosts}
@@ -314,7 +321,7 @@ const InfoView: FC = () => {
           ) : null}
 
           <TouchableOpacity
-            style={[styles.button, !isLoggedIn && styles.buttonFirst]}
+            style={[styles.button, !isMyPostsRowVisible && styles.buttonFirst]}
             onPress={handleOpenNotificationSettings}
             activeOpacity={0.7}
             accessibilityRole='button'

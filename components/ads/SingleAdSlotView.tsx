@@ -12,6 +12,7 @@ import PretendardText from '@/components/PretendardText';
 import { Acg, AcgType } from '@/constants/DesignTokens';
 import SingleAdSlot from '@/model/ads/SingleAdSlot';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import { openSubscription } from '@/model/subscription/OpenSubscription';
 import { SUBSCRIPTION_AD_ENTRY_ENABLED } from '@/model/subscription/SubscriptionConstants';
 import SubscriptionEntryPoint from '@/model/subscription/SubscriptionEntryPoint';
@@ -48,6 +49,7 @@ const SingleAdSlotView: FC<Props> = ({ slot, enabled, style }) => {
   const l10n = app.getL10n();
   const isSubscriptionLinkVisible =
     SUBSCRIPTION_AD_ENTRY_ENABLED &&
+    !isOverseasEdition() &&
     subscriptionStore.isAvailable() &&
     !subscriptionStore.isSubscribed();
 

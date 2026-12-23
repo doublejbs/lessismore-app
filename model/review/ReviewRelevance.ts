@@ -1,6 +1,6 @@
 // 외부 후기 관련성 판정(공용) — 규칙의 단일 소스는 CampSite CS-3 `관련성 필터` 항목이다.
-// 네이버·유튜브 검색은 부분 매칭으로 무엇이든 돌려주므로 응답을 그대로 표시하면 무관 콘텐츠가 섞인다
-// (캐시 100건 실측: 유튜브 체감 무관 43.7%, 블로그 6.7%). 제목에 대상 토큰이 하나도 없는 항목은 버린다.
+// 유튜브 검색은 부분 매칭으로 무엇이든 돌려주므로 응답을 그대로 표시하면 무관 콘텐츠가 섞인다
+// (캐시 100건 실측: 체감 무관 43.7%). 제목에 대상 토큰이 하나도 없는 항목은 버린다.
 // 박지 상세(CS-3)와 장비 상세(GD-6)가 함께 쓴다 — 어떤 값을 필수 토큰으로 삼을지는 호출측이 정한다.
 
 // 1자 토큰은 아무 제목에나 걸려 필터가 무력해지므로 판정에서 뺀다.
@@ -30,6 +30,12 @@ const SIZE_AND_GENDER_TOKENS = new Set([
   '투엑스라지', // l10n-ignore: 후기 검색 매칭 토큰
   '단품', // l10n-ignore: 후기 검색 매칭 토큰
   '세트', // l10n-ignore: 후기 검색 매칭 토큰
+  'メンズ',
+  'ウィメンズ',
+  'ウイメンズ',
+  'レディース',
+  'ユニセックス',
+  '男女兼用',
 ]);
 
 // 카테고리·품목 명사. **필수 토큰 판정에서만 추가로 제외하고 검색어에는 그대로 남긴다** —
@@ -74,7 +80,93 @@ const CATEGORY_TOKENS = new Set([
   'parka',
   '장갑', // l10n-ignore: 후기 검색 매칭 토큰
   'gloves',
+  'ピロー',
+  '枕',
+  'テント',
+  'タープ',
+  'ザック',
+  'リュック',
+  'バックパック',
+  'シュラフ',
+  '寝袋',
+  'スリーピングバッグ',
+  'マット',
+  'スリーピングマット',
+  'パッド',
+  'ポーチ',
+  'チェア',
+  'ストーブ',
+  'バーナー',
+  'クッカー',
+  'ジャケット',
+  'パンツ',
+  'フーディ',
+  'フーディー',
+  'シャツ',
+  'ベスト',
+  'シューズ',
+  'ブーツ',
+  'パーカ',
+  'グローブ',
 ]);
+
+// 해외판(en·ja) 판정에서만 추가로 빼는 영문 품목·규격 낱말(GD-6). 해외판은 영문 이름이 판정의 주축이라
+// `Down Hugger 800 Sleeping Bag`의 `bag`처럼 흔한 낱말 하나로 다른 제품이 통과한다.
+// 한국어판 판정을 바꾸지 않으려고 위 공용 집합과 나눈다.
+const OVERSEAS_GENERIC_TOKENS = new Set([
+  'unisex',
+  'regular',
+  'long',
+  'short',
+  'wide',
+  'small',
+  'medium',
+  'large',
+  'sleeping',
+  'bag',
+  'bags',
+  'pack',
+  'quilt',
+  'tarp',
+  'pads',
+  'mattress',
+  'hoodie',
+  'shorts',
+  'trousers',
+  'shell',
+  'down',
+  'rain',
+  'trekking',
+  'hiking',
+  'pole',
+  'poles',
+  'boots',
+  'glove',
+  'socks',
+  'pot',
+  'mug',
+  'cup',
+  'bottle',
+  'light',
+  'headlamp',
+  'lantern',
+  'ultralight',
+  'with',
+  'and',
+  'for',
+  'the',
+]);
+
+// 숫자뿐이거나 번호·인원·용량 표기만 붙은 낱말(`800`·`#3`·`2p`·`55l`·`2型`·`2人用`). 다른 제품 제목에도 흔하다.
+// 이름이 이런 낱말뿐이면 이름 전체를 이어 붙인 토큰, 그것도 짧으면 제조사 토큰으로 물러난다(GD-6 폴백).
+const NUMERIC_TOKEN_PATTERN =
+  /^[#＃]?\d+(p|l|g|kg|oz|cm|mm|ml|person|型|号|人用|人|リットル)?$/;
+
+const isOverseasGenericToken = (token: string): boolean => {
+  return (
+    OVERSEAS_GENERIC_TOKENS.has(token) || NUMERIC_TOKEN_PATTERN.test(token)
+  );
+};
 
 // 표기 차이로 같은 대상이 탈락하는 것을 막기 위해 양쪽을 같은 형태로 만든다
 // (`AMG-TITANIUM`/`amg titanium`, `X.Mid`/`xmid`, `헬리녹스·체어원`).
@@ -82,7 +174,7 @@ const CATEGORY_TOKENS = new Set([
 // 일반 토큰 `mens`·`womens`와 같은 형태가 되어야 한다. 남겨 두면 성별 표기가 필수 토큰으로
 // 새어 나가 아무 제목에나 걸리고 필터가 무력해진다(카탈로그 실측 `men's` 7.6%·`women's` 6.7%).
 const normalizeToken = (value: string): string => {
-  return value.toLowerCase().replace(/[\s\-_·.'’]/g, '');
+  return value.toLowerCase().replace(/[\s\-_·・.'’®™]/g, '');
 };
 
 // 호출측 타입은 string이지만 Firestore 문서를 캐스팅으로 받는 경로가 있어 문자열이 아닌 값이 실제로 온다
@@ -154,15 +246,10 @@ export const buildRequiredTokens = (sources: string[]): string[] => {
   return Array.from(tokens);
 };
 
-// 장비 필수 토큰(GD-6) — 표시명·캐논컬명처럼 같은 대상의 여러 표기를 받아 **이름별로** 판단한다:
-// 낱말 토큰을 하나도 못 내는 이름은 그 이름의 전체 토큰으로 대신 채우고, 결과를 합집합으로 모은다.
-// 전체 토큰이 필요한 이유는 `렘`처럼 1자 고유 모델명이 길이 규칙에 걸려 버려지고 나머지가
-// 카테고리 명사뿐이기 때문이다 — 이어 붙이면 고유성이 되살아난다(`["필로우"]` → `["렘필로우"]`로
-// 블로그 통과 20건(대부분 타사)이 3건 전부 해당 제품으로 바뀌었다).
-// **이름별로 판단하는 이유**: 합집합이 빌 때만 폴백하면 한글 표시명이 토큰을 못 내도 영문
-// 캐논컬명의 로마자 토큰이 남아 폴백을 건너뛴다. 한국어 제목은 그 토큰에 걸리지 않아 후보가
-// 전량 탈락하고 후기 섹션이 사라진다(라이브 카탈로그 11건: `돔 3 텐트 매트`/`Dome 3 Tent Mat`).
-export const buildNameRequiredTokens = (names: string[]): string[] => {
+const collectNameRequiredTokens = (
+  names: string[],
+  isGenericToken: (token: string) => boolean
+): string[] => {
   const tokens = new Set<string>();
 
   for (const name of names) {
@@ -170,7 +257,9 @@ export const buildNameRequiredTokens = (names: string[]): string[] => {
       continue;
     }
 
-    const wordTokens = buildWordTokens(name);
+    const wordTokens = buildWordTokens(name).filter(
+      token => !isGenericToken(token)
+    );
 
     if (wordTokens.length > 0) {
       for (const token of wordTokens) {
@@ -190,6 +279,23 @@ export const buildNameRequiredTokens = (names: string[]): string[] => {
   }
 
   return Array.from(tokens);
+};
+
+// 장비 필수 토큰(GD-6) — 표시명·캐논컬명처럼 같은 대상의 여러 표기를 받아 **이름별로** 판단한다:
+// 낱말 토큰을 하나도 못 내는 이름은 그 이름의 전체 토큰으로 대신 채우고, 결과를 합집합으로 모은다.
+// 전체 토큰이 필요한 이유는 `렘`처럼 1자 고유 모델명이 길이 규칙에 걸려 버려지고 나머지가
+// 카테고리 명사뿐이기 때문이다 — 이어 붙이면 고유성이 되살아난다(`["필로우"]` → `["렘필로우"]`로
+// 통과 20건(대부분 타사)이 3건 전부 해당 제품으로 바뀌었다 — 이전 블로그 검색 실측).
+// **이름별로 판단하는 이유**: 합집합이 빌 때만 폴백하면 한글 표시명이 토큰을 못 내도 영문
+// 캐논컬명의 로마자 토큰이 남아 폴백을 건너뛴다. 한국어 제목은 그 토큰에 걸리지 않아 후보가
+// 전량 탈락하고 후기 섹션이 사라진다(라이브 카탈로그 11건: `돔 3 텐트 매트`/`Dome 3 Tent Mat`).
+export const buildNameRequiredTokens = (names: string[]): string[] => {
+  return collectNameRequiredTokens(names, () => false);
+};
+
+// 해외판(en·ja) 장비 필수 토큰(GD-6) — 규칙은 위와 같고 영문 품목·규격 낱말을 더 뺀다.
+export const buildOverseasNameRequiredTokens = (names: string[]): string[] => {
+  return collectNameRequiredTokens(names, isOverseasGenericToken);
 };
 
 // 필수 토큰 마지막 폴백(GD-6): 브랜드는 낱말로 쪼개지 않고 문자열 전체를 한 토큰으로 쓴다 —

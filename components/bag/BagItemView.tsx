@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import Bag from '@/model/bag/Bag';
 import BagItem from '@/model/bag/BagItem';
 import PretendardText from '@/components/PretendardText';
@@ -88,10 +89,10 @@ const BagItemView: FC<Props> = ({ bagItem, bag }) => {
   const cardWidth = windowWidth - AcgLayout.screenPadding * 2;
   /**
    * 기기에서 MapLibre로 렌더한 정적 썸네일(MAP-3). 마커는 이미지에 싣지 않고 앱 핀(SpotPinView)을
-   * 위에 얹는다.
+   * 위에 얹는다. 해외판은 지도를 두지 않아 요청하지 않는다(L10N-15) — 밴드 없는 카드에 여행지 이름만 메타 줄에 싣는다.
    */
   const mapImage = useStaticMapImage(
-    location
+    location && !isOverseasEdition()
       ? {
           latitude: location.latitude,
           longitude: location.longitude,
@@ -198,6 +199,9 @@ const BagItemView: FC<Props> = ({ bagItem, bag }) => {
    * 여행지명을 이 라벨에 실어, 밴드가 전하는 "어디"가 사라지지 않게 한다(BAG-1 접근성).
    */
   const locationName = bagItem.getLocationName();
+  // 해외판은 지도 밴드가 없어 여행지를 메타 줄 조각으로 보여준다(L10N-15). 길면 이 조각만 잘리게 맨 뒤에 둔다.
+  const locationMeta =
+    isOverseasEdition() && locationName ? ` · ${locationName}` : '';
   const cardAccessibilityLabel = `${bagItem.getName()}, ${date}, ${bagItem.getWeight()}kg${
     locationName ? `, ${locationName}` : ''
   }`;
@@ -277,6 +281,7 @@ const BagItemView: FC<Props> = ({ bagItem, bag }) => {
           percent: bagItem.getPackingPercent(),
         })
                 : ''}
+              {locationMeta}
             </PretendardText>
           </TouchableOpacity>
 

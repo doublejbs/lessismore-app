@@ -2,6 +2,7 @@ import { makeAutoObservable } from 'mobx';
 import { doc, onSnapshot } from 'firebase/firestore';
 import Firebase from '../firebase/Firebase';
 import LocalStorageManager from '../storage/LocalStorageManager';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 
 // config/announcement 문서 스키마 (DataModel DM-23).
 // 콘솔에서 수동으로만 쓰고 클라이언트는 읽기만 한다.
@@ -117,6 +118,11 @@ class AnnouncementManager {
 
   // 시트 표시 판정: active + message 존재 + 노출 기간 내 + 세션/하루로 닫지 않음 (AN-2/AN-4).
   public shouldShow(): boolean {
+    // 한국어 단일 문서라 해외판에서는 띄우지 않는다(L10N-15). 닫음 기록은 건드리지 않는다.
+    if (isOverseasEdition()) {
+      return false;
+    }
+
     const announcement = this.announcement;
 
     if (!announcement) {

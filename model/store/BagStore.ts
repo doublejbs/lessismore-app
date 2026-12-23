@@ -9,6 +9,7 @@ import {
   deleteField,
   doc,
   DocumentData,
+  DocumentReference,
   getDoc,
   getDocs,
   deleteDoc,
@@ -36,6 +37,9 @@ import { WeatherSnapshot } from '../weather/WeatherTypes';
 
 // Firestore `in` 쿼리 값 상한(30개). 초과분은 청크로 나눠 조회한다(DM-25).
 const IN_QUERY_CHUNK_SIZE = 30;
+
+// 여행 생성 배치 하나에 담는 장비 수 — 여행·사용자 문서 쓰기 2건을 더해도 Firestore 배치 한도(500) 안이다.
+const CREATE_GEAR_CHUNK_SIZE = 450;
 
 class BagStore {
   public constructor(private readonly firebase: Firebase) {}
@@ -634,8 +638,14 @@ class BagStore {
     }
 
     const now = new Date().toISOString();
-    const batch = writeBatch(this.getStore());
     const bagRef = doc(collection(this.getStore(), 'bag'));
+
+    // 한 배치에 못 담는 장비는 여행 문서보다 먼저 연결한다 — 중간에 실패해도 장비가 덜 연결된 여행이 남지 않는다.
+    const overflowRefs = existing
+      .slice(CREATE_GEAR_CHUNK_SIZE)
+      .map(gear => gear.ref);
+
+    const batch = writeBatch(this.getStore());
 
     batch.set(bagRef, {
       name,
@@ -650,7 +660,7 @@ class BagStore {
       userId,
     });
 
-    existing.forEach(gear => {
+    existing.slice(0, CREATE_GEAR_CHUNK_SIZE).forEach(gear => {
       batch.update(gear.ref, { bags: arrayUnion(bagRef.id) });
     });
 
@@ -658,13 +668,46 @@ class BagStore {
       bags: arrayUnion(bagRef.id),
     });
 
-    await batch.commit();
+    try {
+      await this.linkGearsToBag(overflowRefs, bagRef.id);
+      await batch.commit();
+    } catch (error) {
+      this.unlinkGearsFromBag(overflowRefs, bagRef.id);
+
+      throw error;
+    }
 
     void app
       .getNotificationManager()
       ?.scheduleBagReminders(bagRef.id, name, startDate, endDate);
 
     return { bagId: bagRef.id, gearIDs: existing.map(gear => gear.id) };
+  }
+
+  private async linkGearsToBag(gearRefs: DocumentReference[], bagId: string) {
+    for (
+      let index = 0;
+      index < gearRefs.length;
+      index += CREATE_GEAR_CHUNK_SIZE
+    ) {
+      const batch = writeBatch(this.getStore());
+
+      gearRefs.slice(index, index + CREATE_GEAR_CHUNK_SIZE).forEach(gearRef => {
+        batch.update(gearRef, { bags: arrayUnion(bagId) });
+      });
+
+      await batch.commit();
+    }
+  }
+
+  // 만들지 못한 여행 id를 장비에서 걷어낸다. 원래 오류를 바로 알리도록 기다리지 않는다.
+  // 배치로 묶지 않는다 — 그새 지워진 장비 하나 때문에 나머지까지 되돌리지 못하면 안 된다.
+  private unlinkGearsFromBag(gearRefs: DocumentReference[], bagId: string) {
+    gearRefs.forEach(gearRef => {
+      updateDoc(gearRef, { bags: arrayRemove(bagId) }).catch(error => {
+        console.warn('실패한 여행의 장비 연결 되돌리기 실패:', error); // l10n-ignore: 개발자 로그
+      });
+    });
   }
 
   // 여행별로 둘러보기 공유에서 빼거나 되돌린다(TX-6, DM-39 `bag.tripExchangeExcluded`).
@@ -1063,6 +1106,19 @@ class BagStore {
       transaction.update(ref, { location });
 
       return { coordinatesChanged, weather: previousWeather };
+    });
+  }
+
+  // 여행지 삭제(L10N-15). 좌표가 없어지면 날씨도 근거를 잃으므로 한 번의 쓰기로 함께 지운다(DST-6과 같은 원칙).
+  // `updateDoc`은 연결이 없으면 끝나지 않아 화면이 저장 중에 갇힌다 — 연결이 없으면 실패하는 트랜잭션으로 쓴다.
+  public async removeLocation(id: string) {
+    const ref = doc(this.getStore(), 'bag', id);
+
+    await runTransaction(this.getStore(), async transaction => {
+      transaction.update(ref, {
+        location: deleteField(),
+        weather: deleteField(),
+      });
     });
   }
 

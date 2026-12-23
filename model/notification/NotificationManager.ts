@@ -1,14 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import dayjs, { Dayjs } from 'dayjs';
-import { observable, runInAction } from 'mobx';
+import { observable, reaction, runInAction } from 'mobx';
 import { Platform } from 'react-native';
 import app from '../app/App';
 import { getAppVersionInfo } from '../app/AppVersionInfo';
+import { isOverseasEdition } from '../l10n/AppEdition';
 import PushTokenStore from '../store/PushTokenStore';
 import NotificationType from './NotificationType';
 import NotificationPermissionStatus from './NotificationPermissionStatus';
 import PushTokenPlatform from './PushTokenPlatform';
-import PushTokenRegistrar from './PushTokenRegistrar';
+import PushTokenRegistrar, { getPushTokenId } from './PushTokenRegistrar';
+import NoticeTopicSync, { resolveNoticeTopicTarget } from './NoticeTopicSync';
 import {
   absorbDelivered,
   EMPTY_REENGAGEMENT_STATE,
@@ -116,8 +118,6 @@ type ReengagementInput = {
 
 type ResponseRouteListener = (route: string) => void;
 
-const ALL_TOPIC = 'all';
-
 // expo-notifications 57 `IosAuthorizationStatus.PROVISIONAL`(build/NotificationPermissions.types.d.ts).
 // 모듈을 네이티브에서만 동적 로드하므로 enum을 import하지 않고 값을 둔다(NT-13).
 // 주의: 57.0.6 iOS 네이티브(ExpoNotificationsPermissionsRequester.swift)는 `.authorized`만 granted로 보고
@@ -184,6 +184,7 @@ class NotificationManager {
   // 시작 시 권한 요청(NT-1)이 시작돼 끝나기 전인지 — OS 대화상자가 떠 있을 수 있는 구간(APP-11).
   private readonly launchPermissionRequesting = observable.box(false);
   private pushTokenRegistrar: PushTokenRegistrar | null = null;
+  private noticeTopicSync: NoticeTopicSync | null = null;
 
   private constructor() {}
 
@@ -211,6 +212,19 @@ class NotificationManager {
     this.settingsReady = this.loadSettings();
 
     await this.settingsReady;
+
+    // 해외판은 주말 박지 리마인더(NT-8)와 박지 브리핑·커뮤니티 푸시(NT-11·NT-14)를 두지 않는다 —
+    // 언어가 바뀌면 예약을 바로 취소·재예약하고 토큰 문서의 수신 플래그도 다시 쓴다(L10N-15).
+    // 푸시 문구(토큰 locale)와 공지 토픽은 en↔ja 전환에도 바뀌므로 판이 아니라 언어를 본다(NT-5·NT-12).
+    // 매니저는 앱 수명과 같아 해제하지 않는다.
+    reaction(
+      () => app.getL10n().language,
+      () => {
+        this.requestReengagementSync();
+        void this.syncNoticeTopic();
+        void this.getPushTokenRegistrar()?.register();
+      }
+    );
 
     try {
       const notifications = this.getNotifications();
@@ -241,12 +255,14 @@ class NotificationManager {
 
       this.setupRemoteMessaging(notifications);
       this.getPushTokenRegistrar()?.start();
+      // 권한이 없어도 부른다 — 공지 토글을 끈 채 실패한 해제를 앱 시작에 다시 시도한다(NT-5).
+      void this.syncNoticeTopic();
 
       const current = await notifications.getPermissionsAsync();
 
       // 임시 허용도 예약·토픽·토큰 등록에는 허용으로 본다(NT-13) — 다시 요청하지 않는다.
       if (current.granted || this.isProvisional(current)) {
-        await this.handlePermissionGranted();
+        this.handlePermissionGranted();
 
         return;
       }
@@ -258,7 +274,7 @@ class NotificationManager {
       );
 
       if (provisionalGranted) {
-        await this.handlePermissionGranted();
+        this.handlePermissionGranted();
       }
     } catch (error) {
       console.warn('NotificationManager 초기화 실패', error); // l10n-ignore: console 개발자 로그
@@ -314,12 +330,10 @@ class NotificationManager {
     );
   }
 
-  // 권한이 허용된 상태에서 할 후속 처리 — 공지 토픽 구독(설정 ON) + 재방문 리마인더 동기화(NT-5·NT-9).
-  private async handlePermissionGranted() {
-    if (this.settings.notice) {
-      await this.subscribeTopic(ALL_TOPIC);
-    }
-
+  // 권한이 허용된 상태에서 할 후속 처리 — 공지 토픽 동기화 + 재방문 리마인더 동기화(NT-5·NT-9).
+  private handlePermissionGranted() {
+    // 오프라인이면 오래 걸릴 수 있어 기다리지 않는다.
+    void this.syncNoticeTopic();
     this.requestReengagementSync();
     // 로그인 상태면 이 기기 토큰을 서버에 등록한다(NT-12 ①). 비로그인은 등록기가 건너뛴다.
     void this.getPushTokenRegistrar()?.register();
@@ -383,7 +397,7 @@ class NotificationManager {
     const granted = await this.requestPermission();
 
     if (granted) {
-      await this.handlePermissionGranted();
+      this.handlePermissionGranted();
 
       return NotificationPermissionStatus.Granted;
     }
@@ -447,6 +461,13 @@ class NotificationManager {
     this.messagingUnsubscribers.push(
       messaging.onMessage(message => {
         void this.presentForegroundMessage(notifications, message);
+      })
+    );
+
+    // 토픽 구독은 토큰에 묶인다 — 토큰이 바뀌면 다시 맞춘다(NT-5). 비로그인도 받으므로 등록기와 따로 듣는다.
+    this.messagingUnsubscribers.push(
+      messaging.onTokenRefresh(() => {
+        void this.syncNoticeTopic();
       })
     );
 
@@ -743,7 +764,7 @@ class NotificationManager {
 
     await this.saveSettings();
 
-    // 토큰 문서의 communityEnabled가 이 토글을 미러한다(NT-12·NT-14).
+    // 토큰 문서의 communityEnabled·tripCommentEnabled가 이 토글을 미러한다(NT-12·NT-14).
     await this.getPushTokenRegistrar()?.register();
   }
 
@@ -770,7 +791,9 @@ class NotificationManager {
   }
 
   // 포그라운드 복귀 시 하루 1회 상한으로 재확인한다(NT-12 ④). 웹은 no-op.
+  // 실패했던 공지 토픽 동기화도 여기서 다시 시도한다(NT-5) — 이미 맞으면 네트워크 호출이 없다.
   public recheckPushTokenOnForeground(): void {
+    void this.syncNoticeTopic();
     void this.getPushTokenRegistrar()?.registerOnForeground();
   }
 
@@ -817,9 +840,19 @@ class NotificationManager {
 
         await this.settingsReady;
 
-        return this.settings.reengage;
+        // 해외판은 저장된 토글과 무관하게 받지 않는다(L10N-15, DM-34).
+        return this.settings.reengage && !isOverseasEdition();
       },
       isCommunityToggleOn: async () => {
+        if (!this.settingsReady) {
+          void this.initialize();
+        }
+
+        await this.settingsReady;
+
+        return this.settings.community && !isOverseasEdition();
+      },
+      isTripCommentToggleOn: async () => {
         if (!this.settingsReady) {
           void this.initialize();
         }
@@ -891,7 +924,7 @@ class NotificationManager {
     await this.settingsReady;
 
     const now = Date.now();
-    const state = absorbDelivered(await this.loadReengagementState(), now);
+    let state = absorbDelivered(await this.loadReengagementState(), now);
 
     if (!(await this.canScheduleReengagement())) {
       await this.cancelReengagementReminders();
@@ -904,6 +937,17 @@ class NotificationManager {
       return;
     }
 
+    const isOverseas = isOverseasEdition();
+
+    // 해외판은 NT-8을 예약하지 않는다(L10N-15). 배낭 조회가 실패해도 이미 잡힌 예약은 지금 지운다 —
+    // 상태에서도 비워야 울리지 않은 예약을 받은 것으로 세지 않는다.
+    if (isOverseas) {
+      await this.cancelWeekendReminders();
+
+      state = { ...state, weekendFireAts: [] };
+      await this.saveReengagementState(state);
+    }
+
     const input = await this.fetchReengagementInput();
 
     // 조회 실패(오프라인 등)는 빈 목록과 다르다 — 기존 예약을 그대로 두고 다음 동기화로 미룬다.
@@ -911,12 +955,13 @@ class NotificationManager {
       return;
     }
 
-    const plan = planReengagement(
+    const basePlan = planReengagement(
       input.trips,
       state,
       now,
       input.hasBriefingTarget
     );
+    const plan = isOverseas ? { ...basePlan, weekendFireAts: [] } : basePlan;
 
     await this.applyReengagementPlan(plan);
     await this.saveReengagementState({
@@ -1061,7 +1106,10 @@ class NotificationManager {
 
   private async cancelReengagementReminders(): Promise<void> {
     await this.cancelLocal(NEXT_TRIP_IDENTIFIER);
+    await this.cancelWeekendReminders();
+  }
 
+  private async cancelWeekendReminders(): Promise<void> {
     for (const identifier of WEEKEND_IDENTIFIERS) {
       await this.cancelLocal(identifier);
     }
@@ -1169,11 +1217,45 @@ class NotificationManager {
 
     await this.saveSettings();
 
-    if (value) {
-      await this.subscribeTopic(ALL_TOPIC);
-    } else {
-      await this.unsubscribeTopic(ALL_TOPIC);
+    await this.syncNoticeTopic();
+  }
+
+  // 공지 토픽을 현재 언어·토글에 맞춘다(NT-5·NT-6). 이미 맞으면 네트워크 호출이 없다.
+  private syncNoticeTopic(): Promise<void> {
+    if (!this.enabled) {
+      return Promise.resolve();
     }
+
+    if (!this.noticeTopicSync) {
+      this.noticeTopicSync = NoticeTopicSync.from({
+        resolveTarget: async () => {
+          // 설정 로드 전에는 토글 값을 모른다 — 초기화가 끝나면 다시 요청된다.
+          if (!this.settingsReady) {
+            return null;
+          }
+
+          await this.settingsReady;
+
+          // 권한이 없으면 구독하지 않는다. 해제(토글 OFF)는 권한과 무관하게 한다.
+          if (
+            this.settings.notice &&
+            !this.isGrantedStatus(await this.getPermissionStatus())
+          ) {
+            return null;
+          }
+
+          return resolveNoticeTopicTarget(
+            app.getL10n().language,
+            this.settings.notice
+          );
+        },
+        getMessaging: () => this.getMessaging(),
+        getTokenId: getPushTokenId,
+        storage: AsyncStorage,
+      });
+    }
+
+    return this.noticeTopicSync.sync();
   }
 
   private async rescheduleBagReminders(): Promise<void> {
@@ -1245,42 +1327,6 @@ class NotificationManager {
       );
     } catch (error) {
       console.warn('NotificationManager 설정 저장 실패', error); // l10n-ignore: console 개발자 로그
-    }
-  }
-
-  public async subscribeTopic(topic: string): Promise<void> {
-    if (!this.enabled) {
-      return;
-    }
-
-    try {
-      const messaging = this.getMessaging();
-
-      if (!messaging) {
-        return;
-      }
-
-      await messaging.subscribeToTopic(topic);
-    } catch (error) {
-      console.warn('NotificationManager 토픽 구독 실패', error); // l10n-ignore: console 개발자 로그
-    }
-  }
-
-  public async unsubscribeTopic(topic: string): Promise<void> {
-    if (!this.enabled) {
-      return;
-    }
-
-    try {
-      const messaging = this.getMessaging();
-
-      if (!messaging) {
-        return;
-      }
-
-      await messaging.unsubscribeFromTopic(topic);
-    } catch (error) {
-      console.warn('NotificationManager 토픽 구독 해제 실패', error); // l10n-ignore: console 개발자 로그
     }
   }
 

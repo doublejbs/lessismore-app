@@ -12,6 +12,7 @@ import {
   Radius,
 } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 
 interface Props {
   bagDetail: BagDetail;
@@ -35,8 +36,10 @@ const BagDetailGroupView: FC<Props> = ({ bagDetail }) => {
   }
 
   const l10n = app.getL10n();
-  const routeCount = group.getRouteCount();
-  const pointCount = group.getPointCount();
+  // 해외판은 그룹 지도·코스·포인트를 그리지 않는다(L10N-15) — 멤버 수와 일행 배낭만 남긴다.
+  const isOverseas = isOverseasEdition();
+  const routeCount = isOverseas ? 0 : group.getRouteCount();
+  const pointCount = isOverseas ? 0 : group.getPointCount();
   // 0인 조각은 뺀다 — 멤버는 최소 1명(본인)이라 항상 남는다.
   const metaParts = [
     l10n.t('bag.group.members', { count: group.getMemberCount() }),
@@ -95,22 +98,24 @@ const BagDetailGroupView: FC<Props> = ({ bagDetail }) => {
           <Ionicons name='chevron-forward' size={16} color={Acg.ink} />
         </TouchableOpacity>
         <View style={styles.pills}>
-          <TouchableOpacity
-            style={styles.pill}
-            onPress={handlePressMap}
-            activeOpacity={0.7}
-            accessibilityRole='button'
-            accessibilityLabel={openMapLabel}
-          >
-            <Ionicons name='map-outline' size={16} color={Acg.ink} />
-            <PretendardText
-              style={styles.pillLabel}
-              weight='semibold'
-              numberOfLines={1}
+          {isOverseas ? null : (
+            <TouchableOpacity
+              style={styles.pill}
+              onPress={handlePressMap}
+              activeOpacity={0.7}
+              accessibilityRole='button'
+              accessibilityLabel={openMapLabel}
             >
-              {openMapLabel}
-            </PretendardText>
-          </TouchableOpacity>
+              <Ionicons name='map-outline' size={16} color={Acg.ink} />
+              <PretendardText
+                style={styles.pillLabel}
+                weight='semibold'
+                numberOfLines={1}
+              >
+                {openMapLabel}
+              </PretendardText>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.pill}
             onPress={handlePressBags}

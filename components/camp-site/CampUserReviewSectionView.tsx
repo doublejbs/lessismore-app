@@ -48,7 +48,7 @@ const CampUserReviewSectionView: FC<Props> = ({ campSiteDetail }) => {
 
   return (
     <View style={styles.section}>
-      {/* 아래 `블로그·영상`과 나란한 제목을 둔다(2026-08-03 리뷰) — 한쪽에만 제목이 있으면
+      {/* 아래 외부 후기 섹션과 나란한 제목을 둔다(2026-08-03 리뷰) — 한쪽에만 제목이 있으면
           위 섹션이 제목 없는 덩어리로 뜬다. 탭 이름(`후기`)과 겹치지 않게 `이용자 후기`로 쓴다. */}
       <PretendardText style={styles.sectionTitle} weight='semibold'>
         {l10n.t('campSite.review.user')}
@@ -112,7 +112,7 @@ const CampUserReviewSectionView: FC<Props> = ({ campSiteDetail }) => {
         </View>
       ) : null}
 
-      {/* 아래 `블로그·영상`과의 경계. 후기가 하나라도 있으면 마지막 후기 카드의 하단선이
+      {/* 아래 외부 후기 섹션과의 경계. 후기가 하나라도 있으면 마지막 후기 카드의 하단선이
           이미 섹션을 닫으므로 그리지 않는다 — 겹치면 하드라인이 두 줄로 보인다(2026-08-03 리뷰). */}
       {isEmpty ? <View style={styles.divider} /> : null}
     </View>

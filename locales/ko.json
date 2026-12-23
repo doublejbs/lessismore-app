@@ -184,6 +184,7 @@
     "useless": "사용 여부 기록 알림",
     "reengage": "여행 추천 알림",
     "community": "커뮤니티 알림",
+    "comments": "댓글 알림",
     "notice": "공지 알림",
     "reminder": {
       "packingTitle": "{{name}} 여행 하루 전!",
@@ -411,6 +412,23 @@
     "add": "담기"
   },
   "bagDestination": {
+    "overseas": {
+      "searchPlaceholder": "산, 국립공원, 트레일, 마을",
+      "search": "여행지 이름 검색",
+      "idle": "이름으로 여행지를 찾아보세요",
+      "idleHint": "고른 곳의 여행 기간 날씨를 함께 보여 드려요",
+      "empty": "검색 결과가 없어요",
+      "emptyHint": "철자를 확인하거나 가까운 산·마을 이름으로 찾아보세요",
+      "failed": "여행지를 검색하지 못했어요",
+      "failedHint": "인터넷 연결을 확인하고 다시 시도해 주세요",
+      "current": "현재 여행지",
+      "resultLabel": "{{name}}, {{region}}",
+      "remove": "여행지 삭제",
+      "removeTitle": "여행지를 삭제할까요?",
+      "removeMessage": "여행지의 날씨 정보도 함께 사라져요.",
+      "removeFailed": "여행지를 삭제하지 못했어요. 다시 시도해 주세요.",
+      "attributionLabel": "OpenStreetMap 저작권 정보 열기"
+    },
     "weekdays": [
       "일",
       "월",
@@ -533,6 +551,42 @@
     "memoPlaceholder": "상태, 구매일, 가격 등 자유롭게 적어 주세요",
     "memoSaveFailed": "메모를 저장하지 못했어요"
   },
+  "gearImport": {
+    "title": "LighterPack에서 가져오기",
+    "link": {
+      "guide": "LighterPack에서 Share를 눌러 링크를 복사한 뒤 여기에 붙여 넣어 주세요.",
+      "label": "LighterPack 공유 링크",
+      "load": "목록 불러오기",
+      "loading": "불러오는 중…",
+      "invalid": "LighterPack 공유 링크가 아니에요. 링크를 다시 확인해 주세요.",
+      "notFound": "목록을 찾을 수 없어요. 링크가 맞는지 확인해 주세요.",
+      "network": "목록을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+      "empty": "이 목록에는 가져올 항목이 없어요."
+    },
+    "trip": {
+      "toggle": "이 목록으로 여행도 만들기",
+      "name": "여행 이름",
+      "dateHint": "날짜는 다가오는 주말 1박으로 만들어요. 나중에 바꿀 수 있어요."
+    },
+    "selectAll": "전체 선택",
+    "deselectAll": "전체 해제",
+    "uncategorized": "분류 없음",
+    "worn": "착용",
+    "consumable": "소모품",
+    "existing": "이미 있음",
+    "selectedCount_other": "{{count}}개 선택",
+    "save_other": "{{count}}개 가져오기",
+    "saving": "가져오는 중…",
+    "pendingNotice": "앞선 저장이 아직 끝나지 않아 목록을 바꿀 수 없어요. 연결을 확인하고 다시 눌러 주세요.",
+    "saveError": {
+      "offline": "인터넷에 연결한 뒤 다시 시도해 주세요.",
+      "gear": "장비를 모두 저장하지 못했어요. 다시 시도해 주세요. 이미 저장된 장비는 중복되지 않아요.",
+      "trip": "장비는 창고에 저장했지만 여행을 만들지 못했어요. 다시 누르면 여행만 만들어요."
+    },
+    "done_other": "장비 {{count}}개를 창고에 담았어요.",
+    "doneWithTrip_other": "장비 {{count}}개로 여행을 만들었어요.",
+    "doneAllExisting": "모두 이미 창고에 있는 장비예요."
+  },
   "gearDetail": {
     "memo": "메모",
     "memoEmpty": "상태, 구매일, 가격 등을 적어 둘 수 있어요",
@@ -560,7 +614,7 @@
     "usageInputHint": "사용 여부를 입력할 수 있어요",
     "declutterWithWeight": "최근 3번의 여행에서 쓰지 않았어요 — 배낭에서 빼면 −{{weight}}g",
     "declutterWithoutWeight": "최근 3번의 여행에서 쓰지 않았어요",
-    "blogReviews": "블로그·유튜브 후기",
+    "externalReviews": "유튜브·구글 후기",
     "officialLinks": "공식 링크",
     "moreReviews": "더 많은 의견 보기",
     "firstReview": "첫번째 리뷰 남기기",
@@ -832,7 +886,7 @@
       "facilityStore": "매점"
     },
     "review": {
-      "external": "블로그·영상",
+      "external": "유튜브·구글 후기",
       "user": "이용자 후기",
       "count_other": "후기 {{count}}개",
       "first": "첫 후기를 남겨보세요",
@@ -1035,7 +1089,9 @@
       "search": "검색으로 추가",
       "searchSubtitle": "카탈로그에서 찾아 담아요",
       "custom": "직접 입력",
-      "customSubtitle": "제품 정보를 직접 입력해요"
+      "customSubtitle": "제품 정보를 직접 입력해요",
+      "import": "LighterPack에서 가져오기",
+      "importSubtitle": "공유 링크로 한 번에 담기"
     },
     "announcement": {
       "close": "공지 닫기",
@@ -1056,7 +1112,7 @@
     },
     "review": {
       "videoAccessibility": "후기 영상: {{title}}",
-      "accessibility": "후기: {{title}}"
+      "googleMore": "Google에서 후기 더 보기"
     },
     "sharedBag": {
       "notShared": "공유가 해제된 배낭이에요"
@@ -1699,6 +1755,7 @@
       "subtitle": "여행지를 정하면 그 기간 날씨를 함께 보여 드려요",
       "placeholder": "여행지를 골라 주세요",
       "placeholderMeta": "박지 검색 · 지도에서 고르기",
+      "placeholderMetaOverseas": "이름으로 검색",
       "campSite": "박지",
       "freeLocation": "직접 고른 위치",
       "pick": "여행지 고르기",

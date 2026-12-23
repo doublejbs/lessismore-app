@@ -6,11 +6,8 @@ import BagItem from '../bag/BagItem';
 import reviewSearchService from '../review/ReviewSearchService';
 import { buildRequiredTokens } from '../review/ReviewRelevance';
 import { CampSpot } from './CampSpotTypes';
-import {
-  BlogReview,
-  ReviewCache,
-  VideoReview,
-} from '../review/ReviewTypes';
+import { ReviewCache, VideoReview } from '../review/ReviewTypes';
+import AppLanguage from '../l10n/AppLanguage';
 import { CampReview, CampReviewSummary } from '../camp-review/CampReviewTypes';
 import { BagLocation } from '../bag-destination/BagLocation';
 import { saveBagDestination } from '../bag-destination/BagDestinationSave';
@@ -39,7 +36,8 @@ class CampSiteDetailDispatcher {
   // 때문이다 — 큐레이션 276건에 `감악산` 3곳(경기 파주·강원 원주 등)이 있어 이름만 검색하면
   // 다른 지역 박지의 후기가 올라온다. city는 백필 이전 문서에 없을 수 있어(DM-17) 시·도(region)로,
   // 둘 다 없으면 박지명만으로 물러난다.
-  private buildReviewQuery(spot: CampSpot): string {
+  // 유튜브와 구글이 같은 검색어를 쓴다(CS-3, 2026-12-23).
+  public buildReviewQuery(spot: CampSpot): string {
     const area = (spot.city || spot.region || '').trim();
 
     const reviewType = '백패킹'; // l10n-ignore: 후기 검색 관련성 토큰
@@ -49,21 +47,14 @@ class CampSiteDetailDispatcher {
       .join(' ');
   }
 
-  // 박지 후기(CS-3): 네이버 블로그 후보 중 관련성 필터를 통과한 상위 5건. 실패·키 미설정이면 null.
-  // 필수 토큰은 박지명만 유지한다 — 지역을 넣으면 제목에 지역만 있는 무관한 글
-  // (`강원도 백패킹 명소`)이 통과한다.
-  public async getReviews(spot: CampSpot): Promise<BlogReview[] | null> {
-    return reviewSearchService.getBlogReviews({
-      query: this.buildReviewQuery(spot),
-      requiredTokens: buildRequiredTokens([spot.name]),
-    });
-  }
-
   // 박지 후기 영상(CS-3): 유튜브 후보 중 관련성 필터를 통과한 상위 4건. 실패·키 미설정이면 null.
+  // 필수 토큰은 박지명만 유지한다 — 지역을 넣으면 제목에 지역만 있는 무관한 글
+  // (`강원도 백패킹 명소`)이 통과한다. 박지 상세는 한국어판에만 있어 언어는 ko로 고정한다(L10N-15).
   public async getVideos(spot: CampSpot): Promise<VideoReview[] | null> {
     return reviewSearchService.getVideoReviews({
       query: this.buildReviewQuery(spot),
       requiredTokens: buildRequiredTokens([spot.name]),
+      language: AppLanguage.Korean,
     });
   }
 

@@ -1,4 +1,4 @@
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Platform, View, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { AcgType, Color, Radius } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 
 // GE-8: 장비 추가 진입 시트 — 배낭 추가 시트(BAG-2, bag-add-options)와 동일한 네이티브 formSheet.
-// 검색으로 추가 / 직접 입력 두 갈래. 배낭 편집에서 진입하면 bagId를 넘겨 해당 배낭 컨텍스트로 이어간다.
+// 검색으로 추가 / 직접 입력 두 갈래에, 창고 컨텍스트에서는 LighterPack 가져오기(GE-10)를 더한다. 배낭 편집에서 진입하면 bagId를 넘겨 해당 배낭 컨텍스트로 이어간다.
 // 항목 선택 시 탭으로 돌아가지 않고 다음 화면으로 바로 replace(중간 탭 리로드 노출 방지).
 const GearAddOptionsScreen = () => {
   const router = useRouter();
@@ -21,6 +21,22 @@ const GearAddOptionsScreen = () => {
     } else {
       router.replace(bagId ? `/custom/bag-gear/${bagId}` : '/custom');
     }
+  };
+
+  // GE-10: 창고 컨텍스트에서만 보인다. 웹은 LighterPack 응답에 CORS 허용이 없어 숨긴다.
+  const isImportVisible = !bagId && Platform.OS !== 'web';
+
+  const handlePressImport = () => {
+    app.getAnalyticsManager()?.logClick('gear_import_open');
+
+    if (!app.getFirebase().isLoggedIn()) {
+      router.back();
+      app.getLogInAlertManager()?.show();
+
+      return;
+    }
+
+    router.replace('/gear-import');
   };
 
   return (
@@ -79,6 +95,41 @@ const GearAddOptionsScreen = () => {
         </View>
         <Ionicons name='chevron-forward' size={18} color={Color.iconMuted} />
       </TouchableOpacity>
+
+      {isImportVisible ? (
+        <>
+          <View style={styles.divider} />
+
+          <TouchableOpacity
+            style={styles.row}
+            onPress={handlePressImport}
+            activeOpacity={0.7}
+            accessibilityRole='button'
+            accessibilityLabel={app.getL10n().t('app.gearAdd.import')}
+          >
+            <View style={styles.iconTile}>
+              <Ionicons
+                name='download-outline'
+                size={20}
+                color={Color.textPrimary}
+              />
+            </View>
+            <View style={styles.rowTextWrap}>
+              <PretendardText style={styles.rowTitle} weight='semibold'>
+                {app.getL10n().t('app.gearAdd.import')}
+              </PretendardText>
+              <PretendardText style={styles.rowSubtitle}>
+                {app.getL10n().t('app.gearAdd.importSubtitle')}
+              </PretendardText>
+            </View>
+            <Ionicons
+              name='chevron-forward'
+              size={18}
+              color={Color.iconMuted}
+            />
+          </TouchableOpacity>
+        </>
+      ) : null}
     </View>
   );
 };

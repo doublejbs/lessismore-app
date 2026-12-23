@@ -11,6 +11,7 @@ import { observer } from 'mobx-react-lite';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import PretendardText from '@/components/PretendardText';
 import {
   Acg,
@@ -76,8 +77,11 @@ const BagActivityDetailView: FC<Props> = ({ bagActivity }) => {
       ),
     [details]
   );
+  // 해외판은 3D 리플레이 화면이 없다(L10N-15).
   const canOpenReplay =
-    CAN_OPEN_REPLAY && replayCoordinates.length >= ROUTE_REPLAY_MIN_COORDINATES;
+    !isOverseasEdition() &&
+    CAN_OPEN_REPLAY &&
+    replayCoordinates.length >= ROUTE_REPLAY_MIN_COORDINATES;
 
   // 3D 리플레이 열기(RR-1). 오프라인이면 열지 않고 알린다 — 웹뷰가 타일을 서버에서 받는다.
   const handleOpenReplay = () => {

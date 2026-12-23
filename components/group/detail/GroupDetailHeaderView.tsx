@@ -11,6 +11,7 @@ import { createMapLibreViewLoader } from '@/components/map/MapLibreViewLoader';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import { getPhaseLabel } from '@/model/bag/TripPhaseHelper';
 import GroupDetail from '@/model/group-detail/GroupDetail';
 import { getGroupContentBounds } from '@/model/group-detail/GroupDetailMapBand';
@@ -59,12 +60,15 @@ interface Props {
  *
  * **개수 줄**(`코스 N · 포인트 N ›`)은 빈 밴드가 서는 빈 그룹에서는 그리지 않는다(빈 밴드가 같은
  * 말을 한다). 웹은 밴드가 없어 개수 줄이 유일한 입구라 빈 그룹이어도 그린다.
+ *
+ * **해외판**(L10N-15)은 지도 밴드·개수 줄을 그리지 않고, 여행지는 이름만 적는다(박지 상세로 가지 않는다).
  */
 const GroupDetailHeaderView: FC<Props> = ({ detail, routeList, pointList }) => {
   const router = useRouter();
   const l10n = app.getL10n();
   const group = detail.getGroup();
   const campSpot = detail.getCampSpot();
+  const isOverseas = isOverseasEdition();
 
   if (!group) {
     return null;
@@ -98,7 +102,7 @@ const GroupDetailHeaderView: FC<Props> = ({ detail, routeList, pointList }) => {
   const showsEmptyBand = !IS_WEB && isContentLoaded && !hasContent && !activeSpot;
 
   const renderBand = () => {
-    if (IS_WEB || !isContentLoaded) {
+    if (isOverseas || IS_WEB || !isContentLoaded) {
       return null;
     }
 
@@ -138,7 +142,7 @@ const GroupDetailHeaderView: FC<Props> = ({ detail, routeList, pointList }) => {
    * 이미지라(URL을 못 만들면 아예 없다) 이 줄이 없으면 그룹 지도로 갈 길이 사라진다.
    */
   const renderCount = () => {
-    if (!isContentLoaded || showsEmptyBand) {
+    if (isOverseas || !isContentLoaded || showsEmptyBand) {
       return null;
     }
 
@@ -168,7 +172,7 @@ const GroupDetailHeaderView: FC<Props> = ({ detail, routeList, pointList }) => {
     );
 
     // 등록 박지면 기존 박지 상세 시트로 보낸다(CS-3). 자유 위치는 갈 곳이 없다.
-    if (!campSpot) {
+    if (!campSpot || isOverseas) {
       return <View style={styles.destinationRow}>{body}</View>;
     }
 

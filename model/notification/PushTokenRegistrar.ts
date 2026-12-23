@@ -24,10 +24,12 @@ type PushTokenRegistrarDependencies = {
   getMessaging: () => PushTokenMessaging | null;
   // OS 알림 권한 허용 여부(조회만 — 이 등록 때문에 권한을 요청하지 않는다).
   isPermissionGranted: () => Promise<boolean>;
-  // `여행 추천 알림` 토글(NT-6) 값. 설정 로드가 끝난 값을 돌려줘야 한다.
+  // `여행 추천 알림` 토글(NT-6) 값(해외판은 항상 false, L10N-15). 설정 로드가 끝난 값을 돌려줘야 한다.
   isBriefingToggleOn: () => Promise<boolean>;
-  // `커뮤니티 알림` 토글(NT-6·NT-14) 값. 설정 로드가 끝난 값을 돌려줘야 한다.
+  // `커뮤니티 알림` 토글(NT-6·NT-14) 값(해외판은 항상 false, L10N-15). 설정 로드가 끝난 값을 돌려줘야 한다.
   isCommunityToggleOn: () => Promise<boolean>;
+  // 같은 토글의 언어와 무관한 값 — 둘러보기 여행 댓글(TX-13)은 해외판에서도 받는다.
+  isTripCommentToggleOn: () => Promise<boolean>;
   getLocale: () => string | null;
   getAppVersion: () => string | null;
 };
@@ -41,12 +43,19 @@ type StoredRegistration = {
   briefingEnabled?: boolean;
   // 마지막으로 쓴 communityEnabled. briefingEnabled와 같은 규칙(NT-14).
   communityEnabled?: boolean;
+  // 마지막으로 쓴 tripCommentEnabled·locale. 없으면(이 필드 이전 등록분) 달라진 것으로 보고 다시 쓴다.
+  tripCommentEnabled?: boolean;
+  locale?: string;
 };
 
-// 토큰 문서에 미러하는 수신 가능 플래그(DM-34) — 각 토글 ON ∧ OS 권한 허용.
-type PushTokenFlags = {
+// 토큰 문서에 미러하는 등록 상태(DM-34). 하나라도 바뀌면 상한·중복 묶음을 건너뛰고 바로 쓴다.
+// briefing·community는 토글 ON ∧ OS 권한 허용 ∧ 한국어판, tripComment는 언어와 무관(L10N-15).
+type PushTokenState = {
   briefingEnabled: boolean;
   communityEnabled: boolean;
+  tripCommentEnabled: boolean;
+  // 서버가 푸시 문구를 고르는 언어.
+  locale: string | null;
 };
 
 const REGISTRATION_STORAGE_KEY = 'notification-push-token-registration';
@@ -90,6 +99,10 @@ const parseStoredRegistration = (raw: unknown): StoredRegistration | null => {
     ...(typeof value.communityEnabled === 'boolean'
       ? { communityEnabled: value.communityEnabled }
       : {}),
+    ...(typeof value.tripCommentEnabled === 'boolean'
+      ? { tripCommentEnabled: value.tripCommentEnabled }
+      : {}),
+    ...(typeof value.locale === 'string' ? { locale: value.locale } : {}),
   };
 };
 
@@ -151,8 +164,8 @@ class PushTokenRegistrar {
         stored.userId === this.dependencies.login.getUserId() &&
         Date.now() - stored.registeredAt < FOREGROUND_RECHECK_INTERVAL_MS;
 
-      // 권한·토글이 바뀌어 briefingEnabled·communityEnabled가 달라졌으면 하루 상한을 건너뛰고 바로 쓴다.
-      if (isRecent && !(await this.isFlagsChanged(stored))) {
+      // 권한·토글·언어가 바뀌어 등록 상태가 달라졌으면 하루 상한을 건너뛰고 바로 쓴다.
+      if (isRecent && !(await this.isStateChanged(stored))) {
         return;
       }
 
@@ -210,7 +223,7 @@ class PushTokenRegistrar {
     const stored = await this.loadRegistration();
     const hasRegistration = stored !== null && stored.userId === userId;
 
-    // 권한이 없으면 새로 등록하지 않는다. 이미 등록된 기기면 briefingEnabled·communityEnabled=false로 갱신한다(문서는 남긴다).
+    // 권한이 없으면 새로 등록하지 않는다. 이미 등록된 기기면 수신 플래그를 모두 false로 갱신한다(문서는 남긴다).
     if (!permissionGranted && !hasRegistration) {
       return;
     }
@@ -222,15 +235,15 @@ class PushTokenRegistrar {
     }
 
     const tokenId = getPushTokenId(token);
-    const flags = await this.resolveFlags(permissionGranted);
-    const record = this.buildRecord(token, flags);
+    const state = await this.resolveState(permissionGranted);
+    const record = this.buildRecord(token, state);
     const writeKey = JSON.stringify([userId, tokenId, record]);
     const now = Date.now();
-    const isFlagsChanged =
-      hasRegistration && this.isFlagsDifferent(stored, flags);
+    const isStateChanged =
+      hasRegistration && this.isStateDifferent(stored, state);
 
     if (
-      !isFlagsChanged &&
+      !isStateChanged &&
       this.lastWrite &&
       this.lastWrite.key === writeKey &&
       now - this.lastWrite.at < SAME_WRITE_DEDUPE_MS
@@ -250,7 +263,10 @@ class PushTokenRegistrar {
       userId,
       tokenId,
       registeredAt: now,
-      ...flags,
+      briefingEnabled: state.briefingEnabled,
+      communityEnabled: state.communityEnabled,
+      tripCommentEnabled: state.tripCommentEnabled,
+      ...(state.locale ? { locale: state.locale } : {}),
     });
   }
 
@@ -311,50 +327,63 @@ class PushTokenRegistrar {
     return token ? getPushTokenId(token) : null;
   }
 
-  // 권한이 없으면 토글과 무관하게 모두 false(NT-12).
-  private async resolveFlags(
+  // 권한이 없으면 토글과 무관하게 수신 플래그는 모두 false(NT-12). locale은 그대로 쓴다.
+  private async resolveState(
     permissionGranted: boolean
-  ): Promise<PushTokenFlags> {
+  ): Promise<PushTokenState> {
     if (!permissionGranted) {
-      return { briefingEnabled: false, communityEnabled: false };
+      return {
+        briefingEnabled: false,
+        communityEnabled: false,
+        tripCommentEnabled: false,
+        locale: this.dependencies.getLocale(),
+      };
     }
 
     const briefingEnabled = await this.dependencies.isBriefingToggleOn();
     const communityEnabled = await this.dependencies.isCommunityToggleOn();
+    const tripCommentEnabled = await this.dependencies.isTripCommentToggleOn();
 
-    return { briefingEnabled, communityEnabled };
+    return {
+      briefingEnabled,
+      communityEnabled,
+      tripCommentEnabled,
+      locale: this.dependencies.getLocale(),
+    };
   }
 
   // 기록에 값이 없으면(이 필드 이전 등록분) 달라진 것으로 본다 — 한 번 써서 필드를 채운다.
-  private isFlagsDifferent(
+  private isStateDifferent(
     stored: StoredRegistration,
-    flags: PushTokenFlags
+    state: PushTokenState
   ): boolean {
     return (
-      stored.briefingEnabled !== flags.briefingEnabled ||
-      stored.communityEnabled !== flags.communityEnabled
+      stored.briefingEnabled !== state.briefingEnabled ||
+      stored.communityEnabled !== state.communityEnabled ||
+      stored.tripCommentEnabled !== state.tripCommentEnabled ||
+      (stored.locale ?? null) !== state.locale
     );
   }
 
-  private async isFlagsChanged(stored: StoredRegistration): Promise<boolean> {
-    const flags = await this.resolveFlags(
+  private async isStateChanged(stored: StoredRegistration): Promise<boolean> {
+    const state = await this.resolveState(
       await this.dependencies.isPermissionGranted()
     );
 
-    return this.isFlagsDifferent(stored, flags);
+    return this.isStateDifferent(stored, state);
   }
 
   // DM-34 필드 그대로. 모르는 값은 undefined로 두지 않고 필드째 뺀다.
-  private buildRecord(token: string, flags: PushTokenFlags): PushTokenRecord {
-    const locale = this.dependencies.getLocale();
+  private buildRecord(token: string, state: PushTokenState): PushTokenRecord {
     const appVersion = this.dependencies.getAppVersion();
 
     return {
       token,
       platform: this.dependencies.platform,
-      briefingEnabled: flags.briefingEnabled,
-      communityEnabled: flags.communityEnabled,
-      ...(locale ? { locale } : {}),
+      briefingEnabled: state.briefingEnabled,
+      communityEnabled: state.communityEnabled,
+      tripCommentEnabled: state.tripCommentEnabled,
+      ...(state.locale ? { locale: state.locale } : {}),
       ...(appVersion ? { appVersion } : {}),
     };
   }

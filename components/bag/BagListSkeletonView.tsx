@@ -3,6 +3,8 @@ import { View, StyleSheet, Animated } from 'react-native';
 import { Acg, AcgRadius, AcgRow, AcgType } from '@/constants/DesignTokens';
 import useBreathingOpacity from '@/hooks/useBreathingOpacity';
 import { STATIC_MAP_LOADING_FILL } from '@/components/map/StaticMapBand';
+import { observer } from 'mobx-react-lite';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 
 /**
  * 배낭 목록 로딩 스켈레톤(BAG-1).
@@ -16,7 +18,7 @@ import { STATIC_MAP_LOADING_FILL } from '@/components/map/StaticMapBand';
  * 여행지가 있는지 로딩 중에는 알 수 없어 어느 쪽이든 한 번은 어긋나는데, 실사용 배낭은 대부분
  * 여행지를 가지므로 밴드 없는 낮은 골격을 두면 데이터가 오는 순간 카드마다 110pt씩 늘어나
  * 목록 전체가 크게 밀린다. 반대 방향(밴드 자리를 그렸는데 여행지가 없어 줄어드는 것)은 소수
- * 카드에서만 일어나 어긋남이 더 작다.
+ * 카드에서만 일어나 어긋남이 더 작다. 해외판 카드는 늘 밴드가 없어 골격도 밴드 없이 그린다(L10N-15).
  */
 const CARD_COUNT = 5;
 
@@ -39,12 +41,14 @@ const SKELETON_BAR = '#E3E3E3';
 const SKELETON_BAND = STATIC_MAP_LOADING_FILL;
 
 // 배낭 카드: 지도 밴드 자리 + 이름 + 메타 한 줄. 실제 카드(BagItemView)와 같은 배치다.
-const SkeletonCard: FC = () => {
+const SkeletonCard: FC = observer(() => {
   const opacity = useBreathingOpacity();
 
   return (
     <View style={styles.card}>
-      <Animated.View style={[styles.mapBand, { opacity }]} />
+      {isOverseasEdition() ? null : (
+        <Animated.View style={[styles.mapBand, { opacity }]} />
+      )}
 
       <View style={styles.body}>
         <Animated.View style={[styles.nameBar, { opacity }]} />
@@ -52,7 +56,7 @@ const SkeletonCard: FC = () => {
       </View>
     </View>
   );
-};
+});
 
 const BagListSkeletonView: FC = () => {
   return (

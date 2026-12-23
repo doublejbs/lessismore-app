@@ -17,8 +17,8 @@ class GearEditDispatcher {
     return await this.gearStore.getGear(id);
   }
 
-  public async update(gear: Gear) {
-    await this.gearStore.update(gear);
+  public async update(gear: Gear, clearNameJapanese: boolean) {
+    await this.gearStore.update(gear, clearNameJapanese);
   }
 
   // 장비 메모 저장(GE-9) — 빈 값이면 필드를 지운다.

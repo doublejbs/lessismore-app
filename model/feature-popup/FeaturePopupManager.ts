@@ -2,6 +2,7 @@ import { makeAutoObservable } from 'mobx';
 import { doc, onSnapshot } from 'firebase/firestore';
 import Firebase from '../firebase/Firebase';
 import LocalStorageManager from '../storage/LocalStorageManager';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 
 // config/featurePopup 문서의 아이템 스키마 (DataModel DM-24).
 // title만 필수이고 나머지는 값이 있을 때만 채운다(최대 3개는 parse에서 자른다).
@@ -187,6 +188,11 @@ class FeaturePopupManager {
   // 팝업 표시 판정: active + title 존재 + 노출 기간 내 + 닫지 않은 id (FP-2/FP-5).
   // 강제 업데이트 게이트 조건(FP-6)은 View 레이어에서 처리한다(AnnouncementManager와 동일한 역할 분담).
   public shouldShow(): boolean {
+    // 한국어 단일 문서라 해외판에서는 띄우지 않는다(L10N-15). 닫음 기록은 건드리지 않는다.
+    if (isOverseasEdition()) {
+      return false;
+    }
+
     const popup = this.popup;
 
     if (!popup) {

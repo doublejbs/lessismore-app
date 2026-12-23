@@ -153,6 +153,15 @@ class BagWeather {
     await this.ensureFresh();
   }
 
+  // 여행지 삭제(L10N-15). 저장이 실패하면 던져서 기존 여행지·날씨를 유지한다.
+  public async clearLocation() {
+    await this.bagStore.removeLocation(this.bagId);
+
+    this.setLocation(null);
+    this.setWeather(null);
+    this.setError(false);
+  }
+
   // 오늘 기준 이 여행에 필요한 스냅샷 성격(구간 이동 감지용).
   private desiredKind(): WeatherKind {
     const today = dayjs().startOf('day');

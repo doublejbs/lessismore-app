@@ -1,9 +1,11 @@
 import { FC } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import OfflineTripAccess from '@/model/offline/OfflineTripAccess';
 
 interface Props {
@@ -13,7 +15,10 @@ interface Props {
 const getMessageKey = (access: OfflineTripAccess): string => {
   switch (access) {
     case OfflineTripAccess.Locked:
-      return 'offline.detail.locked';
+      // 해외판은 구독을 언급하지 않는다(L10N-15).
+      return isOverseasEdition()
+        ? 'offline.detail.notSaved'
+        : 'offline.detail.locked';
     case OfflineTripAccess.NeedsUpgrade:
       return 'offline.detail.needsUpgrade';
     default:
@@ -51,4 +56,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default OfflineUnavailableView;
+export default observer(OfflineUnavailableView);

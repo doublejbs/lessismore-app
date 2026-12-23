@@ -11,6 +11,7 @@ interface GearType {
     color: string;
     companyKorean: string;
     nameKorean: string;
+    nameJapanese?: string;
     colorKorean?: string;
     size?: string;
     sizeKorean?: string;

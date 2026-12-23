@@ -4,9 +4,10 @@ import type { AdsConsentInfo, NativeAd } from 'react-native-google-mobile-ads';
 import LocalStorageManager from '@/model/storage/LocalStorageManager';
 import { SubscriptionGateContract } from '@/model/subscription/SubscriptionGateContract';
 import AdConsentStatus from './AdConsentStatus';
+import { PERSONALIZED_ADS_ENABLED } from './AdConstants';
 import AdPlacement from './AdPlacement';
 import { AdConsentListener, AdServiceContract } from './AdServiceContract';
-import { getAdUnitId, hasAnyAdUnit } from './AdUnitIds';
+import { getAdUnitId, hasAnyAdUnit, isAdEdition } from './AdUnitIds';
 import {
   loadGoogleMobileAds,
   GoogleMobileAds,
@@ -30,7 +31,17 @@ const TRACKING_PROMPT_DISMISS_TIMEOUT_MS = 1500;
 // 묻지 않는다(ATT가 미결정으로 남아 다음 실행에 다시 묻는다).
 const APP_ACTIVE_TIMEOUT_MS = 30000;
 
+// 동의 갱신·SDK 초기화가 실패한(오프라인 등) 뒤 다시 시도하기까지의 간격. 실패는 캐시하지 않으므로, 간격이
+// 없으면 화면을 오갈 때마다 재시도가 몰린다.
+const PREPARATION_RETRY_INTERVAL_MS = 30000;
+
 const APP_STATE_ACTIVE = 'active';
+
+// 동의 정보와, 그것이 이번에 끝까지 확인한 값인지. false면 갱신·폼이 실패해 지난 값을 읽은 것이다.
+interface GatheredConsent {
+  info: AdsConsentInfo;
+  settled: boolean;
+}
 
 // 앱이 활성 상태가 되면 true, 제한 시간을 넘기면 false.
 const waitForActiveAppState = (timeoutMs: number) => {
@@ -73,6 +84,9 @@ const waitForActiveAppState = (timeoutMs: number) => {
 // → `canRequestAds`면 SDK 초기화. 홈은 동의 흐름을 시작하지 않고 `prepareIfConsentedBefore()`로
 // 이전에 마친 동의만 이어 쓴다. 어느 단계가 실패해도 목록은 광고 없이 보인다 — 광고는 언제나 없어도 되는 요소다.
 //
+// 2026-12-23: 광고는 **해외판에서만** 두고(`isAdEdition`), 비맞춤만 쓴다(`PERSONALIZED_ADS_ENABLED`) — 안내
+// 시트·ATT 단계는 건너뛴다. 한국어판에서 얻은 "광고 없음"은 캐시하지 않아, 언어를 바꾸면 다음 자리부터 나온다.
+//
 // SUB-4: 광고 제거 구독자에게는 동의 흐름을 시작하지 않고 광고도 요청하지 않는다. 구독 상태를 알기 전에는
 // (앱 시작 직후) 짧게 기다린다 — 구독자에게 광고가 한 번 번쩍이지 않게.
 class AdService implements AdServiceContract {
@@ -87,6 +101,10 @@ class AdService implements AdServiceContract {
   private silentPreparing: Promise<boolean> | null = null;
   // SDK `initialize()`는 앱 수명 동안 한 번만 부른다 — 동의 흐름과 조용한 준비가 겹쳐도 같은 약속을 기다린다.
   private initializing: Promise<void> | null = null;
+  // 이번 실행에서 UMP 폼 단계를 마쳤는지. 재시도 때 폼을 다시 띄우지 않는다.
+  private consentFormCompleted = false;
+  private lastFailedAt: number | null = null;
+  private errorReported = false;
   private canRequestAds = false;
   private initialized = false;
   private privacyOptionsRequired = false;
@@ -108,6 +126,9 @@ class AdService implements AdServiceContract {
       | 'preparing'
       | 'silentPreparing'
       | 'initializing'
+      | 'consentFormCompleted'
+      | 'lastFailedAt'
+      | 'errorReported'
       | 'initialized'
       | 'resolveTrackingPrompt'
       | 'trackingPromptShown'
@@ -118,6 +139,9 @@ class AdService implements AdServiceContract {
       preparing: false,
       silentPreparing: false,
       initializing: false,
+      consentFormCompleted: false,
+      lastFailedAt: false,
+      errorReported: false,
       initialized: false,
       resolveTrackingPrompt: false,
       trackingPromptShown: false,
@@ -134,10 +158,16 @@ class AdService implements AdServiceContract {
     }
 
     if (!this.preparing) {
-      this.preparing = this.runConsentFlow();
+      if (this.isRetryTooSoon()) {
+        return false;
+      }
+
+      this.preparing = this.settlePreparation(this.runConsentFlow(), () => {
+        this.preparing = null;
+      });
     }
 
-    return this.preparing;
+    return this.resolveForEdition(this.preparing);
   }
 
   // AD-3: 홈은 동의 흐름을 시작하지 않는다. 이번 실행에 동의 흐름이 이미 돌았으면 그 결과를 따르고,
@@ -149,31 +179,77 @@ class AdService implements AdServiceContract {
     }
 
     if (this.preparing) {
-      return this.preparing;
+      return this.resolveForEdition(this.preparing);
     }
 
     if (this.silentPreparing) {
-      return this.silentPreparing;
+      return this.resolveForEdition(this.silentPreparing);
     }
 
     const hasCompletedBefore = await LocalStorageManager.get<boolean>(
       CONSENT_FLOW_COMPLETED_STORAGE_KEY
     );
 
-    if (!hasCompletedBefore) {
+    // 기록을 읽는 사이 한국어로 바뀌었으면 시작하지 않는다 — "광고 없음"이 캐시되면 안 된다.
+    if (!hasCompletedBefore || !isAdEdition()) {
       return false;
     }
 
     // 기록을 읽는 사이 동의 흐름이 시작됐을 수 있다.
     if (this.preparing) {
-      return this.preparing;
+      return this.resolveForEdition(this.preparing);
     }
 
     if (!this.silentPreparing) {
-      this.silentPreparing = this.runSilentPreparation();
+      if (this.isRetryTooSoon()) {
+        return false;
+      }
+
+      this.silentPreparing = this.settlePreparation(
+        this.runSilentPreparation(),
+        () => {
+          this.silentPreparing = null;
+        }
+      );
     }
 
-    return this.silentPreparing;
+    return this.resolveForEdition(this.silentPreparing);
+  }
+
+  // 끝까지 간 결과만 캐시로 남긴다. null(오류·한국어 전환으로 중단)이면 캐시를 비워 다음 포커스에 다시 시도한다.
+  private async settlePreparation(
+    preparation: Promise<boolean | null>,
+    clearCache: () => void
+  ): Promise<boolean> {
+    const result = await preparation;
+
+    if (result === null) {
+      clearCache();
+
+      return false;
+    }
+
+    return result;
+  }
+
+  private isRetryTooSoon(): boolean {
+    return (
+      this.lastFailedAt !== null &&
+      Date.now() - this.lastFailedAt < PREPARATION_RETRY_INTERVAL_MS
+    );
+  }
+
+  private markFailed() {
+    this.lastFailedAt = Date.now();
+  }
+
+  // 동의 결과는 언어와 무관하게 캐시하고, 기다리는 사이 한국어로 바뀌었는지는 돌려줄 때마다 본다.
+  private async resolveForEdition(
+    preparation: Promise<boolean>
+  ): Promise<boolean> {
+    const canRequestAds = await preparation;
+
+    return canRequestAds && isAdEdition();
   }
 
   public isTrackingPromptVisible() {
@@ -233,10 +309,11 @@ class AdService implements AdServiceContract {
     try {
       const ad = await sdk.NativeAd.createForAdRequest(adUnitId, {
         aspectRatio: sdk.NativeMediaAspectRatio.LANDSCAPE,
+        requestNonPersonalizedAdsOnly: !PERSONALIZED_ADS_ENABLED,
       });
 
-      // 받는 사이 구독했으면 붙이지 않고 해제한다(SUB-4).
-      if (this.subscription.isSubscribed()) {
+      // 받는 사이 구독했거나(SUB-4) 한국어로 바꿨으면 붙이지 않고 해제한다.
+      if (this.subscription.isSubscribed() || !isAdEdition()) {
         ad.destroy();
 
         return null;
@@ -250,7 +327,8 @@ class AdService implements AdServiceContract {
   }
 
   public isPrivacyOptionsRequired() {
-    return this.privacyOptionsRequired;
+    // 한국어판에는 광고가 없어 입구도 없다 — 해외판에서 읽은 값이 남아 있어도 숨긴다.
+    return this.privacyOptionsRequired && isAdEdition();
   }
 
   // AD-3: 설정 화면에 들어올 때 동의 정보를 갱신해 재진입 필요 여부를 읽는다. 폼은 띄우지 않는다 —
@@ -299,14 +377,20 @@ class AdService implements AdServiceContract {
     }
   }
 
-  // SUB-4: 구독 상태를 알 때까지(짧게) 기다린 뒤, 구독 중이 아니면 광고를 둘 수 있다.
+  // 해외판이고 구독 중이 아니면 광고를 둘 수 있다. SUB-4: 구독 상태를 알 때까지(짧게) 기다린다.
+  // 한국어판이면 기다리지 않고 끝낸다. 결과는 캐시하지 않는다.
   private async isAdAllowed(): Promise<boolean> {
+    if (!isAdEdition()) {
+      return false;
+    }
+
     await this.subscription.waitUntilResolved();
 
-    return !this.subscription.isSubscribed();
+    return !this.subscription.isSubscribed() && isAdEdition();
   }
 
-  private async runConsentFlow(): Promise<boolean> {
+  // 캐시하지 않을 결과(오류·한국어 전환으로 중단)는 null이다.
+  private async runConsentFlow(): Promise<boolean | null> {
     const sdk = loadGoogleMobileAds();
 
     if (!sdk || !hasAnyAdUnit()) {
@@ -316,7 +400,7 @@ class AdService implements AdServiceContract {
     // 기다리는 동안에도 동의 흐름으로 친다 — 곧 동의 창이 뜰 수 있다(SUB-9 안내 시트가 끼어들지 않게).
     this.setConsentFlowActive(true);
 
-    let status: AdConsentStatus;
+    let status: AdConsentStatus | null;
 
     try {
       // 홈의 조용한 준비가 진행 중이면 먼저 끝나기를 기다린다 — UMP 갱신·SDK 초기화를 겹쳐 돌리지 않는다.
@@ -329,22 +413,34 @@ class AdService implements AdServiceContract {
       this.setConsentFlowActive(false);
     }
 
+    if (status === null) {
+      return null;
+    }
+
+    // 오류로 끊긴 흐름은 기록하지 않는다 — 간격을 두고 다시 흐른다. 재시도가 오류 이벤트를 쌓지 않게 한 번만 알린다.
+    if (status === AdConsentStatus.Error) {
+      this.markFailed();
+
+      if (!this.errorReported) {
+        this.errorReported = true;
+        this.onConsentResolved(status);
+      }
+
+      return null;
+    }
+
     this.onConsentResolved(status);
 
     // 동의 흐름을 끝까지 탔으면(광고 가능·불가 모두) 기록해, 이후 실행의 홈이 이어 쓴다.
-    // 오류로 끊긴 흐름은 기록하지 않는다 — 다음 실행에 다른 자리에서 다시 흐른다.
-    if (status !== AdConsentStatus.Error) {
-      await LocalStorageManager.set(CONSENT_FLOW_COMPLETED_STORAGE_KEY, true);
-    }
+    await LocalStorageManager.set(CONSENT_FLOW_COMPLETED_STORAGE_KEY, true);
 
-    return (
-      status !== AdConsentStatus.Blocked && status !== AdConsentStatus.Error
-    );
+    return status !== AdConsentStatus.Blocked;
   }
 
   // 창을 띄우지 않는 준비. UMP는 폼 없이 갱신만 하고(실패하면 지난 동의), ATT는 묻지 않는다 —
   // SDK가 광고를 요청할 때 그 시점의 추적 권한을 읽는다.
-  private async runSilentPreparation(): Promise<boolean> {
+  // 캐시하지 않을 결과(오류·한국어 전환으로 중단)는 null이다.
+  private async runSilentPreparation(): Promise<boolean | null> {
     const sdk = loadGoogleMobileAds();
 
     if (!sdk || !hasAnyAdUnit()) {
@@ -352,31 +448,48 @@ class AdService implements AdServiceContract {
     }
 
     try {
-      const info = await this.refreshConsentInfo(sdk);
+      const { info, settled } = await this.refreshConsentInfo(sdk);
 
       this.applyConsentInfo(info);
+
+      // 기다리는 사이 한국어로 바뀌었으면 SDK를 초기화하지 않는다.
+      if (!isAdEdition()) {
+        return null;
+      }
 
       if (!info.canRequestAds) {
         this.setCanRequestAds(false);
 
-        return false;
+        if (settled) {
+          return false;
+        }
+
+        this.markFailed();
+
+        return null;
       }
 
       await this.initializeSdk(sdk);
 
       return true;
     } catch {
-      return false;
+      this.markFailed();
+
+      return null;
     }
   }
 
   private async refreshConsentInfo(
     sdk: GoogleMobileAds
-  ): Promise<AdsConsentInfo> {
+  ): Promise<GatheredConsent> {
     try {
-      return await sdk.AdsConsent.requestInfoUpdate();
+      const info = await sdk.AdsConsent.requestInfoUpdate();
+
+      return { info, settled: true };
     } catch {
-      return sdk.AdsConsent.getConsentInfo();
+      const info = await sdk.AdsConsent.getConsentInfo();
+
+      return { info, settled: false };
     }
   }
 
@@ -411,19 +524,35 @@ class AdService implements AdServiceContract {
     this.consentFlowActive = consentFlowActive;
   }
 
-  private async resolveConsent(sdk: GoogleMobileAds): Promise<AdConsentStatus> {
+  // 기다리는 사이 한국어로 바뀌었으면 null — UMP 폼·SDK 초기화 직전에 매번 확인한다.
+  private async resolveConsent(
+    sdk: GoogleMobileAds
+  ): Promise<AdConsentStatus | null> {
     try {
-      const info = await this.gatherConsentInfo(sdk);
+      if (!isAdEdition()) {
+        return null;
+      }
+
+      const { info, settled } = await this.gatherConsentInfo(sdk);
 
       this.applyConsentInfo(info);
+
+      if (!isAdEdition()) {
+        return null;
+      }
 
       if (!info.canRequestAds) {
         this.setCanRequestAds(false);
 
-        return AdConsentStatus.Blocked;
+        // 갱신·폼이 실패해(오프라인) 지난 값만 읽었으면 거부가 아니라 오류다 — 다시 시도할 수 있게 한다.
+        return settled ? AdConsentStatus.Blocked : AdConsentStatus.Error;
       }
 
       const trackingStatus = await this.requestTracking();
+
+      if (!isAdEdition()) {
+        return null;
+      }
 
       await this.initializeSdk(sdk);
 
@@ -434,11 +563,27 @@ class AdService implements AdServiceContract {
   }
 
   // UMP 갱신이 실패해도(오프라인 등) 지난 세션의 동의로 요청할 수 있으면 요청한다(구글 권장).
-  private async gatherConsentInfo(sdk: GoogleMobileAds): Promise<AdsConsentInfo> {
+  // SDK의 `gatherConsent`(갱신 → 폼)를 나눠 부른다 — 폼 직전에 언어를 다시 확인하고, 폼을 마친 뒤의
+  // 재시도에서는 폼을 다시 띄우지 않기 위해서다.
+  private async gatherConsentInfo(
+    sdk: GoogleMobileAds
+  ): Promise<GatheredConsent> {
+    const refreshed = await this.refreshConsentInfo(sdk);
+
+    if (!refreshed.settled || this.consentFormCompleted || !isAdEdition()) {
+      return refreshed;
+    }
+
     try {
-      return await sdk.AdsConsent.gatherConsent();
+      const info = await sdk.AdsConsent.loadAndShowConsentFormIfRequired();
+
+      this.consentFormCompleted = true;
+
+      return { info, settled: true };
     } catch {
-      return sdk.AdsConsent.getConsentInfo();
+      const info = await sdk.AdsConsent.getConsentInfo();
+
+      return { info, settled: false };
     }
   }
 
@@ -447,6 +592,12 @@ class AdService implements AdServiceContract {
   // 띄우지 못하면 시트 없이 바로 묻는다. 이미 결정했으면 창 없이 기존 값을 읽는다.
   // (AdMob 콘솔의 IDFA 설명 메시지가 켜져 있으면 UMP가 먼저 ATT를 띄워, 여기서는 결과만 읽는다.)
   private async requestTracking(): Promise<AdConsentStatus> {
+    // 비맞춤만 쓰는 동안에는 안내 시트도 ATT도 부르지 않는다 — Info.plist에 추적 문구가 없는 바이너리에서
+    // ATT를 부르면 iOS가 앱을 종료한다. 이 아래와 `loadTrackingTransparency`에는 도달하지 않는다.
+    if (!PERSONALIZED_ADS_ENABLED) {
+      return AdConsentStatus.NonPersonalized;
+    }
+
     if (Platform.OS !== 'ios') {
       return AdConsentStatus.Granted;
     }

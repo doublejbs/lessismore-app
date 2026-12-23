@@ -79,6 +79,8 @@ class GearEdit extends AbstractGearEdit {
   // 장비 메모 입력값과 진입 시 원래 값(GE-9). 원래 값과 다를 때만 저장한다.
   @observable private memo = '';
   private initialMemo = '';
+  // 진입 시 프리필한 제품명 — 저장할 때 이름을 고쳤는지 가른다(GE-4).
+  private initialName = '';
   private onRegister: (gear: Gear) => Promise<void> = async () => {};
 
   private constructor(
@@ -97,7 +99,8 @@ class GearEdit extends AbstractGearEdit {
 
     if (this.gear) {
       // 화면에 보이는 값으로 프리필한다(GE-4).
-      this.setName(this.gear.getDisplayName());
+      this.initialName = this.gear.getDisplayName();
+      this.setName(this.initialName);
       this.setWeight(this.gear.getWeight());
       this.setInitialWeight(this.gear.getWeight());
       this.setCompany(this.gear.getDisplayCompany());
@@ -113,11 +116,15 @@ class GearEdit extends AbstractGearEdit {
 
   public override async _register(): Promise<Gear> {
     // 제품명·브랜드는 보이던 칸에 쓴다 — 다른 언어 표기는 비어 있거나 같을 때만 함께 바꾼다(GE-4).
-    const nameValues = resolveEditedPair({
-      input: this.getName(),
+    // 일본어 이름이 보이던 장비를 고치지 않고 저장하면 그 값이 `name`을 덮어쓰지 않게 먼저 가른다.
+    const isNameChanged = this.getName().trim() !== this.initialName.trim();
+    const currentNames = {
       canonical: this.gear?.getName() ?? '',
       korean: this.gear?.getNameKorean() ?? '',
-    });
+    };
+    const nameValues = isNameChanged
+      ? resolveEditedPair({ input: this.getName(), ...currentNames })
+      : currentNames;
 
     const companyValues = resolveEditedPair({
       input: this.getCompany(),
@@ -127,6 +134,10 @@ class GearEdit extends AbstractGearEdit {
 
     // 메모는 앞뒤 공백을 지워 저장한다(GE-9).
     const trimmedMemo = this.memo.trim();
+
+    // 이름을 고치면 일본어 이름을 비운다 — 고친 이름이 가려지지 않게(L10N-13).
+    const { nameJapanese, ...restExtra } = this.gear?.getExtra() ?? {};
+    const shouldClearNameJapanese = isNameChanged && Boolean(nameJapanese);
 
     const updatedGear = new Gear(
       this.gear?.getId() ?? '',
@@ -145,10 +156,14 @@ class GearEdit extends AbstractGearEdit {
       nameValues.korean,
       // 기존 gear에서 재구성 — specs/size 등 신규 필드를 보존한다.
       // 메모는 새 값으로 바꿔 담는다 — getData()에는 들어가지 않으므로 표시용이다(GE-9).
-      { ...(this.gear?.getExtra() ?? {}), memo: trimmedMemo }
+      {
+        ...restExtra,
+        ...(nameJapanese && !isNameChanged ? { nameJapanese } : {}),
+        memo: trimmedMemo,
+      }
     );
 
-    await this.dispatcher.update(updatedGear);
+    await this.dispatcher.update(updatedGear, shouldClearNameJapanese);
 
     // 메모는 getData()와 별도로 사용자 장비 문서에만 쓴다 — 바뀌었을 때만(GE-9, DM-3).
     // 메모 저장이 실패해도 나머지 저장(배낭 무게·완료 처리)은 이어 간다 — 실패는 토스트로 알린다.

@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { getAppVersionInfo } from '@/model/app/AppVersionInfo';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import AdPlacement from './AdPlacement';
 
 /**
@@ -43,10 +44,11 @@ const PRODUCTION_AD_UNIT_IDS: Record<AdPlacement, { ios: string; android: string
 
 const PRODUCTION_CHANNEL = 'production';
 
-// 광고 전체 스위치(SUB-9 보류, 2026-10-15 사용자 결정 — 2.0.2는 광고 없이 출시). 꺼져 있으면 어느 자리도
-// 광고를 요청하지 않고, 동의(UMP·ATT)도 묻지 않는다(`hasAnyAdUnit`). 바이너리에 ATT 문구가 없으므로
-// (app.json에서 expo-tracking-transparency 제거) 다시 켤 때는 그 플러그인을 되살린 새 빌드가 필요하다.
-const ADS_ENABLED = false;
+// 광고를 둘 수 있는 판인지(2026-12-23 사용자 결정) — **해외판에서만** 켠다. 한국어판은 어느 자리도 광고를
+// 요청하지 않고 동의(UMP)도 묻지 않는다. 언어의 observable을 읽으므로 `reaction`·observer가 전환에 반응한다.
+export const isAdEdition = (): boolean => {
+  return isOverseasEdition();
+};
 
 // 실제·테스트 ID를 가르는 한 곳. 개발 빌드(`__DEV__`)이거나 OTA 채널이 production이 아니면
 // (프리뷰 채널 검증 빌드 등) 테스트 광고를 쓴다.
@@ -59,7 +61,8 @@ export const isAdTestEnvironment = (): boolean => {
 };
 
 export const getAdUnitId = (placement: AdPlacement): string | null => {
-  if (!ADS_ENABLED) {
+  // 커뮤니티는 해외판에 없는 자리라 요청하지 않는다(L10N-15).
+  if (!isAdEdition() || placement === AdPlacement.Community) {
     return null;
   }
 
@@ -76,8 +79,8 @@ export const getAdUnitId = (placement: AdPlacement): string | null => {
   return adUnitId || null;
 };
 
-// 요청할 광고 단위가 하나도 없으면 동의(UMP·ATT)도 묻지 않는다 — 광고가 나오지 않을 앱에서
-// 추적 권한을 물을 이유가 없다.
+// 요청할 광고 단위가 하나도 없으면 동의(UMP)도 묻지 않는다 — 광고가 나오지 않을 앱에서
+// 물을 이유가 없다.
 export const hasAnyAdUnit = (): boolean => {
   return Object.values(AdPlacement).some(placement => {
     return getAdUnitId(placement) !== null;

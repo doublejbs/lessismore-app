@@ -2,12 +2,21 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 상태 | **꺼짐** (2026-10-15 — 2.0.2는 광고 없이 출시. `AdUnitIds.ts` `ADS_ENABLED = false`, app.json에서 `expo-tracking-transparency` 제거로 ATT 문구 없음. 다시 켜려면 플러그인을 되살린 새 빌드 + 개인정보 라벨 추적 신고) · proposed (2026-09-26 기획) |
+| 상태 | **한국어판 꺼짐 · 해외판 켬(비맞춤, 2026-12-23)** (이전: 2026-10-15 — 2.0.2는 광고 없이 출시. `AdUnitIds.ts` `ADS_ENABLED = false`, app.json에서 `expo-tracking-transparency` 제거로 ATT 문구 없음. 다시 켜려면 플러그인을 되살린 새 빌드 + 개인정보 라벨 추적 신고) · proposed (2026-09-26 기획) |
 | ID 프리픽스 | `AD` |
 | 주요 코드 | `[제안]` `model/ads/`(`AdService.ts`·`SingleAdSlot.ts`·`AdSlotList.ts`·`AdUnitIds.ts` 등), `components/ads/`(`FeedAdCellView.tsx`·`CommunityAdCardView.tsx`·`SingleAdSlotView.tsx`·`useSingleAdSlotState.ts`·`useAdSlotListState.ts`·`AdTrackingPromptSheetView.tsx`), `components/feed/FeedView.tsx`, `components/community/feed/CommunityView.tsx`, `components/search/SearchResultContentView.tsx`, `components/warehouse-detail/WarehouseDetailView.tsx`, `components/home/HomeView.tsx`, `app/_layout.tsx`(안내 시트 호스트) |
 | 관련 스펙 | [Home.md](Home.md) HM-8(시각 문법), [Feed.md](Feed.md), [Community.md](Community.md), [Analytics.md](Analytics.md), [AppLifecycle.md](AppLifecycle.md) APP-5, [Auth.md](Auth.md)(개인정보 처리방침) |
 
 ## 1. 개요
+
+> **2026-12-23 개정 — 해외판에서만 켠다**(사용자 결정: "해외버전에서는 구글 광고 넣자, 쿠팡 링크 빼고").
+>
+> - 광고는 **해외판**([Localization.md](Localization.md) L10N-15, 앱 언어가 한국어가 아님)에서만 요청한다. 한국어판은 지금처럼 광고가 없고 쿠팡 링크를 유지한다. 판정은 `getAdUnitId()` 한 곳에서 한다.
+> - 자리는 탐색 피드·검색 결과·장비 상세(카탈로그)·홈 넷이다. 커뮤니티는 해외판에 없으므로 대상이 아니다. 두지 않는 곳과 빈도는 AD-1 그대로다.
+> - **맞춤 광고를 쓰지 않는다**: 모든 요청에 `requestNonPersonalizedAdsOnly: true`를 넣고 ATT(추적 안내 시트·시스템 팝업)를 띄우지 않는다. 지금 바이너리에는 `NSUserTrackingUsageDescription`이 없어 ATT를 부르면 앱이 꺼지고, 추적을 하지 않으면 새 권한 문구 없이 켤 수 있다. AD-3의 2·3번(안내 시트·ATT)은 맞춤 광고로 바꿀 때 되살린다.
+> - 유럽(EEA·영국·스위스) UMP 동의는 그대로 쓴다(AD-3 1번). 설정 화면의 개인정보 옵션 입구도 해외판에서만 갱신한다.
+> - 언어를 한국어로 바꾸면 떠 있는 광고를 접고 해제하며 새로 요청하지 않는다. 한국어에서 해외판으로 바꾸면 재시작 없이 다음 자리 진입부터 광고가 나온다(한국어일 때 얻은 "광고 없음" 결과를 캐시하지 않는다).
+> - 출시 전: App Store 개인정보 라벨(제3자 광고)·Play 데이터 보안과 광고 포함 선언·`app-ads.txt` 확인.
 
 Google AdMob **네이티브 광고**를 남의 콘텐츠를 훑어보는 두 목록 — **탐색 피드**와 **커뮤니티 피드** — 사이에 끼운다(2026-09-26 사용자 결정). 광고는 그 목록의 항목과 같은 문법으로 그리고 `광고` 표시를 단다.
 
@@ -89,7 +98,7 @@ Google AdMob **네이티브 광고**를 남의 콘텐츠를 훑어보는 두 목
 ## 3. 출시 전 준비 (사용자가 직접)
 
 - AdMob 계정·앱 등록(iOS·Android, 번들 `com.doublejbs.useless`), 광고 단위 10개 발급(5자리 × iOS·Android, 2026-09-27 발급 완료), 결제 정보.
-- AdMob 콘솔에서 GDPR 동의 메시지와 IDFA 설명 메시지를 켠다.
+- AdMob 콘솔에서 GDPR 동의 메시지만 켜고 IDFA 설명 메시지는 끈다(켜져 있으면 UMP가 ATT를 띄울 수 있고 현재 바이너리에는 추적 문구가 없다).
 - **App Store 개인정보 라벨**: 광고 식별자·사용 데이터를 "추적에 사용"으로 신고.
 - **Google Play 데이터 보안 양식**: 기기 식별자(광고 ID) 수집·공유를 신고.
 - ~~개인정보 처리방침에 광고 식별자 수집과 제3자(Google) 제공 추가~~ — 2026-09-27 반영(제4조의2·제6조 제4호). 앱(`constants/LegalTexts.ts`)과 웹(`lessismore` 레포 `src/policy/PrivacyPolicyText.ts`, `/privacy`) 두 곳을 같이 고친다.

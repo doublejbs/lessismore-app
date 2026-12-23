@@ -2,30 +2,31 @@ import { FC } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
-import { AcgType, Color, Radius } from '@/constants/DesignTokens';
-import { BlogReview, VideoReview } from '@/model/review/ReviewTypes';
+import { Acg, AcgType, Color, Radius } from '@/constants/DesignTokens';
+import { VideoReview } from '@/model/review/ReviewTypes';
 import app from '@/model/app/App';
 
 interface Props {
-  reviews: BlogReview[];
   videos: VideoReview[];
-  onPressReview: (review: BlogReview) => void;
   onPressVideo: (video: VideoReview) => void;
+  onPressGoogle: () => void;
 }
 
-// 외부 후기 콘텐츠(유튜브 가로 카드 + 네이버 블로그 리스트) — 박지 상세(CS-3)와
+// 구글 후기 행의 HIG 터치 타깃. 고정 높이가 아니라 최소 높이라 Dynamic Type으로 글자가 커지면 따라 자란다.
+const GOOGLE_ROW_MIN_HEIGHT = 44;
+
+// 외부 후기 콘텐츠(유튜브 가로 카드 + `Google에서 후기 더 보기` 행) — 박지 상세(CS-3)와
 // 장비 상세(GD-6)가 함께 쓴다. 섹션 타이틀·래퍼는 화면별 톤이 달라 부모가 렌더한다.
-// 두 소스 모두 0건이면 아무것도 렌더하지 않는다.
+// 영상이 0건이거나 조회에 실패해도 구글 행은 보인다.
 const ReviewSectionView: FC<Props> = ({
-  reviews,
   videos,
-  onPressReview,
   onPressVideo,
+  onPressGoogle,
 }) => {
-  if (reviews.length === 0 && videos.length === 0) {
-    return null;
-  }
+  const l10n = app.getL10n();
+  const googleLabel = l10n.t('app.review.googleMore');
 
   return (
     <View style={styles.section}>
@@ -45,7 +46,9 @@ const ReviewSectionView: FC<Props> = ({
               onPress={() => onPressVideo(video)}
               activeOpacity={0.7}
               accessibilityRole='link'
-              accessibilityLabel={app.getL10n().t('app.review.videoAccessibility', { title: video.title })}
+              accessibilityLabel={l10n.t('app.review.videoAccessibility', {
+                title: video.title,
+              })}
             >
               <Image
                 source={{ uri: video.thumbnailUrl }}
@@ -67,48 +70,18 @@ const ReviewSectionView: FC<Props> = ({
         </ScrollView>
       ) : null}
 
-      {reviews.length > 0 ? (
-        <View style={styles.reviewList}>
-          {reviews.map(review => (
-            <TouchableOpacity
-              key={review.link}
-              style={styles.reviewItem}
-              onPress={() => onPressReview(review)}
-              activeOpacity={0.7}
-              accessibilityRole='link'
-              accessibilityLabel={app.getL10n().t('app.review.accessibility', { title: review.title })}
-            >
-              <View style={styles.reviewTextColumn}>
-                <PretendardText
-                  style={styles.reviewTitle}
-                  weight='medium'
-                  numberOfLines={2}
-                >
-                  {review.title}
-                </PretendardText>
-                {review.summary ? (
-                  <PretendardText
-                    style={styles.reviewSummary}
-                    numberOfLines={2}
-                  >
-                    {review.summary}
-                  </PretendardText>
-                ) : null}
-                <PretendardText style={styles.reviewMeta} numberOfLines={1}>
-                  {review.postDate
-                    ? `${review.bloggerName} · ${review.postDate}`
-                    : review.bloggerName}
-                </PretendardText>
-              </View>
-              <Ionicons
-                name='open-outline'
-                size={16}
-                color={Color.textSecondary}
-              />
-            </TouchableOpacity>
-          ))}
-        </View>
-      ) : null}
+      <TouchableOpacity
+        style={styles.googleRow}
+        onPress={onPressGoogle}
+        activeOpacity={0.7}
+        accessibilityRole='link'
+        accessibilityLabel={googleLabel}
+      >
+        <PretendardText style={styles.googleLabel} weight='medium'>
+          {googleLabel}
+        </PretendardText>
+        <Ionicons name='open-outline' size={16} color={Acg.textMuted} />
+      </TouchableOpacity>
     </View>
   );
 };
@@ -143,34 +116,19 @@ const styles = StyleSheet.create({
     ...AcgType.meta,
     color: Color.textSecondary,
   },
-  reviewList: {
-    gap: 4,
-  },
-  reviewItem: {
+  googleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 12,
-    minHeight: 44,
+    minHeight: GOOGLE_ROW_MIN_HEIGHT,
     paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: Color.borderLight,
   },
-  reviewTextColumn: {
+  googleLabel: {
+    ...AcgType.control,
     flex: 1,
-    gap: 4,
-  },
-  reviewTitle: {
-    ...AcgType.rowSubtitle,
-    color: Color.textPrimary,
-  },
-  reviewSummary: {
-    ...AcgType.meta,
-    color: Color.textSecondary,
-  },
-  reviewMeta: {
-    ...AcgType.meta,
-    color: Color.textSecondary,
+    color: Acg.ink,
   },
 });
 
-export default ReviewSectionView;
+export default observer(ReviewSectionView);

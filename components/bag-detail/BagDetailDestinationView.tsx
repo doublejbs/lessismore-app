@@ -9,6 +9,7 @@ import { BagLocation } from '@/model/bag-destination/BagLocation';
 import { setBagDestinationPicker } from '@/model/bag-destination/BagDestinationPickerHandoff';
 import PretendardText from '@/components/PretendardText';
 import { Color } from '@/constants/DesignTokens';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import { summarizeWeatherPeriod } from '@/model/weather/WeatherCode';
 import tileStyles from './BagDetailActionTileStyles';
 
@@ -82,17 +83,18 @@ const BagDetailDestinationView: FC<Props> = ({
   const tripDaily = bagWeather.getDailyInRange();
   const summary =
     tripDaily.length > 0 ? summarizeWeatherPeriod(tripDaily) : null;
+  const isOverseas = isOverseasEdition();
   const fg = emphasized ? Color.background : Color.textPrimary;
   const subFg = emphasized ? Color.iconMuted : Color.textSecondary;
   // 날씨가 있으면 대표 상태 아이콘을, 없으면 여행지 자체를 나타내는 아이콘을 쓴다.
   const iconName = summary
     ? summary.icon
-    : location
+    : location || isOverseas
       ? 'location-outline'
       : 'map-outline';
-  // 등록된 박지 연결은 색이 아니라 📍로 구분한다(DST-2).
+  // 등록된 박지 연결은 색이 아니라 📍로 구분한다(DST-2). 해외판은 박지를 다루지 않아 이름만 둔다(L10N-15).
   const title = location
-    ? `${location.campSpotId ? '📍 ' : ''}${location.name}`
+    ? `${location.campSpotId && !isOverseas ? '📍 ' : ''}${location.name}`
     : app.getL10n().t('bagDetail.destination');
   const subtitle = location
     ? summary

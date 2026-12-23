@@ -5,6 +5,7 @@ import ConsumableCategory from '../consumable/ConsumableCategory';
 import ConsumableMerchant from '../consumable/ConsumableMerchant';
 import { ConsumableProduct } from '../consumable/ConsumableProduct';
 import ConsumableSurface from '../consumable/ConsumableSurface';
+import { isOverseasEdition } from '../l10n/AppEdition';
 
 const COLLECTION_NAME = 'consumable-product';
 const CATEGORIES = new Set<string>(Object.values(ConsumableCategory));
@@ -51,7 +52,12 @@ class ConsumableStore {
   }
 
   // 자리 필터 + order 정렬 결과 전체. 개수 상한(CONSUMABLE_CAROUSEL_MAX 등)은 호출하는 쪽이 건다.
+  // 해외판은 국내 쇼핑몰 상품을 보이지 않는다 — 세 자리를 여기서 함께 막는다(L10N-15).
   public getForSurface(surface: ConsumableSurface): ConsumableProduct[] {
+    if (isOverseasEdition()) {
+      return [];
+    }
+
     return this.products.filter(product => product.surfaces.includes(surface));
   }
 

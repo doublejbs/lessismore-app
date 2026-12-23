@@ -141,6 +141,7 @@
 | `id` | string | 문서 ID와 동일 |
 | `name` | string | **캐논컬 값** — 정렬(`orderBy('name')`)·중복 키용. 카탈로그는 영문 또는 빈 값. 편집 프리필·저장은 표시값 기준이다([GearEdit.md](GearEdit.md) GE-4, 2026-12-09 개정) |
 | `nameKorean` | string | 표시용 한글 이름. **표시는 항상 `Gear.getDisplayName()` (= `nameKorean \|\| name`)** |
+| `nameJapanese` | string? | 일본어 이름(2026-12-23). 브랜드 일본 공식 표기를 확인한 카탈로그 장비에만 있다. 언어별 표시 규칙은 [Localization.md](Localization.md) L10N-13. 담을 때 사용자 문서로 복사하고, 사용자가 이름을 고치면 비운다 |
 | `company` | string | 제조사 (캐논컬) |
 | `companyKorean` | string | 제조사 한글명 |
 | `weight` | string \| number | **그램(g) 단위**. 인터페이스 선언은 string이지만 `Gear.getData()`는 number(`+this.weight`)로 저장 — 실제 문서에는 양쪽 타입이 혼재할 수 있다. 합산 시 `parseInt`/`Number` 변환 |
@@ -157,7 +158,7 @@
 | `used` | string[] | "사용함"으로 기록된 배낭 ID 배열 |
 | `useless` | string[] | "사용 안 함"으로 기록된 배낭 ID 배열 |
 | `createDate` | number | 생성 시각 (epoch ms) |
-| `memo` | string? | **사용자 장비 메모**(상태·가격·구매일 등 자유 입력, 최대 1,000자 — [GearEdit.md](GearEdit.md) GE-9, 2026-12-09). `users/{uid}/gears/{id}`에만 둔다 — 카탈로그(`gear`)·`gear-rank`·배낭·템플릿·그룹 스냅샷에 **복사하지 않는다**. 읽기는 `imageUrl`처럼 본인 창고 경로(`toOwnerGearExtra`)에서만, 쓰기는 `Gear.getData()`에 넣지 않고 전용 갱신(`updateDoc`)으로 한다(빈 값이면 `deleteField()`). 주의: 현재 보안 규칙상 `users/{uid}/gears`는 다른 사용자도 읽을 수 있어 **비밀 보장은 아니다** — 앱 화면에서만 본인에게 보인다 |
+| `memo` | string? | **사용자 장비 메모**(상태·가격·구매일 등 자유 입력, 최대 1,000자 — [GearEdit.md](GearEdit.md) GE-9, 2026-12-09). `users/{uid}/gears/{id}`에만 둔다 — 카탈로그(`gear`)·`gear-rank`·배낭·템플릿·그룹 스냅샷에 **복사하지 않는다**. 읽기는 `imageUrl`처럼 본인 창고 경로(`toOwnerGearExtra`)에서만, 쓰기는 `Gear.getData()`에 넣지 않고 전용 갱신(`updateDoc`)으로 한다(빈 값이면 `deleteField()`). 예외: LighterPack 불러오기(GE-10)는 새 장비 문서를 만드는 같은 배치에 `memo`를 함께 넣는다. 주의: 현재 보안 규칙상 `users/{uid}/gears`는 다른 사용자도 읽을 수 있어 **비밀 보장은 아니다** — 앱 화면에서만 본인에게 보인다 |
 | `coupangUrl` | string | 옵셔널. 쿠팡 파트너스 최저가 구입 링크. 카탈로그 `gear/{id}`에만 두는 상품 속성 — 사용자 사본엔 복사 안 함 (GD-5). **실데이터 27건(0.1%)** |
 | `productUrl` | string | 옵셔널. **브랜드 공식몰 상품 페이지 링크**(크롤 파이프라인 기록). `coupangUrl`과 같은 규칙 — 카탈로그에만 두고 사용자 사본엔 복사하지 않는다 (GD-5). **실데이터 37,576건(90.8%)** 으로 커버리지가 쿠팡보다 훨씬 넓다 |
 | `productImageUrl` | string | 옵셔널. `productUrl` 페이지의 **`og:image` 절대 URL**(브랜드 CDN). 미리보기 카드(GD-5a) 전용이며 **이 필드만 렌더한다** — 같은 사진이라도 `imageUrl`을 대신 쓰면 안 된다(§1 경계). **백필로 미리 모으지 않는다** — 그 장비를 처음 연 네이티브 클라이언트가 og를 한 번 읽어 채운다(GD-5a). 웹은 CORS로 수집을 못 하지만 채워진 값은 그대로 읽는다 |
@@ -444,6 +445,8 @@
 ⑤ **TourAPI 키는 앱 번들에 넣지 않는다.** 런타임 호출이 없으므로 클라이언트가 키를 가질 이유가 없다. **저장소 루트 `.env`의 `TOUR_API_KEY`**(gitignore 대상)를 스크립트에서만 읽고, `EXPO_PUBLIC_` 접두사를 **쓰지 않는다**(그 접두사는 값이 번들에 인라인된다). 기존 `GOCAMPING_KEY` 관례와 같다 — 같은 포털 키를 쓸 수 있어도 변수를 분리해 둔다(고캠핑 스냅샷과 사진 후보 조회는 독립 실행이다).
 
 ### DM-18 박지 후기 캐시 (`camp-spot-review/{spotId}`) `[기획]`
+
+> **2026-12-23 개정**(GD-6·CS-3): `reviews`는 항상 빈 배열로 쓴다(이전 앱이 배열을 기대하므로 필드는 남긴다). `queryVersion`을 3으로 올려 네이버 결과가 담긴 캐시를 버린다. 저장 조건은 "유튜브 조회 성공"이다. DM-19는 언어별 문서로 나눈다 — ko는 `{gearId}`, en·ja는 `{gearId}__en`·`{gearId}__ja`.
 
 박지 상세([CampSite.md](CampSite.md) CS-3) 후기(네이버 블로그·유튜브) 검색 결과의 **공유 캐시**. 외부 검색 API를 상세 진입마다 호출하지 않도록 결과를 저장해 두고, **7일이 지난 캐시는 상세 진입 시 클라이언트가 재조회해 갱신**한다(read-through, 주 1회 최신화).
 
@@ -1080,10 +1083,12 @@
 | `platform` | string | `ios` / `android` |
 | `briefingEnabled` | boolean | 주말 날씨 브리핑 수신 가능(앱 토글 ON ∧ OS 권한 허용) |
 | `communityEnabled` | boolean? | 커뮤니티 댓글·답글 알림 수신 가능(`커뮤니티 알림` 토글 ON ∧ OS 권한 허용, NT-14). **없으면 켜진 것으로 본다**(이전 앱 버전 토큰) |
-| `locale` | string? | 앱 언어(`ko`/`en`/`ja`) — 문구 선택용 |
+| `tripCommentEnabled` | boolean? | 둘러보기 여행 댓글 알림 수신 가능(같은 토글 ON ∧ OS 권한 허용, 언어 무관 — TX-13). **없으면 `communityEnabled` 규칙을 따른다**(이전 앱 버전 토큰) |
+| `locale` | string? | 앱 언어(`ko`/`en`/`ja`) — 문구 선택용. 언어가 바뀌면 다시 쓴다 |
 | `appVersion` | string? | 등록 시점 앱 버전 |
 | `updatedAt` | timestamp | |
 
+- **해외판**([Localization.md](Localization.md) L10N-15): 앱 언어가 한국어가 아니면 토글·권한과 무관하게 `briefingEnabled`·`communityEnabled`를 `false`로 쓰고, 한국어로 돌아오면 원래 규칙(토글 ON ∧ OS 권한 허용)으로 다시 쓴다. 기기의 토글 저장값은 바꾸지 않는다.
 - **보안 규칙**: 본인(`request.auth.uid == uid`)만 읽고 쓴다. `users/{uid}/{subCollection}` 개방 절에 걸리면 **다른 로그인 사용자도 토큰을 읽을 수 있으므로** `groups`처럼 개방에서 빼고 전용 규칙을 둔다(Rules REST 배포).
 - 삭제: 로그아웃 시 클라이언트가 그 기기 문서를, 탈퇴 시 서버 정리 함수가 트리를 지운다(AU-8). 함수가 FCM 거절(`UNREGISTERED`) 토큰도 지운다(NT-11).
 - 인덱스: 컬렉션 그룹 쿼리 `push-tokens where briefingEnabled == true` — **컬렉션 그룹 단일 필드 인덱스**(`briefingEnabled`, COLLECTION_GROUP)를 콘솔에서 켠다.
@@ -1144,7 +1149,7 @@
 | 동기화 | Firestore `/gear` 쓰기 → Firebase 익스텐션이 자동 동기화 |
 | 검색 속성 | `searchableAttributes`에 `nameKorean` 포함 — `name`이 비어도 한글 검색 동작 (인덱스 설정은 Algolia 대시보드 관리라 코드로는 검증 불가, CLAUDE.md 기록 기준) |
 
-검색 hit에서 사용하는 필드: `objectID`, `name`, `nameKorean`, `company`, `companyKorean`, `weight`, `color`, `category`.
+검색 hit에서 사용하는 필드: `objectID`, `name`, `nameKorean`, `nameJapanese`, `company`, `companyKorean`, `weight`, `color`, `category`.
 (`imageUrl`은 장비 이미지 미제공 원칙(§1)으로 hit에서 더 이상 읽지 않는다 — 인덱스에 남아 있어도 무시.)
 hit → `Gear` 변환 시 `useless: []`, `used: []`, `bags: []`, `createDate: Date.now()`를 로컬에서 채운다.
 
