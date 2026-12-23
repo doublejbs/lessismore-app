@@ -66,6 +66,8 @@ const RouteReplayView: FC<Props> = ({ request }) => {
       <Stack.Screen
         options={{
           headerShown: IS_IOS,
+          // 레이아웃 기본값(투명)을 끈다 — 이 화면은 헤더 아래에서 콘텐츠가 시작한다.
+          headerTransparent: false,
           headerTitle: title,
           headerBackButtonDisplayMode: 'minimal',
           headerShadowVisible: false,
