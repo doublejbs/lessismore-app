@@ -1,6 +1,7 @@
 import { forwardRef, ReactNode } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import PretendardText from '@/components/PretendardText';
+import { toChipLabelText } from '@/components/ui/ChipLabelText';
 import { Acg, AcgRadius, AcgType } from '@/constants/DesignTokens';
 
 interface Props {
@@ -58,7 +59,7 @@ const FeedChipView = forwardRef<View, Props>(function FeedChipView(
         ]}
         weight='semibold'
       >
-        {label}
+        {toChipLabelText(label)}
       </PretendardText>
     </TouchableOpacity>
   );

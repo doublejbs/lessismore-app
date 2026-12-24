@@ -1,6 +1,7 @@
 import { forwardRef, type ReactNode } from 'react';
 import { StyleSheet, TouchableOpacity, View, type AccessibilityRole, type AccessibilityState } from 'react-native';
 import PretendardText from '../PretendardText';
+import { toChipLabelText } from '@/components/ui/ChipLabelText';
 import {
   Acg,
   AcgShadow,
@@ -124,7 +125,7 @@ const CategoryChipView = forwardRef<View, Props>(
                   : styles.chipTextAcgUnselected),
             ]}
           >
-            {label}
+            {toChipLabelText(label)}
           </PretendardText>
           {count !== undefined && (
             <View
