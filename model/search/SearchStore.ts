@@ -13,6 +13,7 @@ import { GROUP_MEMBERS, getGroupMembers } from '../gear/GearCategoryGroups';
 import Firebase from '../firebase/Firebase';
 import GearType from '../gear/GearType';
 import BrowseSort from './BrowseSort';
+import { CatalogQuery } from '../gear-import/CatalogGearMatcher';
 import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY } from './AlgoliaConfig';
 
 const BROWSE_INDEX_NAME = 'useless-gear-search';
@@ -44,6 +45,31 @@ const MAX_BROWSE_PAGES = Math.floor(
 // `가벼운순` 2단 조회용 numericFilter — 0g(무게 미입력)을 실제 무게와 분리한다(FD-3).
 const WEIGHT_ASC_MEASURED_FILTER = 'weight>0';
 const WEIGHT_ASC_UNMEASURED_FILTER = 'weight=0';
+
+const CATALOG_HITS_PER_QUERY = 60;
+
+// 견주기와 창고 저장에 쓰는 필드만 받는다.
+const CATALOG_ATTRIBUTES = [
+  'name',
+  'nameKorean',
+  'nameJapanese',
+  'company',
+  'companyKorean',
+  'color',
+  'colorKorean',
+  'size',
+  'sizeKorean',
+  'weight',
+  'category',
+  'groupId',
+  'specs',
+];
+
+export interface CatalogSearchResult {
+  readonly gears: Gear[];
+  // 걸린 장비를 모두 받았는지. 아니면 받지 못한 장비가 더 있다.
+  readonly isComplete: boolean;
+}
 
 class SearchStore {
   private readonly searchClient = liteClient(
@@ -420,6 +446,64 @@ class SearchStore {
     const { hits } = results[0] as SearchResponse<GearType>;
 
     return this.convertWithMyGears(this.mapHitsToGearType(hits));
+  }
+
+  /**
+   * 여러 이름을 요청 하나로 찾는다(GE-10). 결과는 `queries`와 같은 순서다. 실패는 던진다.
+   *
+   * 사용자가 친 검색어가 아니므로 검색 통계에 남기지 않는다. 보유 여부는 부르는 쪽이 이미 읽은
+   * 창고로 가려서 `convertWithMyGears`(창고 재조회)를 거치지 않는다.
+   */
+  public async searchCatalogGears(
+    queries: readonly CatalogQuery[]
+  ): Promise<CatalogSearchResult[]> {
+    const { results } = await this.searchClient.search<GearType>({
+      requests: queries.map(({ text, optionalWords, companies }) => ({
+        indexName: BROWSE_INDEX_NAME,
+        query: text,
+        optionalWords: [...optionalWords],
+        ...(companies.length > 0
+          ? { facetFilters: [companies.map(company => `company:${company}`)] }
+          : {}),
+        hitsPerPage: CATALOG_HITS_PER_QUERY,
+        attributesToRetrieve: CATALOG_ATTRIBUTES,
+        attributesToHighlight: [],
+        analytics: false,
+        clickAnalytics: false,
+      })),
+    });
+
+    return results.map(result => {
+      const { hits, nbHits } = result as SearchResponse<GearType>;
+
+      return {
+        gears: this.mapHitsToGearType(hits).map(item =>
+          this.toCatalogGear(item)
+        ),
+        isComplete: (nbHits ?? Number.POSITIVE_INFINITY) <= hits.length,
+      };
+    });
+  }
+
+  // 빠진 값은 빈 문자열로 채운다 — Firestore는 undefined를 거부한다.
+  private toCatalogGear(item: GearType): Gear {
+    return new Gear(
+      item.id,
+      item.name,
+      item.company ?? '',
+      item.weight,
+      false,
+      false,
+      item.category ?? '',
+      [],
+      [],
+      [],
+      item.createDate,
+      item.color ?? '',
+      item.companyKorean ?? '',
+      item.nameKorean ?? '',
+      toGearExtra(item)
+    );
   }
 
   private mapHitsToGearType(hits: Hit<GearType>[]): GearType[] {

@@ -6,6 +6,7 @@ import {
   getDocsFromServer,
   limit,
   query,
+  runTransaction,
 } from 'firebase/firestore';
 import Firebase from '../firebase/Firebase';
 import Gear, { toGearExtra, toOwnerGearExtra } from '../gear/Gear';
@@ -74,11 +75,17 @@ const REGISTER_CHUNK_SIZE = 150;
 // 불러온 커스텀 장비 배치 크기(GE-10) — 장비당 쓰기 1건(< Firestore 배치 한도 500).
 const CUSTOM_IMPORT_CHUNK_SIZE = 450;
 
-/** 메모를 함께 저장할 커스텀 장비(GE-10). 메모가 없으면 빈 문자열. */
-export interface CustomGearWithMemo {
+// 불러온 카탈로그 장비 트랜잭션 크기(GE-10) — 장비당 읽기 1건·쓰기 최대 3건.
+const CATALOG_IMPORT_CHUNK_SIZE = 50;
+
+/** 메모를 함께 저장할 장비(GE-10). 메모가 없으면 빈 문자열. */
+export interface GearWithMemo {
   gear: Gear;
   memo: string;
 }
+
+// 나눠 쓰는 동안 묶음 하나가 저장될 때마다 그 장비 id를 받는다. 뒤 묶음이 실패해도 앞 묶음은 남는다.
+export type OnGearsSaved = (gearIds: string[]) => void;
 
 class GearStore {
   // 외부 링크(coupangUrl·productUrl)는 /gear 문서에만 있어 카드 마운트마다 getDoc이 반복된다.
@@ -523,7 +530,8 @@ class GearStore {
    * 메모는 `Gear.getData()`에 없는 필드라(DM-3) 장비 생성과 같은 쓰기에 따로 더한다.
    */
   public async registerCustomGearsWithMemo(
-    entries: CustomGearWithMemo[]
+    entries: GearWithMemo[],
+    onSaved?: OnGearsSaved
   ): Promise<void> {
     if (entries.some(({ gear }) => !gear.getIsCustom())) {
       throw new Error('Only custom gear can be imported');
@@ -535,18 +543,141 @@ class GearStore {
       index += CUSTOM_IMPORT_CHUNK_SIZE
     ) {
       const batch = writeBatch(this.getStore());
+      const chunk = entries.slice(index, index + CUSTOM_IMPORT_CHUNK_SIZE);
 
-      entries
-        .slice(index, index + CUSTOM_IMPORT_CHUNK_SIZE)
-        .forEach(({ gear, memo }) => {
-          batch.set(this.getUserGearRef(gear.getId()), {
-            ...gear.getData(),
-            ...(memo ? { memo } : {}),
-          });
+      chunk.forEach(({ gear, memo }) => {
+        batch.set(this.getUserGearRef(gear.getId()), {
+          ...gear.getData(),
+          ...(memo ? { memo } : {}),
         });
+      });
 
       await batch.commit();
+      onSaved?.(chunk.map(({ gear }) => gear.getId()));
     }
+  }
+
+  /**
+   * 카탈로그 장비를 메모와 함께 한꺼번에 저장한다(GE-10). 실패는 던진다.
+   *
+   * 집계(`gear-rank`·`brand-rank`) 결과는 `registerStrict`와 같다. 창고 확인과 쓰기를 한 트랜잭션에
+   * 묶어, 다시 시도해도 이미 저장된 장비를 덮어쓰거나 집계를 두 번 올리지 않는다.
+   */
+  public async registerCatalogGearsWithMemo(
+    entries: GearWithMemo[],
+    onSaved?: OnGearsSaved
+  ): Promise<void> {
+    if (entries.some(({ gear }) => gear.getIsCustom())) {
+      throw new Error('Only catalog gear can be linked');
+    }
+
+    for (
+      let index = 0;
+      index < entries.length;
+      index += CATALOG_IMPORT_CHUNK_SIZE
+    ) {
+      const chunk = entries.slice(index, index + CATALOG_IMPORT_CHUNK_SIZE);
+
+      await this.registerCatalogChunk(chunk);
+      onSaved?.(chunk.map(({ gear }) => gear.getId()));
+    }
+  }
+
+  private async registerCatalogChunk(chunk: GearWithMemo[]): Promise<void> {
+    // 집계 문서는 여러 사용자가 함께 올린다. 트랜잭션 안에서 읽으면 남의 쓰기와 부딪혀 재시도가 늘어
+    // 있는지만 먼저 읽고, 증가는 `increment`에 맡긴다.
+    const [rankIds, brandKeys] = await Promise.all([
+      this.getExistingIds(
+        'gear-rank',
+        chunk.map(({ gear }) => gear.getId())
+      ),
+      this.getExistingIds(
+        'brand-rank',
+        chunk.map(({ gear }) => this.getBrandKey(gear)).filter(Boolean)
+      ),
+    ]);
+
+    await runTransaction(this.getStore(), async transaction => {
+      const snapshots = await Promise.all(
+        chunk.map(({ gear }) =>
+          transaction.get(this.getUserGearRef(gear.getId()))
+        )
+      );
+      const added = chunk.filter((_, index) => !snapshots[index]?.exists());
+      const updatedAt = new Date();
+      // 같은 브랜드가 여럿이면 문서 하나에 합쳐 올린다.
+      const gearsByBrand = new Map<string, Gear[]>();
+
+      added.forEach(({ gear, memo }) => {
+        const id = gear.getId();
+        const brandKey = this.getBrandKey(gear);
+
+        transaction.set(this.getUserGearRef(id), {
+          ...gear.getData(),
+          ...(memo ? { memo } : {}),
+        });
+        transaction.set(
+          doc(this.getStore(), 'gear-rank', id),
+          {
+            ...(rankIds.has(id)
+              ? {}
+              : { id, category: gear.getGroupCategory() }),
+            count: increment(1),
+            updatedAt,
+          },
+          { merge: true }
+        );
+
+        if (brandKey) {
+          gearsByBrand.set(brandKey, [
+            ...(gearsByBrand.get(brandKey) ?? []),
+            gear,
+          ]);
+        }
+      });
+
+      gearsByBrand.forEach((gears, brandKey) => {
+        transaction.set(
+          doc(this.getStore(), 'brand-rank', brandKey),
+          {
+            ...(brandKeys.has(brandKey)
+              ? {}
+              : {
+                  brandKey,
+                  companyKorean: gears[0]?.getCompanyKorean() ?? '',
+                  company: gears[0]?.getCompany() ?? '',
+                }),
+            ownerCount: increment(gears.length),
+            updatedAt,
+          },
+          { merge: true }
+        );
+      });
+    });
+  }
+
+  // 문서 id로 쓸 수 없는 브랜드(`/` 포함)는 집계하지 않는다.
+  private getBrandKey(gear: Gear): string {
+    const brandKey = toBrandKey(gear.getCompanyKorean(), gear.getCompany());
+
+    return brandKey.includes('/') ? '' : brandKey;
+  }
+
+  private async getExistingIds(
+    collectionName: string,
+    ids: string[]
+  ): Promise<Set<string>> {
+    const snapshots = await Promise.all(
+      Array.from(new Set(ids)).map(id =>
+        getDoc(doc(this.getStore(), collectionName, id))
+      )
+    );
+
+    return new Set(
+      snapshots
+        .filter(snapshot => snapshot.exists())
+        .map(snapshot => snapshot.id)
+    );
   }
 
   // `clearNameJapanese`: 사용자가 이름을 고쳤을 때 일본어 이름을 지운다(GE-4, L10N-13). merge 쓰기에서

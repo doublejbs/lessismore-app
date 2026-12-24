@@ -581,6 +581,14 @@
     "worn": "着用",
     "consumable": "消耗品",
     "existing": "追加済み",
+    "catalog": {
+      "linked": "リンク先: {{name}}",
+      "similar": "似ている製品あり",
+      "hint": "製品を選ぶか、リンクを解除します",
+      "sheetTitle": "どの製品ですか？",
+      "keepAsEntered": "入力した名前のまま保存",
+      "taken": "別のアイテムで使用中"
+    },
     "selectedCount_other": "{{count}}点を選択中",
     "save_other": "{{count}}点を取り込む",
     "saving": "取り込み中…",

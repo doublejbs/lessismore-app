@@ -17,19 +17,23 @@ const toMatchKey = (name: string, weight: number): string => {
  */
 export const matchWarehouseGears = (
   items: readonly GearImportItem[],
-  warehouse: readonly GearData[]
+  warehouse: readonly GearData[],
+  // 다른 항목이 이미 쓰는 장비.
+  usedIds: ReadonlySet<string> = new Set()
 ): Map<string, string> => {
   const idsByKey = new Map<string, string[]>();
   const matched = new Map<string, string>();
 
-  warehouse.forEach(gear => {
-    const key = toMatchKey(
-      getGearDisplayName(gear, getAppLanguage()),
-      parseGearWeight(gear.weight)
-    );
+  warehouse
+    .filter(({ id }) => !usedIds.has(id))
+    .forEach(gear => {
+      const key = toMatchKey(
+        getGearDisplayName(gear, getAppLanguage()),
+        parseGearWeight(gear.weight)
+      );
 
-    idsByKey.set(key, [...(idsByKey.get(key) ?? []), gear.id]);
-  });
+      idsByKey.set(key, [...(idsByKey.get(key) ?? []), gear.id]);
+    });
 
   items.forEach(item => {
     const gearId = idsByKey.get(toMatchKey(item.name, item.weight))?.shift();

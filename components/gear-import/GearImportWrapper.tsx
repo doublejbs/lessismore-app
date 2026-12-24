@@ -10,6 +10,8 @@ const GearImportWrapper: FC = () => {
 
   useEffect(() => {
     gearImport.initialize();
+
+    return () => gearImport.dispose();
   }, [gearImport]);
 
   return <GearImportScreen gearImport={gearImport} />;

@@ -158,7 +158,7 @@
 | `used` | string[] | "사용함"으로 기록된 배낭 ID 배열 |
 | `useless` | string[] | "사용 안 함"으로 기록된 배낭 ID 배열 |
 | `createDate` | number | 생성 시각 (epoch ms) |
-| `memo` | string? | **사용자 장비 메모**(상태·가격·구매일 등 자유 입력, 최대 1,000자 — [GearEdit.md](GearEdit.md) GE-9, 2026-12-09). `users/{uid}/gears/{id}`에만 둔다 — 카탈로그(`gear`)·`gear-rank`·배낭·템플릿·그룹 스냅샷에 **복사하지 않는다**. 읽기는 `imageUrl`처럼 본인 창고 경로(`toOwnerGearExtra`)에서만, 쓰기는 `Gear.getData()`에 넣지 않고 전용 갱신(`updateDoc`)으로 한다(빈 값이면 `deleteField()`). 예외: LighterPack 불러오기(GE-10)는 새 장비 문서를 만드는 같은 배치에 `memo`를 함께 넣는다. 주의: 현재 보안 규칙상 `users/{uid}/gears`는 다른 사용자도 읽을 수 있어 **비밀 보장은 아니다** — 앱 화면에서만 본인에게 보인다 |
+| `memo` | string? | **사용자 장비 메모**(상태·가격·구매일 등 자유 입력, 최대 1,000자 — [GearEdit.md](GearEdit.md) GE-9, 2026-12-09). `users/{uid}/gears/{id}`에만 둔다 — 카탈로그(`gear`)·`gear-rank`·배낭·템플릿·그룹 스냅샷에 **복사하지 않는다**. 읽기는 `imageUrl`처럼 본인 창고 경로(`toOwnerGearExtra`)에서만, 쓰기는 `Gear.getData()`에 넣지 않고 전용 갱신(`updateDoc`)으로 한다(빈 값이면 `deleteField()`). 예외: LighterPack 불러오기(GE-10)는 새 장비 문서를 만드는 같은 쓰기에 `memo`를 함께 넣는다 — 커스텀 장비는 배치, 카탈로그에 연결한 장비는 `gear-rank`·`brand-rank` 집계와 묶은 트랜잭션이다. 집계 문서에는 넣지 않는다. 주의: 현재 보안 규칙상 `users/{uid}/gears`는 다른 사용자도 읽을 수 있어 **비밀 보장은 아니다** — 앱 화면에서만 본인에게 보인다 |
 | `coupangUrl` | string | 옵셔널. 쿠팡 파트너스 최저가 구입 링크. 카탈로그 `gear/{id}`에만 두는 상품 속성 — 사용자 사본엔 복사 안 함 (GD-5). **실데이터 27건(0.1%)** |
 | `productUrl` | string | 옵셔널. **브랜드 공식몰 상품 페이지 링크**(크롤 파이프라인 기록). `coupangUrl`과 같은 규칙 — 카탈로그에만 두고 사용자 사본엔 복사하지 않는다 (GD-5). **실데이터 37,576건(90.8%)** 으로 커버리지가 쿠팡보다 훨씬 넓다 |
 | `productImageUrl` | string | 옵셔널. `productUrl` 페이지의 **`og:image` 절대 URL**(브랜드 CDN). 미리보기 카드(GD-5a) 전용이며 **이 필드만 렌더한다** — 같은 사진이라도 `imageUrl`을 대신 쓰면 안 된다(§1 경계). **백필로 미리 모으지 않는다** — 그 장비를 처음 연 네이티브 클라이언트가 og를 한 번 읽어 채운다(GD-5a). 웹은 CORS로 수집을 못 하지만 채워진 값은 그대로 읽는다 |

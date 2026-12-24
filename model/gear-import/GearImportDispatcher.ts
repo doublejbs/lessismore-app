@@ -2,8 +2,10 @@ import app from '@/model/app/App';
 import { getUpcomingWeekend } from '@/model/bag/QuickBagDefaults';
 import BagDetail from '@/model/bag-detail/BagDetail';
 import Order from '@/model/order/Order';
-import { CustomGearWithMemo, GearData } from '@/model/store/GearStore';
+import { CatalogSearchResult } from '@/model/search/SearchStore';
+import { GearData, GearWithMemo, OnGearsSaved } from '@/model/store/GearStore';
 import Warehouse from '@/model/warehouse/Warehouse';
+import { CatalogQuery } from './CatalogGearMatcher';
 import GearImportLoadError from './GearImportLoadError';
 import GearImportLoadResult from './GearImportLoadResult';
 import { getLighterPackCsvUrl } from './LighterPackLink';
@@ -74,9 +76,28 @@ class GearImportDispatcher {
     return app.getGearStore()!.getWarehouseGearData();
   }
 
+  public async searchCatalogGears(
+    queries: readonly CatalogQuery[]
+  ): Promise<CatalogSearchResult[]> {
+    return app.getSearchStore()!.searchCatalogGears(queries);
+  }
+
   // 커스텀 장비 신규 저장(CustomGear)처럼 저장 뒤 창고·배낭 편집 정렬을 `최근 추가순`으로 되돌린다.
-  public async registerGears(entries: CustomGearWithMemo[]): Promise<void> {
-    await app.getGearStore()!.registerCustomGearsWithMemo(entries);
+  public async registerGears(
+    entries: GearWithMemo[],
+    onSaved: OnGearsSaved
+  ): Promise<void> {
+    const gearStore = app.getGearStore()!;
+
+    // 연결이 끊기면 트랜잭션은 바로 실패하고 배치는 대기열에 남는다. 먼저 실패해야 남는 쓰기가 없다.
+    await gearStore.registerCatalogGearsWithMemo(
+      entries.filter(({ gear }) => !gear.getIsCustom()),
+      onSaved
+    );
+    await gearStore.registerCustomGearsWithMemo(
+      entries.filter(({ gear }) => gear.getIsCustom()),
+      onSaved
+    );
     await Order.new(Warehouse.ORDER_KEY).saveLastOrderOption();
     await Order.new(BagDetail.ORDER_KEY).saveLastOrderOption();
   }
@@ -99,10 +120,11 @@ class GearImportDispatcher {
     app.getAnalyticsManager()?.logClick('gear_import_load', { result });
   }
 
-  public logSave(count: number, withTrip: boolean): void {
+  public logSave(count: number, withTrip: boolean, linkedCount: number): void {
     app.getAnalyticsManager()?.logClick('gear_import_save', {
       count,
       with_trip: withTrip,
+      linked_count: linkedCount,
     });
   }
 }

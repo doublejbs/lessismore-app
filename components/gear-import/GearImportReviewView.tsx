@@ -1,10 +1,12 @@
-import { FC } from 'react';
-import { SectionList, StyleSheet, View } from 'react-native';
+import { FC, useState } from 'react';
+import { Keyboard, SectionList, StyleSheet, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 import GearImport from '@/model/gear-import/GearImport';
+import { GearImportItem } from '@/model/gear-import/GearImportItem';
+import GearImportCatalogPickerView from './GearImportCatalogPickerView';
 import GearImportFooterView from './GearImportFooterView';
 import GearImportReviewHeaderView from './GearImportReviewHeaderView';
 import GearImportRowView from './GearImportRowView';
@@ -17,6 +19,15 @@ interface Props {
 /** 2단계 — 가져올 항목 확인(GE-10). 수백 개짜리 목록도 있어 가상화 목록으로 그린다. */
 const GearImportReviewView: FC<Props> = ({ gearImport, onSave }) => {
   const l10n = app.getL10n();
+  // 닫히는 동안에도 내용이 남아 있도록 항목과 열림 상태를 따로 둔다.
+  const [pickerItem, setPickerItem] = useState<GearImportItem | null>(null);
+  const [isPickerVisible, setIsPickerVisible] = useState(false);
+
+  const handlePressLink = (item: GearImportItem) => {
+    Keyboard.dismiss();
+    setPickerItem(item);
+    setIsPickerVisible(true);
+  };
 
   return (
     <View style={styles.container}>
@@ -28,6 +39,7 @@ const GearImportReviewView: FC<Props> = ({ gearImport, onSave }) => {
             gearImport={gearImport}
             item={item}
             divided={index > 0}
+            onPressLink={handlePressLink}
           />
         )}
         renderSectionHeader={({ section }) => (
@@ -52,6 +64,14 @@ const GearImportReviewView: FC<Props> = ({ gearImport, onSave }) => {
         windowSize={11}
       />
       <GearImportFooterView gearImport={gearImport} onSave={onSave} />
+      {pickerItem ? (
+        <GearImportCatalogPickerView
+          gearImport={gearImport}
+          item={pickerItem}
+          visible={isPickerVisible}
+          onClose={() => setIsPickerVisible(false)}
+        />
+      ) : null}
     </View>
   );
 };

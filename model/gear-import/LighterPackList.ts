@@ -69,6 +69,7 @@ export const parseLighterPackItems = (csv: string): GearImportItem[] => {
         sourceCategory,
         memo: description.slice(0, MAX_MEMO_LENGTH).trim(),
         weight: Math.round(toGrams(read('weight'), read('unit')) * multiplier),
+        isMultiple: multiplier !== 1,
         category: guessGearCategory(name, sourceCategory, description),
         worn: read('worn') !== '',
         consumable: read('consumable') !== '',

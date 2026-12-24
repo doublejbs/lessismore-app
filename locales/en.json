@@ -592,6 +592,14 @@
     "worn": "Worn",
     "consumable": "Consumable",
     "existing": "Already added",
+    "catalog": {
+      "linked": "Linked to {{name}}",
+      "similar": "Similar gear found",
+      "hint": "Choose a product or remove the link",
+      "sheetTitle": "Which product is this?",
+      "keepAsEntered": "Save with the name as entered",
+      "taken": "Used by another item"
+    },
     "selectedCount_one": "{{count}} item selected",
     "selectedCount_other": "{{count}} items selected",
     "save_one": "Import {{count}} item",

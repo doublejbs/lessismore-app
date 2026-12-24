@@ -581,6 +581,14 @@
     "worn": "착용",
     "consumable": "소모품",
     "existing": "이미 있음",
+    "catalog": {
+      "linked": "연결: {{name}}",
+      "similar": "비슷한 제품 있음",
+      "hint": "제품을 고르거나 연결을 해제해요",
+      "sheetTitle": "어떤 제품인가요?",
+      "keepAsEntered": "입력한 이름 그대로 저장",
+      "taken": "다른 항목에서 사용 중"
+    },
     "selectedCount_other": "{{count}}개 선택",
     "save_other": "{{count}}개 가져오기",
     "saving": "가져오는 중…",

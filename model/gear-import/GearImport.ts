@@ -1,19 +1,31 @@
 import { makeAutoObservable, observable } from 'mobx';
 import Gear from '@/model/gear/Gear';
+import { parseGearWeight } from '@/model/gear/GearWeight';
+import { GearData } from '@/model/store/GearStore';
+import { CatalogCandidate, toLinkedGear } from './CatalogCandidate';
+import { CatalogMatch } from './CatalogGearMatcher';
+import CatalogMatchFinder from './CatalogMatchFinder';
 import GearImportDispatcher from './GearImportDispatcher';
 import { GearImportItem } from './GearImportItem';
 import GearImportLoadError from './GearImportLoadError';
 import GearImportLoadResult from './GearImportLoadResult';
 import GearImportSaveError from './GearImportSaveError';
 import GearImportStep from './GearImportStep';
+import { matchLinkedWarehouseGears } from './LinkedWarehouseGearMatcher';
 import { parseLighterPackListId } from './LighterPackLink';
-import { parseLighterPackItems, parseLighterPackListName } from './LighterPackList';
+import {
+  parseLighterPackItems,
+  parseLighterPackListName,
+} from './LighterPackList';
 import { RequestTimeoutError, withTimeout } from './RequestTimeout';
 import { matchWarehouseGears } from './WarehouseGearMatcher';
 
 const DEFAULT_TRIP_NAME = 'LighterPack';
 
 const WAREHOUSE_TIMEOUT_MS = 10000;
+
+// 검색이 늦으면 연결 없이 확인 단계로 간다.
+const CATALOG_TIMEOUT_MS = 5000;
 
 // 저장 중에는 화면을 닫지 못하므로, 연결이 끊겨 Firestore 쓰기가 끝나지 않아도 풀려야 한다.
 const SAVE_TIMEOUT_MS = 30000;
@@ -22,6 +34,14 @@ export interface GearImportSection {
   // LighterPack 카테고리명. 없으면 빈 문자열.
   readonly title: string;
   readonly data: readonly GearImportItem[];
+}
+
+// 확인 단계에 보여 줄 목록.
+interface GearImportList {
+  readonly items: readonly GearImportItem[];
+  readonly name: string;
+  readonly existingGearIds: Map<string, string>;
+  readonly matches: Map<string, CatalogMatch<CatalogCandidate>>;
 }
 
 export interface GearImportSaveResult {
@@ -74,12 +94,22 @@ class GearImport {
   private selectedKeys = new Set<string>();
   // 항목 key → 창고에 이미 있는 장비 id.
   private existingGearIds = new Map<string, string>();
+  // 항목 key → 카탈로그 후보. 연결을 바꿔도 그대로 둔다.
+  private candidates = new Map<string, readonly CatalogCandidate[]>();
+  // 항목 key → 연결한 카탈로그 장비.
+  private links = new Map<string, CatalogCandidate>();
+  // 불러오는 동안 링크를 바꾸거나 화면을 닫으면 올려서 그 결과를 버린다.
+  private loadId = 0;
   private tripEnabled = true;
   private tripName = '';
   private saving = false;
   private saveError: GearImportSaveError | null = null;
   // 이 화면에서 만든 장비 id — 실패한 뒤 다시 시도해도 새 장비 수를 맞게 센다.
   private readonly createdGearIds = new Set<string>();
+  // 처음 저장을 누른 때. 나눠 저장되거나 다시 시도해도 장비가 목록 순서로 놓인다.
+  private saveBaseTime = 0;
+  // 항목 key → 이 화면에서 저장을 시도한 장비 id.
+  private readonly attemptedGearIds = new Map<string, string>();
   // 시간 초과로 결과를 모르는 쓰기. 남아 있는 동안 선택·이름·토글을 잠그고, 다시 시도할 때 먼저 기다린다 —
   // 바꾼 내용이 버려진 채 성공으로 보이거나 같은 장비·여행을 두 번 만들지 않는다.
   private pendingRegister: Promise<void> | null = null;
@@ -92,17 +122,27 @@ class GearImport {
     makeAutoObservable<
       GearImport,
       | 'dispatcher'
+      | 'loadId'
+      | 'candidates'
+      | 'links'
       | 'items'
       | 'sections'
       | 'createdGearIds'
+      | 'saveBaseTime'
+      | 'attemptedGearIds'
       | 'pendingRegister'
       | 'pendingTrip'
       | 'savedGearIds'
     >(this, {
       dispatcher: false,
+      loadId: false,
+      candidates: observable.ref,
+      links: observable.shallow,
       items: observable.ref,
       sections: observable.ref,
       createdGearIds: false,
+      saveBaseTime: false,
+      attemptedGearIds: false,
       pendingRegister: observable.ref,
       pendingTrip: observable.ref,
       savedGearIds: false,
@@ -113,6 +153,10 @@ class GearImport {
     if (!this.dispatcher.isLoggedIn()) {
       this.dispatcher.showLogIn();
     }
+  }
+
+  public dispose() {
+    this.cancelLoading();
   }
 
   public getStep() {
@@ -128,6 +172,7 @@ class GearImport {
   public setLink(value: string) {
     this.link = value;
     this.loadError = null;
+    this.cancelLoading();
   }
 
   public canLoad() {
@@ -155,13 +200,26 @@ class GearImport {
 
     this.startLoading();
 
-    const result = await this.loadList();
+    const loadId = this.loadId;
+    const loaded = await this.loadList();
+
+    if (loadId !== this.loadId) {
+      return;
+    }
+
+    const result =
+      typeof loaded === 'string' ? loaded : GearImportLoadResult.Success;
+
+    if (typeof loaded !== 'string') {
+      this.showList(loaded);
+    }
 
     this.finishLoading(result);
     this.dispatcher.logLoad(result);
   }
 
-  private async loadList(): Promise<GearImportLoadResult> {
+  // 불러온 목록 또는 실패 이유.
+  private async loadList(): Promise<GearImportList | GearImportLoadResult> {
     const listId = parseLighterPackListId(this.link);
 
     if (!listId) {
@@ -182,18 +240,74 @@ class GearImport {
         WAREHOUSE_TIMEOUT_MS
       );
 
-      this.showList(
+      return {
         items,
-        matchWarehouseGears(items, warehouse),
-        parseLighterPackListName(contentDisposition)
-      );
-
-      return GearImportLoadResult.Success;
+        name: parseLighterPackListName(contentDisposition),
+        ...(await this.findGears(items, warehouse)),
+      };
     } catch (error) {
       return error instanceof GearImportLoadError
         ? error.result
         : GearImportLoadResult.Network;
     }
+  }
+
+  // 창고에 이미 있는 장비를 먼저 가리고, 남은 항목만 카탈로그에서 찾는다.
+  private async findGears(
+    items: readonly GearImportItem[],
+    warehouse: readonly GearData[]
+  ): Promise<Pick<GearImportList, 'existingGearIds' | 'matches'>> {
+    const existingGearIds = matchWarehouseGears(items, warehouse);
+    const getRest = () => items.filter(({ key }) => !existingGearIds.has(key));
+    const addExisting = (gearIds: Map<string, string>) => {
+      gearIds.forEach((gearId, key) => existingGearIds.set(key, gearId));
+    };
+
+    addExisting(
+      matchLinkedWarehouseGears(
+        getRest(),
+        warehouse,
+        new Set(existingGearIds.values())
+      )
+    );
+
+    const usedIds = new Set(existingGearIds.values());
+    const ownedWeights = new Map(
+      warehouse
+        .filter(({ id }) => !usedIds.has(id))
+        .map(({ id, weight }) => [id, parseGearWeight(weight)])
+    );
+
+    return {
+      existingGearIds,
+      matches: await this.findMatches(getRest(), ownedWeights),
+    };
+  }
+
+  // 검색이 실패하거나 늦으면 그때까지 찾은 연결만으로 이어 간다 — 불러오기를 막지 않는다(GE-10).
+  private async findMatches(
+    items: readonly GearImportItem[],
+    ownedWeights: ReadonlyMap<string, number>
+  ): Promise<GearImportList['matches']> {
+    const finder = new CatalogMatchFinder(
+      queries => this.dispatcher.searchCatalogGears(queries),
+      ownedWeights
+    );
+
+    try {
+      await withTimeout(finder.find(items), CATALOG_TIMEOUT_MS);
+    } catch (error) {
+      console.warn('카탈로그 연결 실패:', error); // l10n-ignore: 개발자 로그
+    } finally {
+      finder.stop();
+    }
+
+    return finder.getMatches();
+  }
+
+  private cancelLoading() {
+    this.loadId += 1;
+    this.loading = false;
   }
 
   private startLoading() {
@@ -206,18 +320,28 @@ class GearImport {
     this.loadError = result === GearImportLoadResult.Success ? null : result;
   }
 
-  private showList(
-    items: readonly GearImportItem[],
-    existingGearIds: Map<string, string>,
-    listName: string
-  ) {
+  private showList({ items, name, existingGearIds, matches }: GearImportList) {
     this.items = items;
     this.sections = toSections(items);
     this.existingGearIds = existingGearIds;
+    this.candidates = new Map(
+      Array.from(matches, ([key, match]) => [key, match.candidates])
+    );
+    this.links = new Map();
+    items.forEach(item => {
+      const match = matches.get(item.key);
+      const linked = [match?.owned, match?.linked].find(
+        candidate => candidate && !this.isTaken(item, candidate)
+      );
+
+      if (linked && !this.isExisting(item)) {
+        this.links.set(item.key, linked);
+      }
+    });
     this.selectedKeys = new Set(
       items.filter(item => item.selectedByDefault).map(item => item.key)
     );
-    this.tripName = listName;
+    this.tripName = name;
     this.step = GearImportStep.Review;
   }
 
@@ -233,6 +357,47 @@ class GearImport {
 
   public isExisting(item: GearImportItem) {
     return this.existingGearIds.has(item.key);
+  }
+
+  // 카탈로그 연결을 고를 수 있는 항목의 후보. `이미 있음`이면 고를 것이 없다.
+  public getCandidates(item: GearImportItem): readonly CatalogCandidate[] {
+    return this.isExisting(item) ? [] : (this.candidates.get(item.key) ?? []);
+  }
+
+  public getLinked(item: GearImportItem): CatalogCandidate | null {
+    return this.isExisting(item) ? null : (this.links.get(item.key) ?? null);
+  }
+
+  // 다른 항목이 이미 쓰는 제품인지. 카탈로그 장비는 창고에 하나만 담긴다.
+  public isTaken(item: GearImportItem, { id }: CatalogCandidate): boolean {
+    const isUsed = (gearId: string, key: string) => {
+      return gearId === id && key !== item.key;
+    };
+
+    return (
+      Array.from(this.links).some(([key, linked]) => isUsed(linked.id, key)) ||
+      Array.from(this.existingGearIds).some(([key, gearId]) =>
+        isUsed(gearId, key)
+      )
+    );
+  }
+
+  // null이면 연결을 풀고 입력한 이름 그대로 저장한다.
+  public setLinked(item: GearImportItem, candidate: CatalogCandidate | null) {
+    if (this.isLocked() || this.isExisting(item)) {
+      return;
+    }
+
+    if (!candidate) {
+      this.links.delete(item.key);
+    } else if (!this.isTaken(item, candidate)) {
+      this.links.set(item.key, candidate);
+    }
+  }
+
+  // 저장할 무게. LighterPack에 무게가 없으면 연결한 제품의 무게다.
+  public getWeight(item: GearImportItem): number {
+    return item.weight || (this.links.get(item.key)?.weight ?? 0);
   }
 
   public toggle(item: GearImportItem) {
@@ -264,7 +429,10 @@ class GearImport {
   }
 
   public getSelectedWeight() {
-    return this.getSelectedItems().reduce((sum, item) => sum + item.weight, 0);
+    return this.getSelectedItems().reduce(
+      (sum, item) => sum + this.getWeight(item),
+      0
+    );
   }
 
   public isTripEnabled() {
@@ -357,7 +525,11 @@ class GearImport {
     }
 
     this.finishSaving(null);
-    this.dispatcher.logSave(selected.length, bagId !== null);
+    this.dispatcher.logSave(
+      selected.length,
+      bagId !== null,
+      selected.filter(({ key }) => this.links.has(key)).length
+    );
 
     return {
       bagId,
@@ -389,28 +561,88 @@ class GearImport {
       this.dispatcher.getWarehouseGears(),
       WAREHOUSE_TIMEOUT_MS
     );
-    const gearIds = matchWarehouseGears(selected, warehouse);
-    const now = Date.now();
+    this.applyAttemptedGears(new Set(warehouse.map(({ id }) => id)));
+
+    const gearIds = this.findSavedGears(selected, warehouse);
+
+    this.saveBaseTime = this.saveBaseTime || Date.now();
+
     const entries = selected
       .filter(item => !gearIds.has(item.key))
-      .map((item, index) => {
+      .map(item => {
         // `최근 추가순`에서도 목록 순서가 남도록 1ms씩 앞당긴다.
-        const gear = this.toGear(item, now - index);
+        const createDate = this.saveBaseTime - this.items.indexOf(item);
+        const linked = this.links.get(item.key);
+        const gear = linked
+          ? toLinkedGear(linked, this.getWeight(item), createDate)
+          : this.toGear(item, createDate);
 
         gearIds.set(item.key, gear.getId());
         this.createdGearIds.add(gear.getId());
+        this.recordAttempt(item.key, gear.getId());
 
         return { gear, memo: item.memo };
       });
 
     if (entries.length > 0) {
-      await this.waitForRegister(this.dispatcher.registerGears(entries));
+      await this.waitForRegister(
+        this.dispatcher.registerGears(entries, savedIds =>
+          this.applyAttemptedGears(new Set(savedIds))
+        )
+      );
     }
 
     this.applySavedGears(gearIds);
     this.savedGearIds = selected.flatMap(item => gearIds.get(item.key) ?? []);
 
     return this.savedGearIds;
+  }
+
+  // 같은 제품을 다른 항목으로 옮겨 연결했으면 앞선 시도는 잊는다 — 두 항목이 한 장비로 굳지 않게.
+  private recordAttempt(key: string, gearId: string) {
+    this.attemptedGearIds.forEach((attemptedId, attemptedKey) => {
+      if (attemptedId === gearId) {
+        this.attemptedGearIds.delete(attemptedKey);
+      }
+    });
+    this.attemptedGearIds.set(key, gearId);
+  }
+
+  // 저장된 항목은 뒤 묶음이 실패해도 `이미 있음`으로 굳힌다 — 연결을 바꿔 다시 저장하면
+  // 앞서 저장한 장비와 집계가 남는다. 응답을 못 받은 저장은 다시 시도할 때 창고를 읽어 알아낸다.
+  private applyAttemptedGears(savedIds: ReadonlySet<string>) {
+    this.attemptedGearIds.forEach((gearId, key) => {
+      if (savedIds.has(gearId)) {
+        this.existingGearIds.set(key, gearId);
+      }
+    });
+  }
+
+  // 새로 만들지 않고 창고 장비를 쓸 항목 key → 장비 id.
+  private findSavedGears(
+    selected: readonly GearImportItem[],
+    warehouse: readonly GearData[]
+  ): Map<string, string> {
+    const warehouseIds = new Set(warehouse.map(({ id }) => id));
+    const gearIds = new Map<string, string>();
+
+    selected.forEach(item => {
+      const gearId =
+        this.existingGearIds.get(item.key) ?? this.links.get(item.key)?.id;
+
+      if (gearId && warehouseIds.has(gearId)) {
+        gearIds.set(item.key, gearId);
+      }
+    });
+
+    // 연결한 항목은 이름으로 찾지 않는다 — 고른 제품이 아닌 장비로 바뀐다.
+    matchWarehouseGears(
+      selected.filter(({ key }) => !gearIds.has(key) && !this.links.has(key)),
+      warehouse,
+      new Set(gearIds.values())
+    ).forEach((gearId, key) => gearIds.set(key, gearId));
+
+    return gearIds;
   }
 
   private async waitForRegister(request: Promise<void>): Promise<void> {
