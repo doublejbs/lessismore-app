@@ -102,6 +102,10 @@ export const Acg = {
    * 날짜·메타의 대비가 흔들렸다(2026-08-13 QA) — 산이 "은은하게 비치는" 최고 수준으로 올린다.
    */
   heroCardFill: 'rgba(255,255,255,0.86)',
+  // 흐리게 가린 미리 보기 행(TX-12) 위 덮개 — 웹은 `expo-blur` 블러 대신 이 반투명 흰 면만 얹는다.
+  veilFill: 'rgba(255,255,255,0.86)',
+  // 지면색으로 녹아드는 페이드의 투명 끝(TX-12 맛보기 카드·흐린 목록 가장자리 — expo-linear-gradient).
+  paperClear: 'rgba(255,255,255,0)',
   // 유리 광택 — CSS inset 그림자를 RN에서 낼 수 없어 헤어라인 테두리로 근사한다.
   glassStroke: 'rgba(255,255,255,0.9)',
   line: 'rgba(26,26,26,0.24)', // 섹션 경계
@@ -120,6 +124,8 @@ export const Acg = {
   // 종이 지면(#F4F3EF) 기준으로 뽑은 따뜻한 회색이라 순백 위에서는 누렇게 뜬다.
   // `controlFill`은 검색 필드·필터 칩·담기 버튼의 채움.
   controlFill: '#F2F2F2',
+  // `controlFill` 면 위에서 그라디언트를 투명으로 끝낼 때 쓰는 같은 색의 투명값(TX-12 블러 경계).
+  controlFillClear: 'rgba(242,242,242,0)',
   // 순백 위 중간 회색 — 플레이스홀더와 목록 행의 브랜드 줄. 대비 4.5:1로 AA를 넘긴다.
   textMuted: '#767676',
   /**
@@ -269,4 +275,19 @@ export const AcgLayout = {
   homeHeroHeight: 292,
   // 플로팅 탭바 아래로 콘텐츠가 흐르므로 스크롤 끝에 이만큼 비운다.
   scrollBottom: 130,
+  // 제목 바로 아래 설명 한 단락까지의 간격(알럿 제목 → 본문 등).
+  titleDescriptionGap: 8,
+  // 빈 상태·로딩 문구를 목록 자리 위에서 띄우는 거리.
+  emptyStateTop: 40,
+} as const;
+
+/**
+ * 행 안 보조 알약 버튼(예: 차단 해제 `해제`, CM-17). 높이의 절반이 모서리라 알약이 되고,
+ * 글자를 담으므로 고정 높이 대신 `minHeight + 세로 패딩`이다(Dynamic Type, HM-8).
+ */
+export const AcgPillButton = {
+  minHeight: 44,
+  paddingHorizontal: 16,
+  paddingVertical: 10,
+  borderRadius: 22,
 } as const;

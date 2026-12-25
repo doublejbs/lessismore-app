@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { observer } from 'mobx-react-lite';
 import {
   KeyboardAvoidingView,
@@ -10,22 +11,42 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgRadius, AcgType, Radius } from '@/constants/DesignTokens';
-import CommunityDetail from '@/model/community-detail/CommunityDetail';
+import { CommentThread } from '@/model/community-detail/CommentThread';
 import { COMMUNITY_COMMENT_MAX_LENGTH } from '@/model/community/CommunityLimits';
 import app from '@/model/app/App';
 import useKeyboard from '@/hooks/useKeyboard';
 
 interface Props {
-  detail: CommunityDetail;
+  detail: CommentThread;
   bottomInset: number;
+  // 아래는 여행 질문·댓글(TX-13)이 쓰는 선택 값 — 기본값은 커뮤니티 동작 그대로다.
+  placeholder?: string;
+  // 값이 바뀔 때마다 입력란에 포커스를 준다(`답글 달기`를 누른 경우).
+  focusToken?: number;
 }
 
 const COMPOSER_TOP_PADDING = 8;
 const COMPOSER_BOTTOM_GAP = 8;
 const IS_IOS = Platform.OS === 'ios';
 
-const CommunityDetailCommentComposerView = observer(({ detail, bottomInset }: Props) => {
+const CommunityDetailCommentComposerView = observer(({
+  detail,
+  bottomInset,
+  placeholder,
+  focusToken,
+}: Props) => {
   const { isKeyboardVisible } = useKeyboard();
+  const inputRef = useRef<TextInput>(null);
+  const placeholderText = placeholder ?? app.getL10n().t('community.comment.placeholder');
+
+  useEffect(() => {
+    if (focusToken === undefined || focusToken === 0) {
+      return;
+    }
+
+    inputRef.current?.focus();
+  }, [focusToken]);
+
   const target = detail.getReplyTarget();
   const editing = detail.isEditingComment();
   const loggedIn = app.getFirebase().isLoggedIn();
@@ -55,18 +76,19 @@ const CommunityDetailCommentComposerView = observer(({ detail, bottomInset }: Pr
         )}
         <View style={styles.row}>
           <TextInput
+            ref={inputRef}
             value={detail.getDraft()}
             onChangeText={value => detail.setDraft(value)}
             onFocus={() => { if (!loggedIn) { app.getLogInAlertManager()?.show(); } }}
             onPressIn={() => { if (!loggedIn) { app.getLogInAlertManager()?.show(); } }}
             editable={loggedIn && !isSubmitting}
-            placeholder={app.getL10n().t('community.comment.placeholder')}
+            placeholder={placeholderText}
             placeholderTextColor={Acg.textMuted}
             maxLength={COMMUNITY_COMMENT_MAX_LENGTH}
             style={styles.input}
             // 리턴키는 키보드만 닫는다 — 전송은 전송 버튼으로만 한다(onSubmitEditing을 붙이지 않는다).
             returnKeyType='done'
-            accessibilityLabel={app.getL10n().t('community.comment.placeholder')}
+            accessibilityLabel={placeholderText}
           />
           <TouchableOpacity
             style={[styles.submit, (!hasDraft || isSubmitting) && styles.submitDisabled]}

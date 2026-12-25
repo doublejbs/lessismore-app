@@ -16,7 +16,7 @@ import app from '@/model/app/App';
 import NotificationType from '@/model/notification/NotificationType';
 import { observer } from 'mobx-react-lite';
 
-type ToggleKey = 'packing' | 'useless' | 'reengage' | 'notice';
+type ToggleKey = 'packing' | 'useless' | 'reengage' | 'community' | 'notice';
 
 type ToggleRow = {
   key: ToggleKey;
@@ -27,6 +27,7 @@ const TOGGLE_ROWS: ToggleRow[] = [
   { key: 'packing', labelKey: 'notification.packing' },
   { key: 'useless', labelKey: 'notification.useless' },
   { key: 'reengage', labelKey: 'notification.reengage' },
+  { key: 'community', labelKey: 'notification.community' },
   { key: 'notice', labelKey: 'notification.notice' },
 ];
 
@@ -48,6 +49,7 @@ const NotificationSettingsView: FC = () => {
         packing: true,
         useless: true,
         reengage: true,
+        community: true,
         notice: true,
       }
   );
@@ -69,6 +71,8 @@ const NotificationSettingsView: FC = () => {
       await notificationManager.setUselessEnabled(value);
     } else if (key === 'reengage') {
       await notificationManager.setReengageEnabled(value);
+    } else if (key === 'community') {
+      await notificationManager.setCommunityEnabled(value);
     } else {
       await notificationManager.setNoticeEnabled(value);
     }

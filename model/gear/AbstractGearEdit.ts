@@ -86,7 +86,8 @@ abstract class AbstractGearEdit {
 
   protected validate() {
     switch (true) {
-      case !this.name: {
+      // 공백만 입력한 제품명도 빈 값으로 본다(GE-1).
+      case !this.name.trim(): {
         this.setErrorMessage(app.getL10n().t('gearEdit.nameRequired'));
         throw Error('Invalid name');
       }

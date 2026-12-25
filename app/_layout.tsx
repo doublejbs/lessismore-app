@@ -14,7 +14,8 @@ import { useColorScheme } from '@/hooks/useColorScheme';
 import app from '@/model/app/App';
 import { useEffect } from 'react';
 import SplashLoadingView from '@/components/ui/SplashLoadingView';
-import { View, Text, Platform, Image, AppState } from 'react-native';
+import HotUpdaterFallbackView from '@/components/ui/HotUpdaterFallbackView';
+import { Platform, AppState } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import ForceUpdateGateView from '@/components/app-update/ForceUpdateGateView';
 import AnnouncementSheetView from '@/components/announcement/AnnouncementSheetView';
@@ -23,6 +24,11 @@ import AdTrackingPromptSheetView from '@/components/ads/AdTrackingPromptSheetVie
 import SubscriptionNudgeSheetView from '@/components/subscription/SubscriptionNudgeSheetView';
 import { SUBSCRIPTION_AD_ENTRY_ENABLED } from '@/model/subscription/SubscriptionConstants';
 import { Acg } from '@/constants/DesignTokens';
+import {
+  isRouteInSheet,
+  NATIVE_HEADER_ROUTES,
+} from '@/constants/NativeHeaderRoutes';
+import SheetHeaderBackButtonView from '@/components/navigation/SheetHeaderBackButtonView';
 import OnboardingTripEntry from '@/model/onboarding/OnboardingTripEntry';
 
 // 네이티브 스플래시를 폰트 로드 후 직접 내려, 초기화(Firebase) 동안 React 스플래시
@@ -239,22 +245,37 @@ const RootLayout = () => {
       >
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name='(tabs)' options={{ headerShown: false }} />
+          {/* 시트 안에서 헤더가 뒤늦게 켜지면 화면이 다시 마운트된다 — 처음부터 켠 채로 연다(GD-15). */}
+          {NATIVE_HEADER_ROUTES.map(name => (
+            <Stack.Screen
+              key={name}
+              name={name}
+              options={({ navigation, route }) => ({
+                headerShown: Platform.OS === 'ios',
+                headerTransparent: true,
+                // 제목은 화면이 데이터를 읽은 뒤 채운다 — 비워 두지 않으면 로딩 중 라우트 이름이 보인다.
+                headerTitle: '',
+                headerBackButtonDisplayMode: 'minimal',
+                ...(isRouteInSheet(navigation.getState().routes, route.key)
+                  ? {
+                      headerLeft: () => (
+                        <SheetHeaderBackButtonView
+                          onPress={() => navigation.goBack()}
+                        />
+                      ),
+                    }
+                  : {}),
+              })}
+            />
+          ))}
           <Stack.Screen name='community/write' />
           <Stack.Screen name='community/[id]' />
           <Stack.Screen name='community/[id]/edit' />
           <Stack.Screen name='community/mine' />
           <Stack.Screen name='community/search' />
-          {/* 그룹(GRP-1~GRP-10) — 전부 기본 푸시다. 시트로 띄우는 화면은 없고,
-              iOS 투명 헤더는 각 화면이 Stack.Screen으로 지정한다(커뮤니티와 같은 관례). */}
-          <Stack.Screen name='group/new' />
+          {/* 그룹(GRP-1~GRP-10) — 전부 기본 푸시다. 나머지 그룹 화면은 `NATIVE_HEADER_ROUTES`에 있고,
+              제목·버튼은 각 화면이 Stack.Screen으로 지정한다(커뮤니티와 같은 관례). */}
           <Stack.Screen name='group/join' />
-          <Stack.Screen name='group/[id]' />
-          <Stack.Screen name='group/[id]/edit' />
-          <Stack.Screen name='group/[id]/member/[uid]' />
-          <Stack.Screen name='group/[id]/map' />
-          {/* 배낭 코스(BD-11) — 지도·목록·고도 그래프. 기본 푸시이고 iOS 투명 헤더는
-              화면이 Stack.Screen으로 지정한다(그룹 지도와 같은 관례). */}
-          <Stack.Screen name='bag/[id]/route' />
           <Stack.Screen
             name='custom'
             options={{
@@ -439,15 +460,12 @@ const RootLayout = () => {
               contentStyle: { backgroundColor: Acg.paper },
             }}
           />
-          {/* useless 플러스 구독 시트(SUB-2) — 배낭 추가 시트와 같은 formSheet 얼개(내용 높이만큼). */}
+          {/* useless 플러스 구독 화면(SUB-2, 2026-10-13 개정) — 전체 화면 안내. 닫기는 화면의 닫기 ×. */}
           <Stack.Screen
             name='subscription/index'
             options={{
               headerShown: false,
-              presentation: 'formSheet',
-              sheetAllowedDetents: 'fitToContents',
-              sheetGrabberVisible: true,
-              sheetCornerRadius: 20,
+              presentation: 'fullScreenModal',
               contentStyle: { backgroundColor: Acg.paper },
             }}
           />
@@ -563,41 +581,7 @@ const createAppComponent = () => {
       requestHeaders: {
         // if you want to use the request headers, you can add them here
       },
-      fallbackComponent: ({
-        progress,
-        status,
-      }: {
-        progress: number;
-        status: string;
-      }) => (
-        <View
-          style={{
-            flex: 1,
-            padding: 20,
-            borderRadius: 10,
-            justifyContent: 'center',
-            alignItems: 'center',
-            backgroundColor: '#151515',
-          }}
-        >
-          <Image
-            source={require('../assets/images/splash-icon.png')}
-            style={{ width: 200, height: 200 }}
-            resizeMode='contain'
-          />
-          <Text style={{ color: 'white', fontSize: 20, fontWeight: 'bold' }}>
-            {status === 'UPDATING'
-              ? '업데이트 중...' // l10n-ignore: L10n 초기화 전 HotUpdater 폴백 화면
-              : '업데이트 확인 중...' // l10n-ignore: L10n 초기화 전 HotUpdater 폴백 화면
-            }
-          </Text>
-          {progress > 0 ? (
-            <Text style={{ color: 'white', fontSize: 20, fontWeight: 'bold' }}>
-              {Math.round(progress * 100)}%
-            </Text>
-          ) : null}
-        </View>
-      ),
+      fallbackComponent: HotUpdaterFallbackView,
     })(observer(RootLayout));
   }
 };

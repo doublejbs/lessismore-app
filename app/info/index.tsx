@@ -105,6 +105,24 @@ const InfoView: FC = () => {
     router.push('/community/mine');
   };
 
+  const handleOpenBlockedUsers = () => {
+    router.push('/info/blocked-users' as never);
+  };
+
+  // TX-6: 여행 공유 설정. 행 우측에 켜짐/꺼짐 — 내 동의 문서 구독 값이다.
+  const handleOpenTripSharing = () => {
+    router.push('/info/trip-sharing' as never);
+  };
+
+  const tripExchangeConsentStore = app.getTripExchangeConsentStore();
+  const tripSharingLabel = tripExchangeConsentStore?.isLoaded()
+    ? l10n.t(
+        tripExchangeConsentStore.isActive()
+          ? 'tripExchange.settings.on'
+          : 'tripExchange.settings.off'
+      )
+    : '';
+
   const handleOpenLanguageSettings = () => {
     router.push('/info/language' as never);
   };
@@ -311,6 +329,29 @@ const InfoView: FC = () => {
             />
           </TouchableOpacity>
 
+          {isLoggedIn ? (
+            <TouchableOpacity
+              style={styles.button}
+              onPress={handleOpenTripSharing}
+              activeOpacity={0.7}
+              accessibilityRole='button'
+            >
+              <PretendardText weight='semibold' style={styles.buttonText}>
+                {l10n.t('tripExchange.settings.rowLabel')}
+              </PretendardText>
+              <View style={styles.rowAccessory}>
+                <PretendardText style={styles.rowSubtitle} numberOfLines={1}>
+                  {tripSharingLabel}
+                </PretendardText>
+                <Ionicons
+                  name='chevron-forward'
+                  size={18}
+                  color={Color.iconMuted}
+                />
+              </View>
+            </TouchableOpacity>
+          ) : null}
+
           {/* SUB §2·AU-4: `useless 플러스` 구독. 구독 중이면 같은 행이 관리 상태로 들어간다. */}
           {isSubscriptionRowVisible ? (
             <TouchableOpacity
@@ -366,6 +407,25 @@ const InfoView: FC = () => {
               color={Color.iconMuted}
             />
           </TouchableOpacity>
+
+          {/* CM-17: 차단한 사용자 목록·해제. 정책 행 묶음 앞에 둔다(AU-4). */}
+          {isLoggedIn ? (
+            <TouchableOpacity
+              style={styles.button}
+              onPress={handleOpenBlockedUsers}
+              activeOpacity={0.7}
+              accessibilityRole='button'
+            >
+              <PretendardText weight='semibold' style={styles.buttonText}>
+                {l10n.t('moderation.blockedUsers.title')}
+              </PretendardText>
+              <Ionicons
+                name='chevron-forward'
+                size={18}
+                color={Color.iconMuted}
+              />
+            </TouchableOpacity>
+          ) : null}
 
           {/* 전문은 별도 화면이 맡는다(AU-4) — 인라인 아코디언은 스크롤이 수천 pt로 늘어났다. */}
           <TouchableOpacity

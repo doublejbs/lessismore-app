@@ -75,6 +75,20 @@ export interface CommunityPostData {
   updatedAt: Date;
 }
 
+// 답글 대상(CM-7) — 답글의 답글도 같은 최상위 댓글(parentId)에 달고 대상 닉네임을 멘션한다.
+export interface CommunityReplyTarget {
+  parentId: string;
+  mentionedUserId: string;
+  mentionedUserName: string;
+}
+
+// 신고 사유 시트를 열 대상(CM-10).
+export interface CommunityReportTarget {
+  targetType: CommunityReportTargetType;
+  targetAuthorId: string;
+  commentId?: string;
+}
+
 export interface CommunityCommentData {
   id: string;
   status: CommunityContentStatus;
@@ -150,12 +164,15 @@ export interface CommunityReportInput {
   targetAuthorId: string;
   reason: CommunityReportReason;
   detail?: string;
+  // 같은 대상을 다시 알려야 할 때 문서 ID 끝에 붙인다(차단 → 해제 → 재차단 시 운영자 재알림, CM-17).
+  reportIdSuffix?: string;
 }
 
 export interface CommunityReportData {
   reporterId: string;
   targetType: CommunityReportTargetType;
-  targetPostId: string;
+  // 사용자 차단(`user`)은 차단한 자리를 모르면 비운다(DM-28).
+  targetPostId?: string;
   targetCommentId?: string;
   targetAuthorId: string;
   reason: CommunityReportReason;

@@ -15,6 +15,7 @@ import WarehouseDetail from '../../model/warehouse-detail/WarehouseDetail';
 import WarehouseDetailBasicInfoView from './WarehouseDetailBasicInfoView';
 import WarehouseDetailInformationView from './WarehouseDetailInformationView';
 import WarehouseDetailSpecsView from './WarehouseDetailSpecsView';
+import WarehouseDetailMemoView from './WarehouseDetailMemoView';
 import WarehouseDetailPurchaseView from './WarehouseDetailPurchaseView';
 import WarehouseDetailUsageHeroView from './WarehouseDetailUsageHeroView';
 import WarehouseDetailDeclutterBannerView from './WarehouseDetailDeclutterBannerView';
@@ -27,6 +28,7 @@ import WarehouseDetailExternalReviewView from './WarehouseDetailExternalReviewVi
 import LoadingView from '@/components/ui/LoadingView';
 import PretendardText from '../PretendardText';
 import { Acg, AcgLayout, AcgType, Spacing } from '@/constants/DesignTokens';
+import useIsInSheet from '@/hooks/useIsInSheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SearchGearAddToBagModalView from '../search/SearchGearAddToBagModalView';
 import Bag from '@/model/bag/Bag';
@@ -55,6 +57,8 @@ const IS_IOS = Platform.OS === 'ios';
 // 깔리면서 그 조건이 깨져 첫 항목이 헤더 뒤로 숨었다(2026-08-03 실기기 확인).
 // 자동 인셋을 끄고 헤더 높이를 직접 비운다.
 const NATIVE_HEADER_HEIGHT = 44;
+// 시트의 내비게이션 바는 그래버 아래에서 시작한다.
+const SHEET_HEADER_TOP_INSET = 16;
 // 알약 — 높이의 절반. Dynamic Type 확대로 실높이가 이보다 커지면 완전한 반원에서
 // 살짝 벗어나지만 시각 차는 무시할 수준이다(자매 컴포넌트 `BagDetailBottomBar` 패턴).
 const CTA_PILL_HEIGHT = 52;
@@ -66,6 +70,9 @@ const WarehouseDetailView: FC<Props> = ({ warehouseDetail }) => {
   const [loading, setLoading] = useState(false);
   const [showHeaderTitle, setShowHeaderTitle] = useState(false);
   const insets = useSafeAreaInsets();
+  // 시트 안에서는 상태바가 없어 상단 세이프에어리어를 비우지 않는다(GD-15).
+  const isInSheet = useIsInSheet();
+  const headerTopInset = isInSheet ? SHEET_HEADER_TOP_INSET : insets.top;
   const infoHeightRef = useRef(0);
   // AD-1: 카탈로그 장비를 둘러볼 때만 스크롤 맨 끝에 한 장(내 창고·커스텀 장비·담기 흐름 제외).
   const showAd = warehouseDetail.shouldShowAd();
@@ -100,6 +107,11 @@ const WarehouseDetailView: FC<Props> = ({ warehouseDetail }) => {
 
   const handlePressEdit = () => {
     app.getAnalyticsManager()?.logClick('gear_edit');
+    warehouseDetail.edit();
+  };
+
+  const handlePressAddMemo = () => {
+    app.getAnalyticsManager()?.logClick('gear_edit', { from: 'memo' });
     warehouseDetail.edit();
   };
 
@@ -219,7 +231,7 @@ const WarehouseDetailView: FC<Props> = ({ warehouseDetail }) => {
               IS_IOS
                 ? {
                     paddingTop:
-                      insets.top + NATIVE_HEADER_HEIGHT + Spacing.item,
+                      headerTopInset + NATIVE_HEADER_HEIGHT + Spacing.item,
                   }
                 : undefined
             }
@@ -242,6 +254,13 @@ const WarehouseDetailView: FC<Props> = ({ warehouseDetail }) => {
                 <WarehouseDetailInformationView gear={gear} />
               )}
             </View>
+            {/* 장비 메모(GD-14) — 본인 창고 장비만, 기본 정보 바로 아래 */}
+            {isAdded && (
+              <WarehouseDetailMemoView
+                gear={gear}
+                onPressAdd={handlePressAddMemo}
+              />
+            )}
             {/* 카테고리별 스펙 표(GD-8) — 기본 정보 아래, 배낭 기록/최저가 위 */}
             <WarehouseDetailSpecsView gear={gear} />
             {isAdded && (

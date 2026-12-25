@@ -25,13 +25,18 @@ import {
 import { RecommendedSpot } from '@/model/feed/FeedContentTypes';
 import { setPendingCampSite } from '@/model/camp-site/CampSiteMapHandoff';
 import app from '@/model/app/App';
+import {
+  getHomeCarouselCardWidth,
+  getHomeCarouselPage,
+  getHomeCarouselSnapInterval,
+  HOME_CAROUSEL_CARD_GAP,
+} from './HomeCarouselLayout';
+import HomeCarouselPageDotsView from './HomeCarouselPageDotsView';
 
 interface Props {
   recommendations: RecommendedSpot[];
 }
 
-const CARD_GAP = 10;
-const CARD_PEEK = 28;
 const PHOTO_BAND_HEIGHT = 110;
 const CARD_PADDING = 16;
 
@@ -63,10 +68,7 @@ const HomeRecommendedSpotsView: FC<Props> = ({ recommendations }) => {
     });
   };
 
-  const cardWidth =
-    recommendations.length > 1
-      ? width - AcgLayout.screenPadding * 2 - CARD_PEEK
-      : width - AcgLayout.screenPadding * 2;
+  const cardWidth = getHomeCarouselCardWidth(width, recommendations.length);
 
   const renderCard = ({ content, spot }: RecommendedSpot) => {
     const typeLabel = getCampSiteTypeLabel(spot.type);
@@ -147,35 +149,28 @@ const HomeRecommendedSpotsView: FC<Props> = ({ recommendations }) => {
           <ScrollView
             horizontal={true}
             showsHorizontalScrollIndicator={false}
-            snapToInterval={cardWidth + CARD_GAP}
+            snapToInterval={getHomeCarouselSnapInterval(cardWidth)}
             snapToAlignment='start'
             decelerationRate='fast'
             style={styles.carousel}
             contentContainerStyle={styles.carouselContent}
             onScroll={event => {
-              const page = Math.round(
-                event.nativeEvent.contentOffset.x / (cardWidth + CARD_GAP)
-              );
-
               setActivePage(
-                Math.min(Math.max(page, 0), recommendations.length - 1)
+                getHomeCarouselPage(
+                  event.nativeEvent.contentOffset.x,
+                  cardWidth,
+                  recommendations.length
+                )
               );
             }}
             scrollEventThrottle={16}
           >
             {recommendations.map(renderCard)}
           </ScrollView>
-          <View style={styles.pageDots} accessible={false}>
-            {recommendations.map(({ spot }, index) => (
-              <View
-                key={spot.id}
-                style={[
-                  styles.pageDot,
-                  index === activePage && styles.pageDotActive,
-                ]}
-              />
-            ))}
-          </View>
+          <HomeCarouselPageDotsView
+            count={recommendations.length}
+            activePage={activePage}
+          />
         </>
       )}
       {visibleImage?.content.imageAttribution ? (
@@ -196,7 +191,7 @@ const styles = StyleSheet.create({
   },
   carouselContent: {
     alignItems: 'stretch',
-    gap: CARD_GAP,
+    gap: HOME_CAROUSEL_CARD_GAP,
     paddingHorizontal: AcgLayout.screenPadding,
   },
   card: {
@@ -237,21 +232,6 @@ const styles = StyleSheet.create({
   summary: {
     ...AcgType.body,
     color: Acg.textMuted,
-  },
-  pageDots: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 10,
-  },
-  pageDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Acg.hairline,
-  },
-  pageDotActive: {
-    backgroundColor: Acg.ink,
   },
   credit: {
     ...AcgType.meta,

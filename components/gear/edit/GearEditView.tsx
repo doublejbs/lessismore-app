@@ -17,6 +17,7 @@ import WarehouseFilter from '@/model/warehouse/WarehouseFilter';
 import GearEditWeightView from '@/components/gear/edit/GearEditWeightView';
 import GearEditConfirmView from '@/components/gear/edit/GearEditConfirmView';
 import GearEditColorView from '@/components/gear/edit/GearEditColorView';
+import GearEditMemoView from '@/components/gear/edit/GearEditMemoView';
 import LoadingIconView from '@/components/ui/LoadingIconView';
 import PretendardText from '@/components/PretendardText';
 import AlertView from '@/components/alert/AlertView';
@@ -42,8 +43,9 @@ const GearEditView: FC<Props> = ({ gearEdit }) => {
   const nameInputRef = useRef<TextInput>(null);
   const companyInputRef = useRef<TextInput>(null);
   const weightInputRef = useRef<TextInput>(null);
+  const memoInputRef = useRef<TextInput>(null);
   const [focusedInput, setFocusedInput] = useState<
-    'name' | 'company' | 'weight' | null
+    'name' | 'company' | 'weight' | 'memo' | null
   >(null);
 
   const name = gearEdit.getName();
@@ -79,6 +81,9 @@ const GearEditView: FC<Props> = ({ gearEdit }) => {
         inputRef = companyInputRef;
       } else if (focusedInput === 'weight') {
         inputRef = weightInputRef;
+      } else if (focusedInput === 'memo') {
+        // 맨 아래 메모 입력이 키보드에 가리지 않도록 스크롤한다(GE-9).
+        inputRef = memoInputRef;
       }
 
       if (inputRef) {
@@ -311,6 +316,12 @@ const GearEditView: FC<Props> = ({ gearEdit }) => {
                   onFocus={() => setFocusedInput('weight')}
                 />
               )}
+              {/* 장비 메모(GE-9) — 폼 맨 아래 */}
+              <GearEditMemoView
+                ref={memoInputRef}
+                gearEdit={gearEdit}
+                onFocus={() => setFocusedInput('memo')}
+              />
             </View>
           </ScrollView>
           <View

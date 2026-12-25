@@ -3,32 +3,30 @@ import { ImperativeRouter } from 'expo-router';
 import { QueryDocumentSnapshot } from 'firebase/firestore';
 import app from '@/model/app/App';
 import CommunityComment from '@/model/community/CommunityComment';
+import {
+  filterVisibleComments,
+  sortCommentThread,
+} from '@/model/community/CommentThreadOrder';
 import CommunityCommentDeletedReason from '@/model/community/CommunityCommentDeletedReason';
 import CommunityContentStatus from '@/model/community/CommunityContentStatus';
-import { CommunityCommentData } from '@/model/community/CommunityData';
+import {
+  CommunityCommentData,
+  CommunityReplyTarget,
+  CommunityReportTarget,
+} from '@/model/community/CommunityData';
 import CommunityError from '@/model/community/CommunityError';
 import CommunityReportReason from '@/model/community/CommunityReportReason';
-import CommunityReportTargetType from '@/model/community/CommunityReportTargetType';
 import CommunityValidationError from '@/model/community/CommunityValidationError';
 import CommunityPost from '@/model/community/CommunityPost';
 import { notifyCommunityPostDeleted } from '@/model/community/CommunityFeedInvalidation';
 import { COMMUNITY_COMMENT_MAX_LENGTH } from '@/model/community/CommunityLimits';
 import { CampSpot } from '@/model/camp-site/CampSpotTypes';
+import { BLOCKED_AUTO_PAGE_LIMIT } from '@/model/block/BlockLimits';
+import { watchBlockedEmptyList } from '@/model/block/BlockedAutoPaging';
+import { CommentThread } from './CommentThread';
 import CommunityDetailDispatcher from './CommunityDetailDispatcher';
 
-export interface CommunityReplyTarget {
-  parentId: string;
-  mentionedUserId: string;
-  mentionedUserName: string;
-}
-
-export interface CommunityReportTarget {
-  targetType: CommunityReportTargetType;
-  targetAuthorId: string;
-  commentId?: string;
-}
-
-class CommunityDetail {
+class CommunityDetail implements CommentThread {
   public static from(router: ImperativeRouter, postId: string) {
     return new CommunityDetail(
       router,
@@ -127,10 +125,11 @@ class CommunityDetail {
       this.setPost(post);
       this.setLiked(likedResult.value);
       this.setMyVoteOptionIds(myVoteResult.value);
-      this.setComments(commentsResult.value.comments);
+      this.setComments(this.sortComments(commentsResult.value.comments));
       this.setCommentsCursor(commentsResult.value.cursor);
       this.setHasMoreComments(commentsResult.value.hasMore);
       this.setNotFound(false);
+      void this.loadMoreIfAllBlocked(commentsResult.value.comments, 0);
     } catch {
       this.setError(true);
       this.showToast('community.detail.failed');
@@ -351,17 +350,40 @@ class CommunityDetail {
   }
 
   public async loadMoreComments() {
+    await this.loadNextCommentsPage(0);
+  }
+
+  // CM-17: 보이는 댓글이 차단 필터로 0이 되면 다음 페이지를 받는다. 돌려주는 함수로 멈춘다.
+  public watchBlockedEmpty() {
+    return watchBlockedEmptyList({
+      shouldLoad: () =>
+        this.getComments().length === 0 &&
+        this.comments.length > 0 &&
+        this.moreComments &&
+        !this.loading &&
+        !this.loadingComments,
+      shouldReset: () => this.getComments().length > 0 || this.comments.length === 0,
+      load: () => {
+        void this.loadNextCommentsPage(BLOCKED_AUTO_PAGE_LIMIT);
+      },
+    });
+  }
+
+  private async loadNextCommentsPage(autoDepth: number) {
     if (this.loadingComments || !this.moreComments) {
       return;
     }
 
     this.setLoadingComments(true);
 
+    let pageComments: CommunityComment[] = [];
+
     try {
       const page = await this.dispatcher.getCommentsPage(
         this.postId,
         this.commentsCursor
       );
+      pageComments = page.comments;
       this.setComments(this.sortComments([...this.comments, ...page.comments]));
       this.setCommentsCursor(page.cursor);
       this.setHasMoreComments(page.hasMore);
@@ -370,6 +392,25 @@ class CommunityDetail {
     } finally {
       this.setLoadingComments(false);
     }
+
+    await this.loadMoreIfAllBlocked(pageComments, autoDepth);
+  }
+
+  // CM-17: 받은 한 페이지가 전부 차단한 사람 것이면 화면에 늘어난 게 없으니 다음 페이지를 이어 받는다.
+  // 연쇄는 `BLOCKED_AUTO_PAGE_LIMIT`번까지만 — 차단한 사람이 댓글을 도배해도 무한히 읽지 않는다.
+  private async loadMoreIfAllBlocked(pageComments: CommunityComment[], autoDepth: number) {
+    const blockedUserStore = app.getBlockedUserStore();
+
+    if (
+      pageComments.length === 0 ||
+      !this.moreComments ||
+      autoDepth >= BLOCKED_AUTO_PAGE_LIMIT ||
+      !pageComments.every(comment => blockedUserStore?.isBlocked(comment.getAuthorId()))
+    ) {
+      return;
+    }
+
+    await this.loadNextCommentsPage(autoDepth + 1);
   }
 
   public startReply(comment: CommunityComment) {
@@ -518,20 +559,22 @@ class CommunityDetail {
     return this.myVoteOptionIds;
   }
 
+  /**
+   * 화면에 그릴 댓글. 삭제 자리표시는 답글이 남은 경우에만 둔다(CM-9).
+   * 차단한 사람(CM-17)의 답글은 빼고, 그 사람의 댓글은 남의 답글이 달렸을 때만 자리표시로 남긴다 —
+   * 차단 목록이 observable이라 차단 순간 다시 계산된다.
+   */
   public getComments() {
-    const replyParentIds = new Set(
-      this.comments
-        .filter(comment => comment.isReply())
-        .map(comment => comment.getParentId())
+    const blockedUserStore = app.getBlockedUserStore();
+
+    return filterVisibleComments(
+      this.comments,
+      authorId => blockedUserStore?.isBlocked(authorId) ?? false
     );
+  }
 
-    return this.comments.filter(comment => {
-      if (!comment.isDeletedPlaceholder()) {
-        return true;
-      }
-
-      return replyParentIds.has(comment.getId());
-    });
+  public getPostId() {
+    return this.postId;
   }
 
   public hasMoreCommentsPage() {
@@ -604,25 +647,7 @@ class CommunityDetail {
   }
 
   private sortComments(comments: CommunityComment[]) {
-    const roots = comments
-      .filter(comment => !comment.isReply())
-      .sort((left, right) => left.getCreatedAt().getTime() - right.getCreatedAt().getTime());
-    const replies = comments.filter(comment => comment.isReply());
-    const sorted: CommunityComment[] = [];
-
-    roots.forEach(root => {
-      sorted.push(root);
-      replies
-        .filter(reply => reply.getParentId() === root.getId())
-        .sort((left, right) => left.getCreatedAt().getTime() - right.getCreatedAt().getTime())
-        .forEach(reply => sorted.push(reply));
-    });
-
-    replies
-      .filter(reply => !roots.some(root => root.getId() === reply.getParentId()))
-      .forEach(reply => sorted.push(reply));
-
-    return sorted;
+    return sortCommentThread(comments);
   }
 
   private setPost(value: CommunityPost | null) {

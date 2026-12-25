@@ -19,6 +19,14 @@ class WarehouseDispatcher implements WarehouseDispatcherType {
   public async remove(gear: Gear): Promise<void> {
     return await this.gearStore.remove(gear);
   }
+
+  public async saveGearOrder(ids: string[]): Promise<void> {
+    return await this.gearStore.saveGearOrder(ids);
+  }
+
+  public async getAllGearIds(): Promise<string[]> {
+    return await this.gearStore.getAllGearIds();
+  }
 }
 
 export default WarehouseDispatcher;

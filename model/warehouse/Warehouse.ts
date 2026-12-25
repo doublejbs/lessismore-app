@@ -6,6 +6,12 @@ import { getSelectableFineCategories } from '../gear/GearCategoryGroups';
 import app from '@/model/app/App';
 import Order from '../order/Order';
 import OrderType from '../order/OrderType';
+import { createWarehouseOrderOptions } from '../order/WarehouseOrderOptions';
+import {
+  applyVisibleReorder,
+  isSameOrder,
+  moveItem,
+} from '../order/ManualGearOrder';
 import ToastManager from '../toast/ToastManager';
 import FilterManager from '../filter/FilterManager';
 import WarehouseDispatcher from './WarehouseDispatcher';
@@ -21,6 +27,12 @@ import WarehouseFilter from './WarehouseFilter';
 const isUnusedGear = (gear: Gear): boolean =>
   gear.hasUsedRate() && gear.getUsedRate() === 0;
 
+// WH-9 저장 대기 중인 순서 — 보이는 장비의 새 순서와, 전체 순서를 만들 시작점 정렬
+interface PendingGearOrder {
+  visibleIds: string[];
+  baseOrder: OrderType;
+}
+
 class Warehouse {
   public static readonly ORDER_KEY = 'warehouse';
 
@@ -33,7 +45,8 @@ class Warehouse {
       dispatcher,
       toastManager,
       FilterManager.from(),
-      Order.new(Warehouse.ORDER_KEY),
+      // WH-3·WH-9 — 창고에만 `직접 정렬`이 있다(배낭 편집 BD-4는 기본 4개).
+      Order.new(Warehouse.ORDER_KEY, createWarehouseOrderOptions()),
       firebase
     );
   }
@@ -46,6 +59,14 @@ class Warehouse {
   private unusedOnly = false;
   private loading = false;
   private initialized = false;
+  // WH-9 — 옮기다가 정렬을 `직접 정렬`로 바꿀 때, 정렬 변경 reaction의 재조회를 한 번 건너뛴다.
+  // 저장이 끝나기 전에 다시 읽으면 옛 gearOrder로 목록이 되돌아간다.
+  private skipNextOrderRefresh = false;
+  // WH-9 저장 직렬화 — 저장 중 여부와, 저장 중에 들어와 기다리는 마지막 순서(latest-wins)
+  private savingGearOrder = false;
+  private pendingGearOrder: PendingGearOrder | null = null;
+  // WH-9 저장 중(또는 실패)에 목록을 읽어 옛 순서일 수 있으면 저장이 끝난 뒤 한 번 더 읽는다.
+  private needsRefreshAfterGearOrderSave = false;
 
   private constructor(
     private readonly dispatcher: WarehouseDispatcherType,
@@ -57,6 +78,12 @@ class Warehouse {
     reaction(
       () => this.order.getSelectedOrderType(),
       async () => {
+        if (this.skipNextOrderRefresh) {
+          this.setSkipNextOrderRefresh(false);
+
+          return;
+        }
+
         await this.refresh();
       }
     );
@@ -126,13 +153,21 @@ class Warehouse {
 
   private async refreshList() {
     if (this.isLoggedIn()) {
+      const wasSavingGearOrder = this.savingGearOrder;
+
       await this.order.initialize();
-      this.setGears(
-        await this.dispatcher.getList(
-          [this.filterManager.getSelectedFilter().getFilter()],
-          this.order.getSelectedOrderType() ?? OrderType.NameAsc
-        )
+
+      const gears = await this.dispatcher.getList(
+        [this.filterManager.getSelectedFilter().getFilter()],
+        this.order.getSelectedOrderType() ?? OrderType.NameAsc
       );
+
+      this.setGears(gears);
+
+      // WH-9 — 순서 저장 중에 읽었으면 옛 gearOrder일 수 있다. 저장이 끝나면 한 번 더 읽는다.
+      if (wasSavingGearOrder || this.savingGearOrder) {
+        this.setNeedsRefreshAfterGearOrderSave(true);
+      }
     } else {
       this.clear();
     }
@@ -146,6 +181,161 @@ class Warehouse {
 
   private setGears(value: Gear[]) {
     this.gears = value;
+  }
+
+  private setSkipNextOrderRefresh(value: boolean) {
+    this.skipNextOrderRefresh = value;
+  }
+
+  private setSavingGearOrder(value: boolean) {
+    this.savingGearOrder = value;
+  }
+
+  private setPendingGearOrder(value: PendingGearOrder | null) {
+    this.pendingGearOrder = value;
+  }
+
+  private setNeedsRefreshAfterGearOrderSave(value: boolean) {
+    this.needsRefreshAfterGearOrderSave = value;
+  }
+
+  /**
+   * WH-9 직접 정렬 — 보이는 목록(`getGears()`) 안에서 `fromIndex` → `toIndex`로 옮긴다.
+   * 드래그 놓기와 접근성 `위로 이동`·`아래로 이동`이 같은 경로를 쓴다.
+   */
+  public async reorder(fromIndex: number, toIndex: number) {
+    const visibleIds = this.getGears().map(gear => gear.getId());
+
+    await this.reorderVisible(moveItem(visibleIds, fromIndex, toIndex));
+  }
+
+  /**
+   * WH-9 보이는 장비의 새 순서를 반영한다.
+   *
+   * - 순서가 실제로 바뀌지 않았으면 아무것도 하지 않는다.
+   * - 화면은 즉시 바꾸고(낙관적 갱신), 정렬이 `직접 정렬`이 아니었으면 바꾸면서 토스트를 띄운다.
+   * - 저장할 전체 순서는 **새로 읽은 전체 목록**을 시작점으로 만든다(`persistGearOrder`) —
+   *   1차 카테고리 필터는 서버 쿼리라 `this.gears`는 전체가 아니다. 숨은 장비의 자리는 그대로 둔다.
+   * - 저장은 하나씩 순서대로 하고, 기다리는 동안 또 놓으면 마지막 것만 쓴다(latest-wins).
+   */
+  public async reorderVisible(newVisibleIds: string[]) {
+    const currentVisibleIds = this.getGears().map(gear => gear.getId());
+
+    if (isSameOrder(currentVisibleIds, newVisibleIds)) {
+      return;
+    }
+
+    // 낙관적 갱신 — 지금 들고 있는 목록 안에서 보이는 장비 자리만 새 순서로 채운다.
+    const localIds = applyVisibleReorder(
+      this.gears.map(gear => gear.getId()),
+      newVisibleIds
+    );
+    const gearById = new Map(this.gears.map(gear => [gear.getId(), gear]));
+    const reordered = localIds
+      .map(id => gearById.get(id))
+      .filter((gear): gear is Gear => gear !== undefined);
+
+    this.setGears(reordered);
+
+    // 시작점이 될 정렬 — 바꾸기 직전에 보이던 정렬이다.
+    const baseOrder = this.order.getSelectedOrderType() ?? OrderType.NameAsc;
+    const switched = baseOrder !== OrderType.Manual;
+
+    if (switched) {
+      const manualOption = this.order
+        .mapOrderOptions(option => option)
+        .find(option => option.getOrder() === OrderType.Manual);
+
+      if (manualOption) {
+        // 화면은 이미 새 순서다 — 정렬 변경 reaction의 재조회는 건너뛴다(저장 전 재조회 방지).
+        this.setSkipNextOrderRefresh(true);
+        this.order.setOrderOption(manualOption);
+        this.toastManager.show({
+          message: app.getL10n().t('warehouse.switchedToManualOrder'),
+        });
+      }
+    }
+
+    app.getAnalyticsManager()?.logClick('warehouse_reorder', { switched });
+
+    // 아직 쓰지 못한 대기분이 있으면 그 시작점 정렬을 이어받는다 — 그 대기분은 이번 것으로
+    // 덮이므로(보이는 순서는 매번 전체라 마지막 것만 쓰면 된다), 시작점까지 바꾸면 안 된다.
+    this.setPendingGearOrder({
+      visibleIds: newVisibleIds,
+      baseOrder: this.pendingGearOrder?.baseOrder ?? baseOrder,
+    });
+
+    await this.flushGearOrder();
+  }
+
+  /**
+   * WH-9 대기 중인 순서를 하나씩 저장한다. 저장 중에 들어온 것은 끝난 뒤 마지막 것만 쓴다 —
+   * 연달아 놓아도 늦게 도착한 옛 순서가 새 순서를 덮지 않는다.
+   */
+  private async flushGearOrder() {
+    if (this.savingGearOrder) {
+      return;
+    }
+
+    this.setSavingGearOrder(true);
+
+    try {
+      let job = this.pendingGearOrder;
+
+      while (job) {
+        this.setPendingGearOrder(null);
+
+        try {
+          await this.persistGearOrder(job.visibleIds, job.baseOrder);
+        } catch {
+          this.toastManager.show({
+            message: app.getL10n().t('warehouse.reorderSaveFailed'),
+          });
+          // 실패하면 서버 순서로 되돌린다 — 다시 읽기는 대기분을 다 처리한 뒤 한 번만 한다.
+          this.setNeedsRefreshAfterGearOrderSave(true);
+        }
+
+        job = this.pendingGearOrder;
+      }
+    } finally {
+      // 다시 읽기까지 실패해도(오프라인) 저장 중 상태에 갇히지 않게 항상 푼다.
+      this.setSavingGearOrder(false);
+    }
+
+    if (this.needsRefreshAfterGearOrderSave) {
+      this.setNeedsRefreshAfterGearOrderSave(false);
+
+      try {
+        await this.refresh();
+      } catch {
+        // 오프라인 등으로 다시 읽기도 실패하면 다음 진입·당겨서 새로고침에 맡긴다.
+      }
+    }
+  }
+
+  /**
+   * WH-9 전체 순서를 새로 읽어 만들고 저장한다.
+   *
+   * 시작점은 `baseOrder`로 필터 없이 다시 읽은 전체 목록이다(`직접 정렬`이면 저장된 gearOrder가
+   * 이미 반영되고 새 장비는 맨 앞). `orderBy` 필드가 없는 문서(예: 무게 없는 장비)는 그 쿼리에서
+   * 빠지므로 정렬 없이 읽은 전체 ID에서 찾아 뒤에 붙인다.
+   *
+   * 읽기를 두 번 하는 건 의도다 — 한 번 읽고 클라이언트에서 Firestore `orderBy`를 재현하려면
+   * 타입별 정렬(weight가 숫자·문자열 혼재 시 숫자 먼저)·동률 시 문서 ID 순·필드 누락 제외까지
+   * 똑같이 맞춰야 해서, 어긋나면 사용자가 보던 순서와 다른 시작점이 저장된다.
+   */
+  private async persistGearOrder(visibleIds: string[], baseOrder: OrderType) {
+    const [baseGears, allIds] = await Promise.all([
+      this.dispatcher.getList([GearFilter.All], baseOrder),
+      this.dispatcher.getAllGearIds(),
+    ]);
+    const baseIds = baseGears.map(gear => gear.getId());
+    const baseIdSet = new Set(baseIds);
+    const fullIds = [...baseIds, ...allIds.filter(id => !baseIdSet.has(id))];
+
+    await this.dispatcher.saveGearOrder(
+      applyVisibleReorder(fullIds, visibleIds)
+    );
   }
 
   public getGears() {

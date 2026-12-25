@@ -5,6 +5,8 @@ import {
   TouchableOpacity,
   StyleSheet,
   GestureResponderEvent,
+  AccessibilityActionEvent,
+  AccessibilityActionInfo,
 } from 'react-native';
 import PretendardText from '@/components/PretendardText';
 import GearThumbnailView, {
@@ -24,6 +26,9 @@ interface Props {
   plain?: boolean;
   // 위 행과 가르는 헤어라인. 목록 첫 행에는 그리지 않는다(섹션 제목 밑줄처럼 읽힌다).
   divided?: boolean;
+  // WH-9 접근성 이동 액션(`위로 이동`·`아래로 이동`) — 누를 수 있는 행 요소에 그대로 단다.
+  accessibilityActions?: AccessibilityActionInfo[];
+  onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
 
 // WH-1 창고 목록 행(레퍼런스 목록 문법으로 이식 2026-08-11 — [Home.md] HM-8).
@@ -39,6 +44,8 @@ const GearView: FC<Props> = ({
   onPress,
   plain = false,
   divided = false,
+  accessibilityActions,
+  onAccessibilityAction,
 }) => {
   const weight = gear.getWeight();
   const meta = [
@@ -87,7 +94,13 @@ const GearView: FC<Props> = ({
 
   if (onPress) {
     return (
-      <TouchableOpacity onPress={onPress} style={styles.touchable}>
+      <TouchableOpacity
+        onPress={onPress}
+        style={styles.touchable}
+        accessibilityRole='button'
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={onAccessibilityAction}
+      >
         {content}
       </TouchableOpacity>
     );

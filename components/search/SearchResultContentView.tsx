@@ -36,6 +36,8 @@ interface Props {
   searchWarehouse: SearchWarehouse;
   bag: Bag;
   gearAddContext?: GearAddContext | undefined;
+  // SR-12: 결과 위에 플로팅 버튼이 떠 있을 때 그 높이+간격. 마지막 줄 장비가 버튼에 가리지 않게 목록 끝을 더 비운다.
+  extraBottomPadding?: number | undefined;
   children?: React.ReactNode;
 }
 
@@ -59,10 +61,12 @@ const SearchResultContentView: FC<Props> = ({
   children,
   bag,
   gearAddContext,
+  extraBottomPadding = 0,
 }) => {
   const isLoading = searchWarehouse.isLoading();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+  const keyword = searchWarehouse.getKeyword();
   const { slotList, viewabilityConfig, handleViewableItemsChanged } =
     useAdSlotListState({
       placement: AdPlacement.Search,
@@ -70,7 +74,7 @@ const SearchResultContentView: FC<Props> = ({
       columnCount: COLUMN_COUNT,
       enabled: !gearAddContext,
       // 검색어가 바뀌면 결과가 통째로 바뀐다 — 지난 결과에서 접힌 자리를 되돌린다.
-      resetKey: searchWarehouse.getKeyword(),
+      resetKey: keyword,
     });
   // 같은 항목·같은 광고면 같은 배열이다(`AdSlotList.getEntries` 캐시) — FlatList `data`가 렌더마다
   // 바뀌지 않는다. 결과 배열이 바뀌거나 제자리에서 늘면(더 보기) 새로 끼운다.
@@ -88,9 +92,9 @@ const SearchResultContentView: FC<Props> = ({
 
   // iOS는 결과 리스트가 탭바 뒤로 흐르므로(edge-to-edge) 마지막 셀이 가리지 않게 탭바 영역만큼 더한다.
   const listBottomPadding =
-    Platform.OS === 'ios'
+    (Platform.OS === 'ios'
       ? insets.bottom + AcgLayout.scrollBottom
-      : AcgLayout.scrollBottom;
+      : AcgLayout.scrollBottom) + extraBottomPadding;
 
   const renderItem = useCallback(
     ({ item: entry }: ListRenderItemInfo<AdListEntry<Gear>>) => {
