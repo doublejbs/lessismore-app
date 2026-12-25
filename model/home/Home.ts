@@ -11,6 +11,7 @@ import FeedContentStore from '@/model/store/FeedContentStore';
 import { RecommendedSpot } from '@/model/feed/FeedContentTypes';
 import TripExchangePreview from '@/model/trip-exchange/TripExchangePreview';
 import TripExchangeDispatcher from '@/model/trip-exchange/TripExchangeDispatcher';
+import StoreReviewManager from '@/model/store-review/StoreReviewManager';
 
 /**
  * 홈 화면(HM)의 도메인 모델.
@@ -27,7 +28,8 @@ class Home {
       app.getGearStore()!,
       app.getFirebase(),
       app.getFeedContentStore()!,
-      TripExchangePreview.from(TripExchangeDispatcher.new())
+      TripExchangePreview.from(TripExchangeDispatcher.new()),
+      app.getStoreReviewManager()
     );
   }
 
@@ -44,7 +46,8 @@ class Home {
     private readonly firebase: Firebase,
     private readonly feedContentStore: FeedContentStore,
     // `다른 사람 배낭`(HM-18) — 둘러보기 미리 보기(TX-12)와 같은 결과를 앱 세션 동안 나눠 쓴다.
-    private readonly tripExchangePreview: TripExchangePreview
+    private readonly tripExchangePreview: TripExchangePreview,
+    private readonly storeReviewManager: StoreReviewManager | null
   ) {
     this.disposeLoginReaction = reaction(
       () => this.firebase.isLoggedIn(),
@@ -86,6 +89,11 @@ class Home {
     }
 
     this.setLoading(false);
+
+    // 앱 평가 요청(APP-11) — 로딩이 끝난 배낭으로 판정만 하고 홈 렌더는 막지 않는다.
+    if (this.firebase.isLoggedIn()) {
+      void this.storeReviewManager?.maybeRequest(this.bags);
+    }
 
     // 추천은 기존 홈 콘텐츠의 렌더를 막지 않고 각 섹션별로 조용히 붙는다(HM-14).
     void this.loadRecommendations();
