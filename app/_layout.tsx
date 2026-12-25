@@ -24,6 +24,11 @@ import AdTrackingPromptSheetView from '@/components/ads/AdTrackingPromptSheetVie
 import SubscriptionNudgeSheetView from '@/components/subscription/SubscriptionNudgeSheetView';
 import { SUBSCRIPTION_AD_ENTRY_ENABLED } from '@/model/subscription/SubscriptionConstants';
 import { Acg } from '@/constants/DesignTokens';
+import {
+  isRouteInSheet,
+  NATIVE_HEADER_ROUTES,
+} from '@/constants/NativeHeaderRoutes';
+import SheetHeaderBackButtonView from '@/components/navigation/SheetHeaderBackButtonView';
 import OnboardingTripEntry from '@/model/onboarding/OnboardingTripEntry';
 
 // 네이티브 스플래시를 폰트 로드 후 직접 내려, 초기화(Firebase) 동안 React 스플래시
@@ -240,25 +245,37 @@ const RootLayout = () => {
       >
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name='(tabs)' options={{ headerShown: false }} />
+          {/* 시트 안에서 헤더가 뒤늦게 켜지면 화면이 다시 마운트된다 — 처음부터 켠 채로 연다(GD-15). */}
+          {NATIVE_HEADER_ROUTES.map(name => (
+            <Stack.Screen
+              key={name}
+              name={name}
+              options={({ navigation, route }) => ({
+                headerShown: Platform.OS === 'ios',
+                headerTransparent: true,
+                // 제목은 화면이 데이터를 읽은 뒤 채운다 — 비워 두지 않으면 로딩 중 라우트 이름이 보인다.
+                headerTitle: '',
+                headerBackButtonDisplayMode: 'minimal',
+                ...(isRouteInSheet(navigation.getState().routes, route.key)
+                  ? {
+                      headerLeft: () => (
+                        <SheetHeaderBackButtonView
+                          onPress={() => navigation.goBack()}
+                        />
+                      ),
+                    }
+                  : {}),
+              })}
+            />
+          ))}
           <Stack.Screen name='community/write' />
           <Stack.Screen name='community/[id]' />
           <Stack.Screen name='community/[id]/edit' />
           <Stack.Screen name='community/mine' />
           <Stack.Screen name='community/search' />
-          {/* 그룹(GRP-1~GRP-10) — 전부 기본 푸시다. 시트로 띄우는 화면은 없고,
-              iOS 투명 헤더는 각 화면이 Stack.Screen으로 지정한다(커뮤니티와 같은 관례). */}
-          <Stack.Screen name='group/new' />
+          {/* 그룹(GRP-1~GRP-10) — 전부 기본 푸시다. 나머지 그룹 화면은 `NATIVE_HEADER_ROUTES`에 있고,
+              제목·버튼은 각 화면이 Stack.Screen으로 지정한다(커뮤니티와 같은 관례). */}
           <Stack.Screen name='group/join' />
-          <Stack.Screen name='group/[id]' />
-          <Stack.Screen name='group/[id]/edit' />
-          <Stack.Screen name='group/[id]/member/[uid]' />
-          <Stack.Screen name='group/[id]/map' />
-          {/* 배낭 코스(BD-11) — 지도·목록·고도 그래프. 기본 푸시이고 iOS 투명 헤더는
-              화면이 Stack.Screen으로 지정한다(그룹 지도와 같은 관례). */}
-          <Stack.Screen name='bag/[id]/route' />
-          {/* 3D 코스 리플레이(RR-2) — 코스 화면에서 **푸시되는 페이지**(2026-10-12 사용자 결정: 시트가 아니라 새 페이지).
-              iOS 네이티브 헤더(제목·뒤로)는 화면이 Stack.Screen으로 지정한다. */}
-          <Stack.Screen name='route-replay' />
           <Stack.Screen
             name='custom'
             options={{

@@ -11,6 +11,8 @@ enum NotificationType {
   // 커뮤니티 댓글·답글 알림(NT-14 원격) — 서버 페이로드 data.type 값이다.
   CommunityComment = 'community_comment',
   CommunityReply = 'community_reply',
+  // 여행 둘러보기 질문·댓글 알림(TX-13 원격) — 서버 페이로드 data.type 값. 탭 이동은 data.route(`/trip-exchange/{bagId}`)로 한다.
+  TripComment = 'trip_comment',
   Notice = 'notice',
   Unknown = 'unknown',
 }

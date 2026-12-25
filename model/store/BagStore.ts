@@ -20,6 +20,7 @@ import {
 import Gear, { toGearExtra, toOwnerGearExtra } from '../gear/Gear';
 import { getGroupForCategory } from '../gear/GearCategoryGroups';
 import GearFilter from '../gear/GearFilter';
+import { parseGearWeight } from '../gear/GearWeight';
 import Firebase from '../firebase/Firebase';
 import { GearData } from './GearStore';
 import BagItem from '../bag/BagItem';
@@ -194,6 +195,7 @@ class BagStore {
       location,
       weather,
       activity,
+      tripExchangeExcluded,
     } = (await getDoc(doc(this.getStore(), 'bag', id))).data() as {
       name: string;
       weight: string;
@@ -206,6 +208,7 @@ class BagStore {
       location?: BagLocation;
       weather?: WeatherSnapshot;
       activity?: BagActivitySummary;
+      tripExchangeExcluded?: boolean;
     };
 
     if (gears.length === 0) {
@@ -221,6 +224,7 @@ class BagStore {
         location: location ?? null,
         weather: weather ?? null,
         activity: activity ?? null,
+        tripExchangeExcluded: tripExchangeExcluded === true,
       };
     } else {
       const warehouseGears = await this.getBagGears(
@@ -240,6 +244,7 @@ class BagStore {
         location: location ?? null,
         weather: weather ?? null,
         activity: activity ?? null,
+        tripExchangeExcluded: tripExchangeExcluded === true,
         gears: this.toOwnedGears(warehouseGears),
       };
     }
@@ -586,6 +591,87 @@ class BagStore {
       ?.scheduleBagReminders(newBagRef.id, name, startDate, endDate);
 
     return newBagRef.id;
+  }
+
+  /**
+   * 남의 공유 배낭을 복사해 새 여행을 만든다(TX-9). 장비는 호출측이 이미 내 창고에 마련해 둔 id다.
+   *
+   * - 날짜는 호출측이 정한다(다가오는 토요일 + 원본 박수). 메모·`tripExchangeExcluded`는 쓰지 않는다.
+   * - 장비 문서를 먼저 읽어 **실제로 있는 것만** 담는다 — 창고 등록이 일부 실패해도 없는 문서를
+   *   갱신하다 배치 전체가 실패하지 않게(템플릿으로 만들기와 같은 방어). 담을 장비가 하나도 없으면
+   *   여행을 만들지 않고 실패로 던진다(빈 여행을 남기지 않는다).
+   * - 배낭 문서·장비 `bags`·사용자 `bags`를 한 배치로 쓴다(BD-8 복사와 같은 쓰기 범위).
+   * - 만든 뒤 새 여행 만들기(`add`)·복사(`copy`)와 같이 출발 알림을 예약한다.
+   */
+  public async createFromGears(
+    name: string,
+    gearIDs: string[],
+    startDate: Dayjs,
+    endDate: Dayjs
+  ) {
+    const userId = this.getUserID();
+    const uniqueGearIDs = Array.from(new Set(gearIDs));
+    const gearRefs = uniqueGearIDs.map(gearID =>
+      doc(this.getStore(), 'users', userId, 'gears', gearID)
+    );
+    const gearSnapshots = await Promise.all(
+      gearRefs.map(gearRef => getDoc(gearRef))
+    );
+    const existing = gearSnapshots.flatMap((snapshot, index) =>
+      snapshot.exists()
+        ? [
+            {
+              id: uniqueGearIDs[index],
+              ref: gearRefs[index],
+              weight: parseGearWeight(snapshot.data().weight),
+            },
+          ]
+        : []
+    );
+
+    if (uniqueGearIDs.length > 0 && existing.length === 0) {
+      throw new Error('No gear was copied to the warehouse');
+    }
+
+    const now = new Date().toISOString();
+    const batch = writeBatch(this.getStore());
+    const bagRef = doc(collection(this.getStore(), 'bag'));
+
+    batch.set(bagRef, {
+      name,
+      weight: existing.reduce((sum, gear) => sum + gear.weight, 0),
+      gears: existing.map(gear => gear.id),
+      editDate: now,
+      // 생성 시각(BAG-6 `최근 추가순`).
+      createdAt: now,
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+      shared: false,
+      userId,
+    });
+
+    existing.forEach(gear => {
+      batch.update(gear.ref, { bags: arrayUnion(bagRef.id) });
+    });
+
+    batch.update(doc(this.getStore(), 'users', userId), {
+      bags: arrayUnion(bagRef.id),
+    });
+
+    await batch.commit();
+
+    void app
+      .getNotificationManager()
+      ?.scheduleBagReminders(bagRef.id, name, startDate, endDate);
+
+    return { bagId: bagRef.id, gearIDs: existing.map(gear => gear.id) };
+  }
+
+  // 여행별로 둘러보기 공유에서 빼거나 되돌린다(TX-6, DM-39 `bag.tripExchangeExcluded`).
+  public async updateTripExchangeExcluded(id: string, excluded: boolean) {
+    await updateDoc(doc(this.getStore(), 'bag', id), {
+      tripExchangeExcluded: excluded,
+    });
   }
 
   public async save(

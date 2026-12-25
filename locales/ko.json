@@ -364,7 +364,8 @@
     "emptyBodyWarehouse": "창고에 있는 장비를 골라 담으면 총 무게와 카테고리별 비중을 바로 볼 수 있어요.",
     "emptyBodySearch": "창고가 아직 비어 있어요. 장비를 검색해 이 여행에 바로 담아 보세요.",
     "emptyAddFromWarehouse": "창고에서 담기",
-    "emptyAddFromSearch": "장비 찾아 담기"
+    "emptyAddFromSearch": "장비 찾아 담기",
+    "dateUnset": "날짜를 정해 주세요"
   },
   "bagTemplate": {
     "editGear": "장비 편집",
@@ -1089,6 +1090,8 @@
     "gearDetail": "{{name}} 상세",
     "bagDetail": "{{name}} 여행 상세",
     "recommendedTitle": "useless가 고른 박지",
+    "tripExchangeTitle": "다른 사람 배낭",
+    "tripExchangeViewAll": "다른 사람 배낭 전체 보기",
     "viewOnMap": "{{name}}, {{type}}, {{region}}, 지도에서 보기",
     "login": "로그인",
     "profileButton": "내 정보",
@@ -1917,6 +1920,122 @@
       "unblocked": "차단을 해제했어요",
       "unblockFailed": "차단을 해제하지 못했어요",
       "loginRequired": "로그인하면 차단한 사용자를 볼 수 있어요"
+    }
+  },
+  "tripExchange": {
+    "segment": {
+      "label": "둘러보기",
+      "title": "여행 둘러보기"
+    },
+    "season": {
+      "spring": "봄",
+      "summer": "여름",
+      "autumn": "가을",
+      "winter": "겨울"
+    },
+    "nightsBucket": {
+      "day": "당일",
+      "one": "1박",
+      "two": "2박",
+      "threePlus": "3박 이상"
+    },
+    "weightLimit": "{{kg}}kg 이하",
+    "nights": {
+      "day": "당일",
+      "range_other": "{{count}}박 {{days}}일"
+    },
+    "monthFormat": "M월",
+    "yearMonthFormat": "YYYY년 M월",
+    "list": {
+      "count_other": "{{count}}개",
+      "emptyTitle": "아직 공유된 여행이 없어요",
+      "emptyFiltered": "조건에 맞는 여행이 없어요",
+      "clearFilters": "조건 지우기",
+      "loadFailed": "여행을 불러오지 못했어요",
+      "loadMore": "더 불러오기",
+      "filterSeason": "계절",
+      "filterNights": "박수",
+      "filterWeight": "총 무게",
+      "compositionMore_other": "외 {{count}}개"
+    },
+    "consent": {
+      "title": "내 여행을 공유하면 다른 사람 여행을 찾아볼 수 있어요",
+      "sharedTitle": "공유되는 것",
+      "sharedBody": "여행 이름, 월·기간, 계절, 총 무게, 장비 목록(이름·브랜드·카테고리·무게), 닉네임, 여행지 이름, 다녀온 여행의 날씨",
+      "notSharedBody": "정확한 날짜, 좌표·코스, 다가올 여행의 예보, 메모, 사진은 공유하지 않아요.",
+      "scopeBody_other": "장비가 {{count}}개 이상 담긴 내 여행이 모두 공유되고, 여행마다 뺄 수 있어요.",
+      "publicTitle": "누구나 볼 수 있어요",
+      "publicBody": "공유한 여행은 웹 주소가 생기고 검색에 나올 수 있어요.",
+      "exploreTitle": "조건으로 찾아보기",
+      "exploreBody": "공유하면 앱에서 계절·박수·총 무게로 다른 사람 여행을 찾아볼 수 있어요.",
+      "revokeTitle": "언제든 끌 수 있어요",
+      "revokeBody": "정보 탭 '여행 공유'에서 끄면 내 여행이 웹·앱에서 바로 내려가고 둘러보기도 닫혀요.",
+      "agree": "내 여행 공유하고 둘러보기",
+      "later": "나중에",
+      "failed": "저장하지 못했어요. 다시 시도해 주세요",
+      "commentBody": "다른 사람이 내 여행에 질문을 남길 수 있어요."
+    },
+    "preview": {
+      "lockTitle": "내 여행을 공유하면 계절·박수·무게로 전체를 찾아볼 수 있어요",
+      "unlock": "공유하고 전체 보기",
+      "lockTitleCount_other": "공유된 여행 {{count}}개를 계절·박수·무게로 찾아볼 수 있어요"
+    },
+    "eligibility": {
+      "title_other": "여행 하나에 장비를 {{count}}개 이상 담으면 다른 사람 여행을 찾아볼 수 있어요",
+      "currentLabel": "지금 가장 많이 담은 여행의 장비 수",
+      "createTrip": "여행 만들기",
+      "pending": "공유할 여행을 확인하고 있어요"
+    },
+    "detail": {
+      "copy": "이 배낭 복사해서 시작하기",
+      "unavailable": "더 이상 공유되지 않는 여행이에요",
+      "loadFailed": "여행을 불러오지 못했어요",
+      "menu": "더 보기",
+      "copyLink": "웹 링크 복사",
+      "linkCopied": "링크를 복사했어요",
+      "stopSharing": "공유하지 않기",
+      "gearCount_other": "장비 {{count}}개",
+      "campSpotLabel": "여행지",
+      "gearHint": "이 장비를 쓰는 다른 여행을 봐요",
+      "weatherLabel": "날씨",
+      "weatherDay": "{{day}}일차"
+    },
+    "copy": {
+      "done": "내 여행으로 복사했어요. 날짜를 확인해 보세요",
+      "doneWithGears_other": "내 여행으로 복사했어요. 날짜를 확인해 보세요\n장비 {{count}}개가 창고에 추가됐어요",
+      "partial_other": "내 여행으로 복사했어요. 날짜를 확인해 보세요\n장비 {{total}}개 중 {{count}}개만 담겼어요",
+      "failed": "복사하지 못했어요. 다시 시도해 주세요",
+      "copying": "복사하는 중..."
+    },
+    "exclude": {
+      "menuExclude": "둘러보기에 공유하지 않기",
+      "menuInclude": "둘러보기에 다시 공유하기",
+      "excludedToast": "이 여행은 둘러보기에 공유하지 않아요",
+      "includedToast": "이 여행을 다시 둘러보기에 공유해요",
+      "failed": "저장하지 못했어요. 다시 시도해 주세요"
+    },
+    "settings": {
+      "rowLabel": "여행 공유",
+      "on": "켜짐",
+      "off": "꺼짐",
+      "title": "여행 공유",
+      "toggle": "내 여행 공유",
+      "sharedCount_other": "공유 중인 여행 {{count}}개",
+      "webNotice": "공유한 여행은 웹 주소가 생기고 검색에 나올 수 있어요. 끄면 웹·앱에서 바로 내려가요.",
+      "excludeHint": "여행 하나만 빼려면 여행 상세의 ⋯ 메뉴에서 '둘러보기에 공유하지 않기'를 누르세요.",
+      "revokeConfirmTitle": "여행 공유를 끌까요?",
+      "revokeConfirmBody": "내 여행이 웹·앱에서 바로 내려가고 둘러보기도 닫혀요.",
+      "revokeConfirm": "끄기",
+      "revokeFailed": "설정을 바꾸지 못했어요. 다시 시도해 주세요",
+      "loginRequired": "로그인하면 여행 공유를 설정할 수 있어요"
+    },
+    "comment": {
+      "title_other": "질문·댓글 {{count}}",
+      "empty": "궁금한 점을 물어보세요",
+      "placeholder": "장비나 여행에 대해 물어보세요",
+      "ownerLabel": "작성자",
+      "loadFailed": "댓글을 불러오지 못했어요",
+      "failed": "처리하지 못했어요. 다시 시도해 주세요"
     }
   }
 }

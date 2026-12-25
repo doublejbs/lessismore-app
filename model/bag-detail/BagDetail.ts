@@ -74,6 +74,10 @@ class BagDetail implements BagScheduleWriter {
   private hasStoredStartDate = false;
   private hasStoredEndDate = false;
   private shared = false;
+  // 둘러보기 공유에서 이 여행만 뺐는지(TX-6, DM-39 `bag.tripExchangeExcluded`).
+  private tripExchangeExcluded = false;
+  // 저장 중 연타로 두 번 뒤집히지 않게 막는다.
+  private tripExchangeExcludedSaving = false;
   private memo: string = '';
   // 배낭에 연결된 운동 기록 요약(DM-22). 타일 부제 표시용이며 원본은 담지 않는다(HA-5).
   private activity: BagActivitySummary | null = null;
@@ -420,6 +424,7 @@ class BagDetail implements BagScheduleWriter {
       location,
       weather,
       activity,
+      tripExchangeExcluded,
     } = await this.bagStore.getBagWithAllFilter(this.id);
     this.setName(name);
     this.setWeight(weight);
@@ -431,6 +436,7 @@ class BagDetail implements BagScheduleWriter {
     this.setEndDate(endDate);
     this.setStoredDates(startDate, endDate);
     this.setShared(shared);
+    this.setTripExchangeExcluded(tripExchangeExcluded);
     this.setMemo(memo || '');
     this.setActivity(activity);
     this.calculateUsedWeight();
@@ -1232,6 +1238,59 @@ class BagDetail implements BagScheduleWriter {
 
   public getOrder() {
     return this.order;
+  }
+
+  private setTripExchangeExcluded(value: boolean) {
+    this.tripExchangeExcluded = value;
+  }
+
+  public isTripExchangeExcluded() {
+    return this.tripExchangeExcluded;
+  }
+
+  /**
+   * `⋯` → `둘러보기에 공유하지 않기` / `둘러보기에 다시 공유하기`(TX-6). 서버 함수가 사본을 지우거나
+   * 다시 만든다. 실패하면 상태를 되돌리고 알린다.
+   */
+  public async toggleTripExchangeExcluded() {
+    if (this.tripExchangeExcludedSaving) {
+      return;
+    }
+
+    const next = !this.tripExchangeExcluded;
+    const l10n = app.getL10n();
+
+    this.setTripExchangeExcludedSaving(true);
+    this.setTripExchangeExcluded(next);
+
+    try {
+      await this.bagStore.updateTripExchangeExcluded(this.id, next);
+      app
+        .getToastManager()
+        ?.showSimple(
+          l10n.t(
+            next
+              ? 'tripExchange.exclude.excludedToast'
+              : 'tripExchange.exclude.includedToast'
+          )
+        );
+    } catch (error) {
+      console.warn('둘러보기 공유 여부 저장 실패:', error); // l10n-ignore: 개발자 로그
+      this.setTripExchangeExcluded(!next);
+      app.getToastManager()?.showSimple(l10n.t('tripExchange.exclude.failed'));
+    } finally {
+      this.setTripExchangeExcludedSaving(false);
+    }
+  }
+
+  private setTripExchangeExcludedSaving(value: boolean) {
+    this.tripExchangeExcludedSaving = value;
+  }
+
+  // 배낭 문서에 시작일이 저장돼 있는가 — 날짜 필드가 없는 레거시 문서는 `날짜를 정해 주세요`로
+  // 안내한다(BD-1). 새로 만드는 여행은 복사(TX-9) 포함 모두 날짜를 쓴다.
+  public hasDates() {
+    return this.hasStoredStartDate;
   }
 
   private setShared(value: boolean) {

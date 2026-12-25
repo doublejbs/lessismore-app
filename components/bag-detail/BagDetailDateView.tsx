@@ -25,7 +25,10 @@ const BagDetailDateView: FC<Props> = ({ bagDetail }) => {
       accessibilityLabel={app.getL10n().t('bagDetail.dateEdit')}
     >
       <PretendardText style={styles.dateText} numberOfLines={2}>
-        {bagDetail.getDate()} · {bagDetail.getPhaseLabel()}
+        {/* 날짜 필드가 없는 레거시 여행은 오늘 날짜를 지어내지 않고 정하라고 안내한다(BD-1). */}
+        {bagDetail.hasDates()
+          ? `${bagDetail.getDate()} · ${bagDetail.getPhaseLabel()}`
+          : app.getL10n().t('bagDetail.dateUnset')}
       </PretendardText>
       {/* 오프라인이면 고칠 수 없다 — 연필을 걷는다(OF-5). */}
       {!bagDetail.isReadOnly() && (

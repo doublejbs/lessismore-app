@@ -30,9 +30,8 @@ import {
   confirmUserBlock,
   getBlockMenuText,
 } from '@/model/block/UserBlockFlow';
-import CommunityDetail, {
-  CommunityReportTarget,
-} from '@/model/community-detail/CommunityDetail';
+import CommunityDetail from '@/model/community-detail/CommunityDetail';
+import { CommunityReportTarget } from '@/model/community/CommunityData';
 import CommunityDetailEmptyView from './CommunityDetailEmptyView';
 import CommunityDetailErrorView from './CommunityDetailErrorView';
 import CommunityDetailSkeletonView from './CommunityDetailSkeletonView';

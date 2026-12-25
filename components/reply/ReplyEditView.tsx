@@ -24,6 +24,8 @@ import {
 } from '@/constants/DesignTokens';
 import useKeyboard from '@/hooks/useKeyboard';
 import app from '@/model/app/App';
+import SheetHeaderBackButtonView from '@/components/navigation/SheetHeaderBackButtonView';
+import useIsInSheet from '@/hooks/useIsInSheet';
 
 // LG-1: iOS만 네이티브 스택 헤더(리퀴드 글래스)를 쓰고, Android/Web은 기존 커스텀 JS 헤더를 유지한다.
 const IS_IOS = Platform.OS === 'ios';
@@ -57,6 +59,7 @@ const ReplyEditView: FC<Props> = ({
   const { isKeyboardVisible, keyboardHeight } = useKeyboard();
 
   // 최상위 댓글은 별점(1~5)이 있어야 저장할 수 있다. 답글은 별점 조건이 없다.
+  const isInSheet = useIsInSheet();
   const isRatingValid = !isTopLevel || rating >= 1;
   const canSubmit = Boolean(content.trim()) && isRatingValid && !isLoading;
 
@@ -152,6 +155,14 @@ const ReplyEditView: FC<Props> = ({
           headerRight: renderHeaderComplete,
           // 저장 중 이탈 방지 — 커스텀 back의 isLoading 가드를 시스템 back에도 동등 이관.
           headerBackVisible: !isLoading,
+          // 시트 안의 뒤로가기는 직접 둔 버튼이라 headerBackVisible이 막지 못한다 — 가드가 있는 핸들러를 쓴다(GD-15).
+          ...(isInSheet
+            ? {
+                headerLeft: () => (
+                  <SheetHeaderBackButtonView onPress={handlePressBack} />
+                ),
+              }
+            : {}),
           gestureEnabled: !isLoading,
         }}
       />
