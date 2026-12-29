@@ -22,6 +22,7 @@ import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { Ionicons } from '@expo/vector-icons';
 import { Acg, AcgType, Color, Spacing } from '@/constants/DesignTokens';
 import Gear from '@/model/gear/Gear';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   bagUseless: BagUseless;
@@ -93,14 +94,16 @@ const BagUselessView: FC<Props> = ({ bagUseless }) => {
     return null;
   }
 
-  const totalKg = toKg(
-    gears.reduce((acc, gear) => acc + Number(gear.getWeight()), 0)
+  const totalGrams = gears.reduce(
+    (acc, gear) => acc + Number(gear.getWeight()),
+    0
   );
-  const selectedKg = toKg(
-    gears
-      .filter(gear => bagUseless.isSelected(gear))
-      .reduce((acc, gear) => acc + Number(gear.getWeight()), 0)
-  );
+  const selectedGrams = gears
+    .filter(gear => bagUseless.isSelected(gear))
+    .reduce((acc, gear) => acc + Number(gear.getWeight()), 0);
+  const weightText = [selectedGrams, totalGrams]
+    .map(grams => formatTotalWeight(grams, toKg(grams)))
+    .join(' / ');
 
   return (
     <View
@@ -166,7 +169,7 @@ const BagUselessView: FC<Props> = ({ bagUseless }) => {
           <Animated.View style={[styles.barFill, barStyle]} />
         </View>
         <PretendardText weight='medium' style={styles.weightText}>
-          {selectedKg}kg / {totalKg}kg
+          {weightText}
         </PretendardText>
       </View>
 

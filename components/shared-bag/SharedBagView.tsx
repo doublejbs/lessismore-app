@@ -15,6 +15,7 @@ import { Acg, AcgType, Color } from '@/constants/DesignTokens';
 import SharedBag from '@/model/shared-bag/SharedBag';
 import Gear from '@/model/gear/Gear';
 import app from '@/model/app/App';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   sharedBag: SharedBag;
@@ -128,7 +129,7 @@ interface GearRowProps {
 
 // 읽기전용 장비 행 — 탭·편집·삭제·체크 없음.
 // 장비 썸네일은 표시하지 않는다(DataModel §1 장비 이미지 미제공 원칙).
-const GearRow: FC<GearRowProps> = ({ gear }) => {
+const GearRow: FC<GearRowProps> = observer(({ gear }) => {
   const company = gear.getDisplayCompany();
   const weight = gear.getWeight();
 
@@ -155,12 +156,12 @@ const GearRow: FC<GearRowProps> = ({ gear }) => {
 
       {weight ? (
         <PretendardText style={styles.gearWeight} weight='medium'>
-          {weight}g
+          {formatGearWeight(weight)}
         </PretendardText>
       ) : null}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

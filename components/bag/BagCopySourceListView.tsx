@@ -8,6 +8,7 @@ import LoadingView from '@/components/ui/LoadingView';
 import { AcgType, Color, Spacing } from '@/constants/DesignTokens';
 import BagItem from '@/model/bag/BagItem';
 import app from '@/model/app/App';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 // 하단 여백은 마지막 행의 세로 패딩과 합쳐져 실효 여백이 insets.bottom이 되도록 그만큼 빼서 준다.
 const ROW_VERTICAL_PADDING = 16;
@@ -54,6 +55,10 @@ const BagCopySourceListView: FC<Props> = ({ bags, isLoading, onSelect }) => {
 
     return bags.map((bagItem, index) => {
       const date = bagItem.getDate();
+      const weight = formatTotalWeight(
+        bagItem.getWeightGram(),
+        bagItem.getWeight()
+      );
 
       const handlePress = () => {
         onSelect(bagItem);
@@ -66,7 +71,7 @@ const BagCopySourceListView: FC<Props> = ({ bags, isLoading, onSelect }) => {
           activeOpacity={0.7}
           onPress={handlePress}
           accessibilityRole='button'
-          accessibilityLabel={`${bagItem.getName()}, ${date}, ${bagItem.getWeight()}kg`}
+          accessibilityLabel={`${bagItem.getName()}, ${date}, ${weight}`}
         >
           <View style={styles.rowText}>
             <PretendardText weight='semibold' style={styles.name}>
@@ -75,7 +80,7 @@ const BagCopySourceListView: FC<Props> = ({ bags, isLoading, onSelect }) => {
             <PretendardText style={styles.date}>{date}</PretendardText>
           </View>
           <PretendardText weight='semibold' style={styles.weight}>
-            {bagItem.getWeight()}kg
+            {weight}
           </PretendardText>
           <Ionicons name='chevron-forward' size={18} color={Color.iconMuted} />
         </TouchableOpacity>

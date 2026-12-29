@@ -6,13 +6,17 @@ import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import BagPacking from '@/model/bag-packing/BagPacking';
 import { Acg, AcgType, Radius } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   bagPacking: BagPacking;
 }
 
 const BagPackingCompleteView: FC<Props> = ({ bagPacking }) => {
-  const totalWeight = bagPacking.getTotalWeight();
+  const totalWeight = formatTotalWeight(
+    bagPacking.getTotalWeightGram(),
+    bagPacking.getTotalWeight()
+  );
   const showDDay = bagPacking.hasUpcomingDeparture();
   const dDay = bagPacking.getDDay();
 
@@ -26,9 +30,7 @@ const BagPackingCompleteView: FC<Props> = ({ bagPacking }) => {
         <PretendardText style={styles.title} weight='extraBold'>
           {app.getL10n().t('packing.complete')}
         </PretendardText>
-        <AcgDisplayText
-          style={styles.weightText}
-        >{`${totalWeight}kg`}</AcgDisplayText>
+        <AcgDisplayText style={styles.weightText}>{totalWeight}</AcgDisplayText>
         {showDDay && (
           <PretendardText style={styles.dDayText} weight='medium'>
             {app.getL10n().t('packing.daysRemaining', { count: dDay })}

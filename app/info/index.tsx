@@ -25,6 +25,7 @@ import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import AppLanguage from '@/model/l10n/AppLanguage';
 import { openSubscription } from '@/model/subscription/OpenSubscription';
 import SubscriptionEntryPoint from '@/model/subscription/SubscriptionEntryPoint';
+import { WEIGHT_UNIT_LABELS } from '@/model/weight/WeightUnitLabel';
 import {
   Acg,
   AcgLayout,
@@ -130,6 +131,10 @@ const InfoView: FC = () => {
 
   const handleOpenLanguageSettings = () => {
     router.push('/info/language' as never);
+  };
+
+  const handleOpenWeightUnitSettings = () => {
+    router.push('/info/weight-unit' as never);
   };
 
   // 행 우측 값은 현재 적용 언어의 자기 표기다(L10N-5). `시스템 설정 따르기` 표기는
@@ -389,6 +394,27 @@ const InfoView: FC = () => {
             <View style={styles.rowAccessory}>
               <PretendardText style={styles.rowSubtitle} numberOfLines={1}>
                 {languageLabel}
+              </PretendardText>
+              <Ionicons
+                name='chevron-forward'
+                size={18}
+                color={Color.iconMuted}
+              />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.button}
+            onPress={handleOpenWeightUnitSettings}
+            activeOpacity={0.7}
+            accessibilityRole='button'
+          >
+            <PretendardText weight='semibold' style={styles.buttonText}>
+              {l10n.t('info.weightUnit.rowLabel')}
+            </PretendardText>
+            <View style={styles.rowAccessory}>
+              <PretendardText style={styles.rowSubtitle} numberOfLines={1}>
+                {WEIGHT_UNIT_LABELS[app.getWeightUnitStore().unit]}
               </PretendardText>
               <Ionicons
                 name='chevron-forward'

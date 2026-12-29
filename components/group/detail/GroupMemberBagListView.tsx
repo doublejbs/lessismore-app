@@ -10,7 +10,7 @@ import { Acg, AcgLayout, AcgRow, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 import GroupDetail from '@/model/group-detail/GroupDetail';
 import GroupMember from '@/model/group/GroupMember';
-import { formatBagSnapshotWeightInKilograms } from '@/model/bag-snapshot/BagSnapshotFormat';
+import { formatBagSnapshotTotalWeight } from '@/model/bag-snapshot/BagSnapshotFormat';
 
 interface Props {
   detail: GroupDetail;
@@ -76,7 +76,7 @@ const GroupMemberBagListView: FC<Props> = ({
         <PretendardText style={styles.meta} numberOfLines={1}>
           {snapshot ? (
             <AcgDisplayText style={styles.metaNumber}>
-              {`${formatBagSnapshotWeightInKilograms(snapshot.totalWeight)}kg`}
+              {formatBagSnapshotTotalWeight(snapshot.totalWeight)}
             </AcgDisplayText>
           ) : null}
           {meta}

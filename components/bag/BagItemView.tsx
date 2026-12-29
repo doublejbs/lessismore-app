@@ -31,6 +31,7 @@ import {
   STATIC_MAP_FADE_DURATION,
   STATIC_MAP_LOADING_FILL,
 } from '@/components/map/StaticMapBand';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 /**
  * 지도 밴드 높이(BAG-1). 카드 폭 전체를 쓰는 가로로 긴 띠다 — 정사각 썸네일로 만들면 카드
@@ -202,7 +203,11 @@ const BagItemView: FC<Props> = ({ bagItem, bag }) => {
   // 해외판은 지도 밴드가 없어 여행지를 메타 줄 조각으로 보여준다(L10N-15). 길면 이 조각만 잘리게 맨 뒤에 둔다.
   const locationMeta =
     isOverseasEdition() && locationName ? ` · ${locationName}` : '';
-  const cardAccessibilityLabel = `${bagItem.getName()}, ${date}, ${bagItem.getWeight()}kg${
+  const weight = formatTotalWeight(
+    bagItem.getWeightGram(),
+    bagItem.getWeight()
+  );
+  const cardAccessibilityLabel = `${bagItem.getName()}, ${date}, ${weight}${
     locationName ? `, ${locationName}` : ''
   }`;
 
@@ -271,7 +276,7 @@ const BagItemView: FC<Props> = ({ bagItem, bag }) => {
             */}
             <PretendardText style={styles.meta} numberOfLines={1}>
               <AcgDisplayText style={styles.metaNumber}>
-                {`${bagItem.getWeight()}kg`}
+                {weight}
               </AcgDisplayText>
               {` · ${date}`}
               {bagItem.hasPackingRecord()

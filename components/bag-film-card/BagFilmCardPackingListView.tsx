@@ -10,6 +10,7 @@ import {
 import { observer } from 'mobx-react-lite';
 import BagFilmCard from '@/model/bag-film-card/BagFilmCard';
 import { PackingListItem } from '@/model/bag-film-card/PackingListItem';
+import { isImperialWeight } from '@/model/weight/WeightUnitRegistry';
 
 interface Props {
   filmCard: BagFilmCard;
@@ -80,6 +81,8 @@ const TOTAL_LINE_RATIO = 0.062;
  * 6글자(`12345g`)가 정확히 3em = 폭의 0.096이며, 여기에 여유를 조금 더 둔다.
  */
 const WEIGHT_COLUMN_RATIO = 0.1;
+// `lb·oz`는 글자가 길다 — 13글자(`12 lb 10.3 oz`)가 6.5em = 폭의 0.208이다.
+const IMPERIAL_WEIGHT_COLUMN_RATIO = 0.212;
 const NAME_TO_WEIGHT_GAP_RATIO = 0.03;
 
 /**
@@ -119,7 +122,7 @@ const DashedLineView: FC<{ styles: PackingListStyles; count: number }> = ({
  * **긴 장비명은 두 줄로 흘리고 둘째 줄의 무게 자리에 `----`를 찍는다.** 한글은 고정폭에서
  * 라틴 두 칸을 먹어 자주 넘친다. RN에서는 미리 폭을 잴 수 없으므로 `onTextLayout`으로
  * 실제 줄 수를 받는다(`BagFilmCardPolaroidView`가 배낭 이름에 쓰는 방식과 같다).
- * 측정 결과에는 **측정 당시 조건(장비명·종이 폭)을 키로 함께 담아**, 조건이 바뀌면
+ * 측정 결과에는 **측정 당시 조건(장비명·종이 폭·무게 열 폭)을 키로 함께 담아**, 조건이 바뀌면
  * 한 줄로 되돌아가 다시 측정되게 한다 — effect로 초기화하면 불필요한 연쇄 렌더가 생긴다.
  */
 const PackingListItemView: FC<{
@@ -127,7 +130,7 @@ const PackingListItemView: FC<{
   width: number;
   styles: PackingListStyles;
 }> = ({ item, width, styles }) => {
-  const measureKey = `${item.name}|${width}`;
+  const measureKey = `${item.name}|${width}|${styles.weightColumn.width}`;
   const [measured, setMeasured] = useState<{
     key: string;
     lineCount: number;
@@ -191,7 +194,13 @@ const BagFilmCardPackingListView: FC<Props> = ({
   width,
   itemLimit,
 }) => {
-  const styles = useMemo(() => createStyles(width), [width]);
+  const weightColumnRatio = isImperialWeight()
+    ? IMPERIAL_WEIGHT_COLUMN_RATIO
+    : WEIGHT_COLUMN_RATIO;
+  const styles = useMemo(
+    () => createStyles(width, weightColumnRatio),
+    [width, weightColumnRatio]
+  );
   const dashCount = useMemo(() => {
     const contentWidth = width * (1 - SIDE_PADDING_RATIO * 2);
     const segment = width * DASH_SEGMENT_RATIO;
@@ -249,7 +258,7 @@ const BagFilmCardPackingListView: FC<Props> = ({
   );
 };
 
-const createStyles = (width: number) => {
+const createStyles = (width: number, weightColumnRatio: number) => {
   const header = width * HEADER_FONT_RATIO;
   const brand = width * BRAND_FONT_RATIO;
   const itemName = width * ITEM_FONT_RATIO;
@@ -320,7 +329,7 @@ const createStyles = (width: number) => {
       color: INK_COLOR,
     },
     weightColumn: {
-      width: width * WEIGHT_COLUMN_RATIO,
+      width: width * weightColumnRatio,
     },
     itemWeight: {
       fontFamily: FONT_REGULAR,

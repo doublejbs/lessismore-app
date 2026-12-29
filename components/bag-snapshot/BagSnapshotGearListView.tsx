@@ -6,17 +6,19 @@ import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgRow, AcgType } from '@/constants/DesignTokens';
 import useCatalogGearNames from '@/hooks/useCatalogGearNames';
-import { formatBagSnapshotWeightInGrams } from '@/model/bag-snapshot/BagSnapshotFormat';
+import {
+  formatBagSnapshotGearWeight,
+  getBagSnapshotSectionWeightParts,
+} from '@/model/bag-snapshot/BagSnapshotFormat';
 import { CommunityBagSnapshotGear } from '@/model/community/CommunityData';
 import { getCommunityBagSnapshotGroups } from '@/model/community/CommunityFormat';
 import { getGearFilterName } from '@/model/gear/GearFilterName';
 
 interface Props {
   gears: CommunityBagSnapshotGear[];
-  // 구간 머리의 단위·구분 문구. 화면마다 네임스페이스가 달라 키가 아니라 완성된 문구로 받는다.
+  // 구간 머리의 개수 단위·구분 문구. 화면마다 네임스페이스가 달라 키가 아니라 완성된 문구로 받는다.
   // 개수 단위는 개수에 따라 달라진다(영어 단수).
   getGearUnitText: (count: number) => string;
-  weightUnitText: string;
   separatorText: string;
   // 담긴 장비가 없을 때 적을 문구. 넘기지 않으면 아무것도 그리지 않는다.
   emptyText?: string | undefined;
@@ -36,7 +38,6 @@ interface Props {
 const BagSnapshotGearListView: FC<Props> = ({
   gears,
   getGearUnitText,
-  weightUnitText,
   separatorText,
   emptyText,
   onSelectGear,
@@ -56,84 +57,90 @@ const BagSnapshotGearListView: FC<Props> = ({
 
   return (
     <View style={styles.list}>
-      {groups.map((group, groupIndex) => (
-        <View
-          key={group.filter}
-          style={groupIndex === 0 ? styles.firstSection : styles.section}
-        >
-          <View style={styles.sectionHeader} accessibilityRole='header'>
-            <PretendardText weight='semibold' style={styles.sectionTitle}>
-              {getGearFilterName(group.filter)}
-            </PretendardText>
-            <PretendardText style={styles.sectionMeta}>
-              <AcgDisplayText style={styles.sectionMetaNumber}>
-                {`${group.gears.length}`}
-              </AcgDisplayText>
-              {getGearUnitText(group.gears.length)}
-              {separatorText}
-              <AcgDisplayText style={styles.sectionMetaNumber}>
-                {formatBagSnapshotWeightInGrams(group.totalWeight)}
-              </AcgDisplayText>
-              {weightUnitText}
-            </PretendardText>
-          </View>
-          {group.gears.map((gear, gearIndex) => {
-            const gearId = gear.gearId;
-            const name = catalogNames.getDisplayName(gearId, gear.name);
-            const company = catalogNames.getDisplayCompany(
-              gearId,
-              gear.company
-            );
-            const rowStyle = [
-              styles.gearRow,
-              gearIndex > 0 && styles.gearRowDivided,
-            ];
-            const content = (
-              <View style={styles.gearContent}>
-                <PretendardText
-                  weight='medium'
-                  style={styles.gearName}
-                  numberOfLines={1}
-                >
-                  {name}
-                </PretendardText>
-                <PretendardText style={styles.gearMeta} numberOfLines={1}>
-                  <AcgDisplayText style={styles.gearMetaNumber}>
-                    {`${formatBagSnapshotWeightInGrams(gear.weight)}g`}
-                  </AcgDisplayText>
-                  {company ? `${separatorText}${company}` : ''}
-                </PretendardText>
-              </View>
-            );
+      {groups.map((group, groupIndex) => {
+        const sectionWeight = getBagSnapshotSectionWeightParts(
+          group.totalWeight
+        );
 
-            if (!gearId) {
-              return (
-                <View key={`${gear.name}-${gearIndex}`} style={rowStyle}>
-                  {content}
+        return (
+          <View
+            key={group.filter}
+            style={groupIndex === 0 ? styles.firstSection : styles.section}
+          >
+            <View style={styles.sectionHeader} accessibilityRole='header'>
+              <PretendardText weight='semibold' style={styles.sectionTitle}>
+                {getGearFilterName(group.filter)}
+              </PretendardText>
+              <PretendardText style={styles.sectionMeta}>
+                <AcgDisplayText style={styles.sectionMetaNumber}>
+                  {`${group.gears.length}`}
+                </AcgDisplayText>
+                {getGearUnitText(group.gears.length)}
+                {separatorText}
+                <AcgDisplayText style={styles.sectionMetaNumber}>
+                  {sectionWeight.value}
+                </AcgDisplayText>
+                {sectionWeight.unit}
+              </PretendardText>
+            </View>
+            {group.gears.map((gear, gearIndex) => {
+              const gearId = gear.gearId;
+              const name = catalogNames.getDisplayName(gearId, gear.name);
+              const company = catalogNames.getDisplayCompany(
+                gearId,
+                gear.company
+              );
+              const rowStyle = [
+                styles.gearRow,
+                gearIndex > 0 && styles.gearRowDivided,
+              ];
+              const content = (
+                <View style={styles.gearContent}>
+                  <PretendardText
+                    weight='medium'
+                    style={styles.gearName}
+                    numberOfLines={1}
+                  >
+                    {name}
+                  </PretendardText>
+                  <PretendardText style={styles.gearMeta} numberOfLines={1}>
+                    <AcgDisplayText style={styles.gearMetaNumber}>
+                      {formatBagSnapshotGearWeight(gear.weight)}
+                    </AcgDisplayText>
+                    {company ? `${separatorText}${company}` : ''}
+                  </PretendardText>
                 </View>
               );
-            }
 
-            return (
-              <TouchableOpacity
-                key={`${gear.name}-${gearIndex}`}
-                style={rowStyle}
-                onPress={() => onSelectGear(gearId)}
-                activeOpacity={0.7}
-                accessibilityRole='button'
-                accessibilityLabel={name}
-              >
-                {content}
-                <Ionicons
-                  name='chevron-forward'
-                  size={16}
-                  color={Acg.textSecondary}
-                />
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      ))}
+              if (!gearId) {
+                return (
+                  <View key={`${gear.name}-${gearIndex}`} style={rowStyle}>
+                    {content}
+                  </View>
+                );
+              }
+
+              return (
+                <TouchableOpacity
+                  key={`${gear.name}-${gearIndex}`}
+                  style={rowStyle}
+                  onPress={() => onSelectGear(gearId)}
+                  activeOpacity={0.7}
+                  accessibilityRole='button'
+                  accessibilityLabel={name}
+                >
+                  {content}
+                  <Ionicons
+                    name='chevron-forward'
+                    size={16}
+                    color={Acg.textSecondary}
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        );
+      })}
     </View>
   );
 };

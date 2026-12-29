@@ -19,6 +19,7 @@ import GearThumbnailView, {
   GEAR_THUMBNAIL_SIZE,
 } from '@/components/gear/GearThumbnailView';
 import { Acg, AcgRow, AcgType } from '@/constants/DesignTokens';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 // 삭제 스와이프 액션 배경 — 파괴적 액션 시맨틱 색(DesignTokens 예외, CLAUDE.md 참고).
 const DELETE_RED = '#FF3B30';
@@ -85,6 +86,7 @@ const BagDetailGearView: FC<Props> = ({ gear, bagDetail, divided = false }) => {
   const swipeableRef = useRef<SwipeableMethods>(null);
 
   const readOnly = bagDetail.isReadOnly();
+  const weight = formatGearWeight(gear.getWeight());
 
   const handlePressGear = () => {
     // 장비 상세는 서버에서 읽는다 — 오프라인이면 열지 않고 알린다(OF-5).
@@ -131,8 +133,8 @@ const BagDetailGearView: FC<Props> = ({ gear, bagDetail, divided = false }) => {
           accessibilityRole='button'
           accessibilityLabel={
             isUseless
-              ? `${gear.getDisplayName()}, ${gear.getWeight()}g, ${app.getL10n().t('bagDetail.gearUnused')}`
-              : `${gear.getDisplayName()}, ${gear.getWeight()}g`
+              ? `${gear.getDisplayName()}, ${weight}, ${app.getL10n().t('bagDetail.gearUnused')}`
+              : `${gear.getDisplayName()}, ${weight}`
           }
         >
           {/* BD-5: 썸네일도 행 본문이라 useless일 때 함께 50% 투명해진다(로고 마크는 자체 투명도). */}
@@ -167,7 +169,7 @@ const BagDetailGearView: FC<Props> = ({ gear, bagDetail, divided = false }) => {
             */}
             <PretendardText style={styles.meta} numberOfLines={1}>
               <AcgDisplayText style={styles.metaNumber}>
-                {`${gear.getWeight()}g`}
+                {weight}
               </AcgDisplayText>
               {[
                 gear.getDisplayColor(),

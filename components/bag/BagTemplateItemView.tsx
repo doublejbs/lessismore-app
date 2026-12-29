@@ -13,6 +13,7 @@ import {
   AcgRow,
   AcgType,
 } from '@/constants/DesignTokens';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   template: BagTemplate;
@@ -31,6 +32,10 @@ const BagTemplateItemView: FC<Props> = ({
 }) => {
   const router = useRouter();
   const [menuVisible, setMenuVisible] = useState(false);
+  const weight = formatTotalWeight(
+    template.getWeightGram(),
+    template.getWeight()
+  );
 
   const handlePressDetail = () => {
     router.push({
@@ -56,14 +61,14 @@ const BagTemplateItemView: FC<Props> = ({
           onPress={onPress ?? handlePressDetail}
           activeOpacity={0.7}
           accessibilityRole='button'
-      accessibilityLabel={`${template.getName()}, ${template.getWeight()}kg, ${app.getL10n().t('bagDetail.gearCount', { count: template.getGearCount() })}`}
+      accessibilityLabel={`${template.getName()}, ${weight}, ${app.getL10n().t('bagDetail.gearCount', { count: template.getGearCount() })}`}
         >
           <PretendardText weight='medium' style={styles.name} numberOfLines={2}>
             {template.getName()}
           </PretendardText>
           <PretendardText style={styles.meta} numberOfLines={1}>
             <AcgDisplayText style={styles.metaNumber}>
-              {`${template.getWeight()}kg`}
+              {weight}
             </AcgDisplayText>
           {` · ${app.getL10n().t('bagDetail.gearCount', { count: template.getGearCount() })}`}
           </PretendardText>

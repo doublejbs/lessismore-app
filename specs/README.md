@@ -44,6 +44,7 @@
 | [Onboarding.md](Onboarding.md) | `OB` | 첫 여행 만들기 가이드 — 여행 0개 사용자·비로그인 첫 실행에 1회, 날짜·여행지·장비·완료 4단계 + 로그인 이어가기 + 알림 권한 맥락 요청 `[제안]` |
 | [Translation.md](Translation.md) | `TR` | 공개 사용자 콘텐츠 번역 보기(커뮤니티·여행 둘러보기·장비 리뷰) `[제안]` |
 | [Localization.md](Localization.md) | `L10N` | 다국어(i18n) — ko·en·ja UI 문구, 언어 설정, 일본어 폰트 전략 `[기획]` |
+| [WeightUnit.md](WeightUnit.md) | `WU` | 무게 단위 — `kg·g` / `lb·oz` 표시와 입력, 기기 지역으로 기본값 결정 `[제안]` |
 
 신규 도메인 스펙은 [Template.md](Template.md)를 복사해서 시작한다.
 

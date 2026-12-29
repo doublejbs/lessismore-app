@@ -16,6 +16,7 @@ import Gear from '@/model/gear/Gear';
 import { Acg, AcgRow, AcgType } from '@/constants/DesignTokens';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import app from '@/model/app/App';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   gear: Gear;
@@ -78,7 +79,7 @@ const GearView: FC<Props> = ({
           <PretendardText style={styles.meta} numberOfLines={1}>
             {weight ? (
               <AcgDisplayText style={styles.metaNumber}>
-                {`${weight}g`}
+                {formatGearWeight(weight)}
               </AcgDisplayText>
             ) : null}
             {meta.map((part, index) =>

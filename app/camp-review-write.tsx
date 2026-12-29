@@ -25,6 +25,7 @@ import BagItem from '@/model/bag/BagItem';
 import { CampReviewInput } from '@/model/camp-review/CampReviewTypes';
 import { AcgType, Color, Radius } from '@/constants/DesignTokens';
 import { observer } from 'mobx-react-lite';
+import { formatStoredKilograms } from '@/model/weight/WeightText';
 
 const MAX_CONTENT_LENGTH = 1000;
 // iOS 멀티라인 입력은 리턴키로 키보드를 못 닫으므로 키보드 위 '완료' 액세서리를 붙인다.
@@ -239,7 +240,7 @@ const CampReviewWriteScreen = () => {
                 {attachedBag.bagName}
               </PretendardText>
               <PretendardText style={styles.bagChipMeta} numberOfLines={1}>
-                {[attachedBag.bagDate, `${attachedBag.bagWeight}kg`]
+                {[attachedBag.bagDate, formatStoredKilograms(attachedBag.bagWeight)]
                   .filter(Boolean)
                   .join(' · ')}
               </PretendardText>

@@ -104,6 +104,10 @@
       "title": "Language",
       "rowLabel": "Language"
     },
+    "weightUnit": {
+      "title": "Weight units",
+      "rowLabel": "Weight units"
+    },
     "business": {
       "title": "Business information",
       "name": "Business name",
@@ -564,7 +568,7 @@
     "productName": "Product name",
     "brand": "Brand",
     "category": "Category",
-    "weight": "Weight (g)",
+    "weight": "Weight ({{unit}})",
     "memo": "Memo",
     "memoPlaceholder": "Condition, purchase date, price — anything",
     "memoSaveFailed": "Couldn't save the memo"
@@ -644,7 +648,7 @@
     "unrecorded": "Not recorded",
     "noBagUsage": "This gear has not been added to a bag yet",
     "usageInputHint": "You can record whether it was used",
-    "declutterWithWeight": "Not used on the last 3 trips — remove it from your bag to save {{weight}}g",
+    "declutterWithWeight": "Not used on the last 3 trips — remove it from your bag to save {{weight}}",
     "declutterWithoutWeight": "Not used on the last 3 trips",
     "externalReviews": "Reviews on YouTube and Google",
     "officialLinks": "Official links",
@@ -1292,11 +1296,11 @@
         "empty": "Create a trip first",
         "previewDate": "Trip dates: {{date}}",
         "previewDestination": "Destination: {{name}}",
-        "previewWeight": "Total weight: {{weight}}kg",
+        "previewWeight": "Total weight: {{weight}}",
         "previewCount": "{{count}} items",
         "previewCount_one": "{{count}} item",
-        "previewGear": "{{company}} {{name}} · {{weight}}g",
-        "selected": "{{name}} · {{date}} · {{weight}}kg",
+        "previewGear": "{{company}} {{name}} · {{weight}}",
+        "selected": "{{name}} · {{date}} · {{weight}}",
         "previewVisibility": "Public: {{destination}} · {{weather}}",
         "previewDestinationIncluded": "Destination included",
         "previewDestinationOmitted": "No destination",
@@ -1358,8 +1362,8 @@
       "pollOpen": "Open",
       "pollClosed": "Closed",
       "pollMeta": "{{count}} options · {{votes}} voted · {{status}}",
-      "bagMeta": "{{name}} · {{weight}}kg · {{count}} items",
-      "bagMeta_one": "{{name}} · {{weight}}kg · {{count}} item",
+      "bagMeta": "{{name}} · {{weight}} · {{count}} items",
+      "bagMeta_one": "{{name}} · {{weight}} · {{count}} item",
       "writeButton": "Write",
       "justNow": "Just now",
       "minutesAgo": "{{count}}m ago",
@@ -1389,7 +1393,6 @@
       "snapshotSectionGearUnit": " items",
       "snapshotSectionGearUnit_one": " item",
       "snapshotSectionSeparator": " · ",
-      "snapshotSectionWeightUnit": "g",
       "bagSnapshot": {
         "label": "Pack used",
         "totalWeight": "Total weight",
@@ -1579,7 +1582,6 @@
       "sectionSeparator": " · ",
       "sectionGearUnit": " items",
       "sectionGearUnit_one": " item",
-      "sectionWeightUnit": "g",
       "syncedAt": "As of {{time}}",
       "syncedJustNow": "just now",
       "syncedMinutesAgo_one": "{{count}} minute ago",
@@ -2054,7 +2056,7 @@
       "two": "2 nights",
       "threePlus": "3+ nights"
     },
-    "weightLimit": "Under {{kg}}kg",
+    "weightLimit": "Under {{weight}}",
     "nights": {
       "day": "Day trip",
       "range_one": "{{count}} night, {{days}} days",

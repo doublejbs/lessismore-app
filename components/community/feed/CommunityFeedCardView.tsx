@@ -10,7 +10,7 @@ import TranslationToggleView, {
   TRANSLATION_TOGGLE_HEIGHT,
 } from '@/components/translation/TranslationToggleView';
 import { Acg, AcgRadius, AcgType } from '@/constants/DesignTokens';
-import { formatBagSnapshotWeightInKilograms } from '@/model/bag-snapshot/BagSnapshotFormat';
+import { formatBagSnapshotTotalWeight } from '@/model/bag-snapshot/BagSnapshotFormat';
 import { getCommunityRelativeTime } from '@/model/community/CommunityFormat';
 import CommunityPost from '@/model/community/CommunityPost';
 import { COMMUNITY_POST_PREVIEW_MAX_LENGTH } from '@/model/community/CommunityLimits';
@@ -79,7 +79,7 @@ const CommunityFeedCardView: FC<Props> = ({ post, onPress }) => {
                 translatable,
                 TRANSLATION_BAG_NAME_FIELD
               ),
-              weight: formatBagSnapshotWeightInKilograms(snapshot.totalWeight),
+              weight: formatBagSnapshotTotalWeight(snapshot.totalWeight),
               count: snapshot.itemCount,
             })}
           </PretendardText>

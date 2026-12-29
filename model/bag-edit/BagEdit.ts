@@ -126,8 +126,8 @@ class BagEdit {
     this.weight = weight;
   }
 
-  public getWeight() {
-    return Number(this.weight) / 1000;
+  public getWeightGram(): number {
+    return Number(this.weight);
   }
 
   public getCount() {

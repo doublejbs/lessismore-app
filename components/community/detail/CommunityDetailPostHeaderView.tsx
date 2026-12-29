@@ -116,9 +116,6 @@ const CommunityDetailPostHeaderView = observer(({ post, detail, width }: Props) 
                 .getL10n()
                 .t('community.detail.snapshotSectionGearUnit', { count })
             }
-            weightUnitText={app
-              .getL10n()
-              .t('community.detail.snapshotSectionWeightUnit')}
             separatorText={app
               .getL10n()
               .t('community.detail.snapshotSectionSeparator')}

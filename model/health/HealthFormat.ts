@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import HealthWorkoutType from './HealthWorkoutType';
 import app from '@/model/app/App';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 // 운동 기록(HA)의 표시 문자열 변환. 도메인 값은 전 구간 SI(m/초)로 다루고
 // 사람이 읽는 단위 변환은 여기 한 곳에서만 한다 — 타일 부제(HA-1)와
@@ -62,7 +63,7 @@ export const formatEnergy = (kilocalories: number): string => {
  * `bag.weight`는 그램 단위 정수다. 배낭 상세(BD-3)와 같은 소수 첫째 자리 표기를 쓴다.
  */
 export const formatBagWeight = (grams: number): string => {
-  return `${(grams / GRAMS_PER_KILOGRAM).toFixed(1)}kg`;
+  return formatTotalWeight(grams, (grams / GRAMS_PER_KILOGRAM).toFixed(1));
 };
 
 /** 심박(bpm) → `132bpm`. */

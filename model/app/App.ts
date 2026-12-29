@@ -26,6 +26,7 @@ import CommunityStore from '../store/CommunityStore';
 import BlockedUserStore from '../store/BlockedUserStore';
 import GroupStore from '../store/GroupStore';
 import L10n from '../l10n/L10n';
+import WeightUnitStore from '../weight/WeightUnitStore';
 import CommunitySearchStore from '../search/CommunitySearchStore';
 import RouteDirectionStore from '../route/RouteDirectionStore';
 import AdService from '../ads/AdService';
@@ -54,6 +55,8 @@ class App {
   private readonly networkStatus = NetworkStatus.new();
   private readonly firebase = new Firebase();
   private readonly l10n = new L10n();
+  // 무게 표시 단위(WU-1). 첫 화면 전에 정해지도록 언어와 함께 초기화한다.
+  private readonly weightUnitStore = WeightUnitStore.new();
   // 콘텐츠 번역 보기(TR-3) — 카드와 상세가 같은 번역 상태를 본다. 세션 동안 메모리뿐이다.
   private readonly contentTranslationStore = ContentTranslationStore.new({
     service: ContentTranslationService.new(this.firebase, this.networkStatus),
@@ -140,6 +143,7 @@ class App {
     this.initializing = true;
 
     await this.l10n.initialize();
+    await this.weightUnitStore.initialize();
     await this.networkStatus.initialize();
     await this.firebase.initialize();
     // 구독 상태 확인은 앱 시작을 막지 않는다 — 광고 쪽이 `waitUntilResolved`로 짧게 기다린다(SUB-4).
@@ -356,6 +360,10 @@ class App {
 
   public getL10n() {
     return this.l10n;
+  }
+
+  public getWeightUnitStore() {
+    return this.weightUnitStore;
   }
 
   public getCatalogGearNameStore() {

@@ -2,7 +2,7 @@ import { FC } from 'react';
 import { observer } from 'mobx-react-lite';
 import BagSnapshotSummaryCardView from '@/components/bag-snapshot/BagSnapshotSummaryCardView';
 import app from '@/model/app/App';
-import { formatBagSnapshotWeightInKilograms } from '@/model/bag-snapshot/BagSnapshotFormat';
+import { formatBagSnapshotTotalWeight } from '@/model/bag-snapshot/BagSnapshotFormat';
 import { GroupBagSnapshot } from '@/model/group/GroupData';
 import {
   formatGroupDateRange,
@@ -43,7 +43,7 @@ const GroupMemberBagSummaryView: FC<Props> = ({
       dateText={dateText}
       destinationName={snapshot.destinationName ?? ''}
       weightLabel={l10n.t('group.member.totalWeight')}
-      weightText={`${formatBagSnapshotWeightInKilograms(snapshot.totalWeight)}kg`}
+      weightText={formatBagSnapshotTotalWeight(snapshot.totalWeight)}
       gearCountText={l10n.t('group.member.gearCount', {
         count: snapshot.itemCount,
       })}

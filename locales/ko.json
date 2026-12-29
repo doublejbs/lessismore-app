@@ -104,6 +104,10 @@
       "title": "언어",
       "rowLabel": "언어"
     },
+    "weightUnit": {
+      "title": "무게 단위",
+      "rowLabel": "무게 단위"
+    },
     "business": {
       "title": "사업자 정보",
       "name": "상호",
@@ -553,7 +557,7 @@
     "productName": "제품명",
     "brand": "브랜드",
     "category": "카테고리",
-    "weight": "무게(g)",
+    "weight": "무게({{unit}})",
     "memo": "메모",
     "memoPlaceholder": "상태, 구매일, 가격 등 자유롭게 적어 주세요",
     "memoSaveFailed": "메모를 저장하지 못했어요"
@@ -627,7 +631,7 @@
     "unrecorded": "미기록",
     "noBagUsage": "아직 배낭에 담은 적이 없어요",
     "usageInputHint": "사용 여부를 입력할 수 있어요",
-    "declutterWithWeight": "최근 3번의 여행에서 쓰지 않았어요 — 배낭에서 빼면 −{{weight}}g",
+    "declutterWithWeight": "최근 3번의 여행에서 쓰지 않았어요 — 배낭에서 빼면 −{{weight}}",
     "declutterWithoutWeight": "최근 3번의 여행에서 쓰지 않았어요",
     "externalReviews": "유튜브·구글 후기",
     "officialLinks": "공식 링크",
@@ -1268,10 +1272,10 @@
         "empty": "먼저 여행을 만들어주세요",
         "previewDate": "여행 날짜: {{date}}",
         "previewDestination": "여행지: {{name}}",
-        "previewWeight": "총 무게: {{weight}}kg",
+        "previewWeight": "총 무게: {{weight}}",
         "previewCount": "장비 {{count}}개",
-        "previewGear": "{{company}} {{name}} · {{weight}}g",
-        "selected": "{{name}} · {{date}} · {{weight}}kg",
+        "previewGear": "{{company}} {{name}} · {{weight}}",
+        "selected": "{{name}} · {{date}} · {{weight}}",
         "previewVisibility": "공개 정보: {{destination}} · {{weather}}",
         "previewDestinationIncluded": "여행지 포함",
         "previewDestinationOmitted": "여행지 없음",
@@ -1332,7 +1336,7 @@
       "pollOpen": "진행 중",
       "pollClosed": "마감",
       "pollMeta": "선택지 {{count}}개 · {{votes}}명 참여 · {{status}}",
-      "bagMeta": "{{name}} · {{weight}}kg · 장비 {{count}}개",
+      "bagMeta": "{{name}} · {{weight}} · 장비 {{count}}개",
       "writeButton": "글쓰기",
       "justNow": "방금 전",
       "minutesAgo": "{{count}}분 전",
@@ -1360,7 +1364,6 @@
       "gearCount": "장비 {{count}}개",
       "snapshotSectionGearUnit": "개",
       "snapshotSectionSeparator": " · ",
-      "snapshotSectionWeightUnit": "g",
       "bagSnapshot": {
         "label": "다녀온 배낭",
         "totalWeight": "총 무게",
@@ -1541,7 +1544,6 @@
       "emptyGears": "아직 담은 장비가 없어요",
       "sectionSeparator": " · ",
       "sectionGearUnit": "개",
-      "sectionWeightUnit": "g",
       "syncedAt": "{{time}} 기준",
       "syncedJustNow": "방금",
       "syncedMinutesAgo_other": "{{count}}분 전",
@@ -2011,7 +2013,7 @@
       "two": "2박",
       "threePlus": "3박 이상"
     },
-    "weightLimit": "{{kg}}kg 이하",
+    "weightLimit": "{{weight}} 이하",
     "nights": {
       "day": "당일",
       "range_other": "{{count}}박 {{days}}일"

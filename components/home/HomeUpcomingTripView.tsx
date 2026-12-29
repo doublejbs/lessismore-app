@@ -23,6 +23,7 @@ import {
 import { createQuickBag } from '@/model/bag/QuickBagDefaults';
 import { summarizeWeatherPeriod } from '@/model/weather/WeatherCode';
 import app from '@/model/app/App';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   plan: HomeTripPlan;
@@ -170,7 +171,7 @@ const HomeUpcomingTripView: FC<Props> = ({ plan }) => {
               {app.getL10n().t('home.totalWeight')}
             </PretendardText>
             <AcgDisplayText style={styles.statValue}>
-              {`${bag.getWeight()}kg`}
+              {formatTotalWeight(bag.getWeightGram(), bag.getWeight())}
             </AcgDisplayText>
           </View>
           {weatherSummary ? (

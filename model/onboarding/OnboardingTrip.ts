@@ -588,13 +588,15 @@ class OnboardingTrip {
     return this.getSelectedGears().length;
   }
 
-  public getTotalWeightKg(): string {
-    const grams = this.getSelectedGears().reduce(
+  public getTotalWeightGram(): number {
+    return this.getSelectedGears().reduce(
       (sum, gear) => sum + parseWeight(gear),
       0
     );
+  }
 
-    return (grams / 1000).toFixed(2);
+  public getTotalWeightKg(): string {
+    return (this.getTotalWeightGram() / 1000).toFixed(2);
   }
 
   // ── 3단계: 완료 ───────────────────────────────────────
