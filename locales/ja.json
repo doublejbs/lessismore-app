@@ -331,7 +331,7 @@
     "totalWeight": "総重量",
     "gearCount_other": "ギア{{count}}個",
     "summary": {
-      "base": "ベース",
+      "base": "主要装備",
       "backpack": "バックパック",
       "tent": "テント",
       "sleepingBag": "寝袋",
@@ -510,6 +510,16 @@
     "usage": "/ {{count}} 使用",
     "clearAll": "すべて解除",
     "selectAll": "すべて選択"
+  },
+  "gearRole": {
+    "title": "着用・消耗品",
+    "baseWeight": "ベースウェイト",
+    "worn": "着用",
+    "consumable": "消耗品",
+    "consumables": "消耗品",
+    "split": "着用・消耗品を分ける",
+    "loadFailed": "ギアを読み込めませんでした",
+    "saveFailed": "保存できませんでした。もう一度お試しください。"
   },
   "bagTrip": {
     "ongoing": "旅行中",

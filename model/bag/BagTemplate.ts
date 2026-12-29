@@ -1,4 +1,5 @@
 import dayjs, { Dayjs } from 'dayjs';
+import { GearRoleMap } from '@/model/gear-role/GearRoles';
 
 class BagTemplate {
   public constructor(
@@ -7,7 +8,8 @@ class BagTemplate {
     private readonly weight: number,
     private readonly gears: string[],
     private readonly createdAt: Dayjs,
-    private readonly editDate: Dayjs
+    private readonly editDate: Dayjs,
+    private readonly gearRoles: GearRoleMap
   ) {}
 
   public static from(
@@ -18,6 +20,7 @@ class BagTemplate {
       gears: string[];
       createdAt: string;
       editDate: string;
+      gearRoles: GearRoleMap;
     }
   ) {
     return new BagTemplate(
@@ -26,7 +29,8 @@ class BagTemplate {
       data.weight,
       data.gears,
       dayjs(data.createdAt),
-      dayjs(data.editDate)
+      dayjs(data.editDate),
+      data.gearRoles
     );
   }
 
@@ -52,6 +56,11 @@ class BagTemplate {
 
   public getGearIDs() {
     return [...this.gears];
+  }
+
+  // 장비별 착용·소모품 구분(BW-4).
+  public getGearRoles() {
+    return this.gearRoles;
   }
 
   public getCreatedAt() {

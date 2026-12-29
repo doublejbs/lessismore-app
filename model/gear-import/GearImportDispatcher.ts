@@ -1,6 +1,7 @@
 import app from '@/model/app/App';
 import { getUpcomingWeekend } from '@/model/bag/QuickBagDefaults';
 import BagDetail from '@/model/bag-detail/BagDetail';
+import { GearRoleMap } from '@/model/gear-role/GearRoles';
 import Order from '@/model/order/Order';
 import { CatalogSearchResult } from '@/model/search/SearchStore';
 import { GearData, GearWithMemo, OnGearsSaved } from '@/model/store/GearStore';
@@ -103,11 +104,15 @@ class GearImportDispatcher {
   }
 
   // 날짜는 묻지 않고 다가오는 주말 1박을 쓴다(OB-4와 같은 기본값).
-  public async createTrip(name: string, gearIds: string[]): Promise<string> {
+  public async createTrip(
+    name: string,
+    gearIds: string[],
+    gearRoles: GearRoleMap
+  ): Promise<string> {
     const { startDate, endDate } = getUpcomingWeekend();
     const { bagId } = await app
       .getBagStore()!
-      .createFromGears(name, gearIds, startDate, endDate);
+      .createFromGears(name, gearIds, startDate, endDate, gearRoles);
 
     return bagId;
   }

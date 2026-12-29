@@ -3,6 +3,11 @@ import { DocumentData } from 'firebase/firestore';
 import { Directory, File } from 'expo-file-system';
 import app from '@/model/app/App';
 import { BagLocation } from '@/model/bag-destination/BagLocation';
+import {
+  parseGearRoles,
+  pickGearRoles,
+  toGearRolesField,
+} from '@/model/gear-role/GearRoles';
 import type Firebase from '@/model/firebase/Firebase';
 import {
   measureRouteBounds,
@@ -150,14 +155,17 @@ const toOfflineBagData = (data: DocumentData): OfflineBagData => {
   const plain = (toPlain(data) ?? {}) as Record<string, unknown>;
   const packingStartedAt = toStringOrEmpty(plain.packingStartedAt);
   const packingCompletedAt = toStringOrEmpty(plain.packingCompletedAt);
+  const gears = toStringArray(plain.gears);
 
   return {
     name: toStringOrEmpty(plain.name),
-    weight: String(plain.weight ?? '0'),
+    // 없는 값을 0으로 바꾸지 않는다 — 읽을 수 없으면 상세가 장비 합을 쓴다(BW-2).
+    weight: String(plain.weight ?? ''),
     editDate: toStringOrEmpty(plain.editDate),
     startDate: toStringOrEmpty(plain.startDate),
     endDate: toStringOrEmpty(plain.endDate),
-    gears: toStringArray(plain.gears),
+    gears,
+    ...toGearRolesField(pickGearRoles(parseGearRoles(plain.gearRoles), gears)),
     memo: toStringOrEmpty(plain.memo),
     location: (plain.location as BagLocation | undefined) ?? null,
     weather: (plain.weather as WeatherSnapshot | undefined) ?? null,

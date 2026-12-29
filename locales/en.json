@@ -339,7 +339,7 @@
     "gearCount_one": "{{count}} item",
     "gearCount_other": "{{count}} items",
     "summary": {
-      "base": "Base",
+      "base": "Big 3",
       "backpack": "Backpack",
       "tent": "Tent",
       "sleepingBag": "Sleeping bag",
@@ -520,6 +520,16 @@
     "usage": "/ {{count}} used",
     "clearAll": "Clear all",
     "selectAll": "Select all"
+  },
+  "gearRole": {
+    "title": "Worn & consumable",
+    "baseWeight": "Base weight",
+    "worn": "Worn",
+    "consumable": "Consumable",
+    "consumables": "Consumables",
+    "split": "Mark worn & consumable gear",
+    "loadFailed": "Couldn't load your gear",
+    "saveFailed": "Couldn't save. Please try again."
   },
   "bagTrip": {
     "ongoing": "Traveling",

@@ -167,7 +167,9 @@ class BagEdit {
       this.filterManager.addFilterCount(gear.getGroupCategory());
       this.updateWeight();
       if (this.templateStore) {
-        await this.templateStore.updateGears(this.id, this.selectedGears);
+        await this.templateStore.updateGears(this.id, this.selectedGears, [
+          gear,
+        ]);
       } else {
         await this.bagStore.save(this.id, [gear], [], this.selectedGears);
       }
@@ -179,7 +181,7 @@ class BagEdit {
     this.filterManager.minusFilterCount(gear.getGroupCategory());
     this.updateWeight();
     if (this.templateStore) {
-      await this.templateStore.updateGears(this.id, this.selectedGears);
+      await this.templateStore.updateGears(this.id, this.selectedGears, [gear]);
     } else {
       await this.bagStore.save(this.id, [], [gear], this.selectedGears);
     }

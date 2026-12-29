@@ -27,6 +27,8 @@ interface Props {
   plain?: boolean;
   // 위 행과 가르는 헤어라인. 목록 첫 행에는 그리지 않는다(섹션 제목 밑줄처럼 읽힌다).
   divided?: boolean;
+  // 메타 줄의 무게 바로 뒤에 붙일 조각(나누기 화면의 착용·소모품, BW-3).
+  extraMeta?: string;
   // WH-9 접근성 이동 액션(`위로 이동`·`아래로 이동`) — 누를 수 있는 행 요소에 그대로 단다.
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
@@ -45,11 +47,13 @@ const GearView: FC<Props> = ({
   onPress,
   plain = false,
   divided = false,
+  extraMeta = '',
   accessibilityActions,
   onAccessibilityAction,
 }) => {
   const weight = gear.getWeight();
   const meta = [
+    extraMeta,
     gear.getDisplayCompany(),
     gear.getDisplayColor(),
     gear.hasUsedRate()
@@ -76,7 +80,11 @@ const GearView: FC<Props> = ({
             조각이 하나도 없으면 줄 자체를 렌더하지 않는다 — 빈 줄은 죽은 공백이다.
             숫자만 중첩 Text로 콘덴스드다. */}
         {weight || meta.length > 0 ? (
-          <PretendardText style={styles.meta} numberOfLines={1}>
+          // 큰 글자에서 구분 이름이 잘리지 않게 그 조각이 있을 때만 두 줄까지 쓴다(BW-2).
+          <PretendardText
+            style={styles.meta}
+            numberOfLines={extraMeta ? 2 : 1}
+          >
             {weight ? (
               <AcgDisplayText style={styles.metaNumber}>
                 {formatGearWeight(weight)}

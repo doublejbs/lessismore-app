@@ -6,6 +6,7 @@ import {
   GroupRouteData,
   GroupRouteSource,
 } from '@/model/group/GroupData';
+import { GearRoleData } from '@/model/gear-role/GearRoles';
 import { RouteData } from '@/model/route/RouteData';
 import { GearData } from '@/model/store/GearStore';
 import { WeatherSnapshot } from '@/model/weather/WeatherTypes';
@@ -42,6 +43,8 @@ export interface OfflineBagData extends OfflinePackingState {
   memo: string;
   location: BagLocation | null;
   weather: WeatherSnapshot | null;
+  // 착용·소모품 구분(BW-7). 정한 값이 없거나 이 필드가 생기기 전의 저장본이면 없다 — 기본값으로 읽는다.
+  gearRoles?: GearRoleData;
 }
 
 // 코스(DM-30) — `createdAt`만 ISO 문자열이다(Timestamp → ISO, §4).
