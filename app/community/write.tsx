@@ -6,11 +6,7 @@ import CommunityWriteWrapper from '@/components/community/write/CommunityWriteWr
  * 이미지 세션은 공개 커뮤니티 Storage 전용이고 개인 장비 사진 경로와 분리된다.
  */
 const CommunityWriteRoute = () => {
-  return (
-    <CommunityWriteWrapper
-      mode={CommunityWriteMode.Create}
-    />
-  );
+  return <CommunityWriteWrapper mode={CommunityWriteMode.Create} />;
 };
 
 export default CommunityWriteRoute;

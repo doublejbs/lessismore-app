@@ -22,20 +22,19 @@ import BagDetail from '../bag-detail/BagDetail';
 import { getGearShareUrl } from '@/constants/WebLinks';
 import { Color } from '@/constants/DesignTokens';
 import reviewSearchService from '../review/ReviewSearchService';
+import { buildGearReviewQuery } from '../review/GearReviewQuery';
+import { getGearReviewCacheId } from '../review/ReviewCacheKey';
+import { buildGoogleReviewUrl } from '../review/ReviewGoogleUrl';
 import {
-  buildBrandTokens,
-  buildNameRequiredTokens,
-  buildSearchPhrase,
-} from '../review/ReviewRelevance';
-import {
-  BlogReview,
   getUsableReviewCache,
-  REVIEW_CACHE_TTL_MS,
-  REVIEW_QUERY_VERSION,
+  isFreshReviewCache,
+  toReviewCache,
   VideoReview,
 } from '../review/ReviewTypes';
 import { BagActivitySummary } from '../bag/BagActivitySummary';
 import GearUsageStatus from './GearUsageStatus';
+import AppLanguage from '@/model/l10n/AppLanguage';
+import { getAppLanguage } from '@/model/l10n/L10nRegistry';
 
 // 덜어내기 시그널(GD-12) 판정 대상 최근 기록 수.
 const DECLUTTER_RECENT_TRIP_COUNT = 3;
@@ -112,8 +111,13 @@ class WarehouseDetail {
   private productImageFailed = false;
   // og 수집이 진행 중인지. 카드가 이 동안 스켈레톤을 그려 레이아웃 점프를 막는다.
   private productImageLoading = false;
-  private reviews: BlogReview[] = [];
   private videos: VideoReview[] = [];
+  // `videos`가 어느 장비·언어의 결과인지(캐시 문서 id, GD-6). 지금 화면과 다르면 그리지 않는다.
+  private videosKey = '';
+  // 진행 중인 후기 조회의 캐시 문서 id. 같은 조회가 겹쳐 유튜브 쿼터를 두 번 쓰지 않게 한다.
+  private loadingVideosKey = '';
+  // 마지막으로 시작한 후기 조회 번호. 늦게 온 이전 조회(다른 언어·장비)의 응답을 화면에 싣지 않는다.
+  private videosRequestId = 0;
   private reviewRatingAvg: number = 0;
   private reviewRatingCount: number = 0;
 
@@ -203,12 +207,23 @@ class WarehouseDetail {
   }
 
   // 외부 후기(GD-6). Firestore 공유 캐시(DM-19)를 먼저 표시하고,
-  // 7일이 지났거나 캐시가 없거나 queryVersion이 현재보다 낮으면 외부 검색 API로 재조회해 최신화한다.
+  // 7일이 지났거나 캐시가 없거나 queryVersion이 현재보다 낮으면 유튜브를 재조회해 최신화한다.
   // 재조회 실패 시 기존 캐시를 그대로 유지하고(가용성 우선), 캐시도 갱신하지 않는다.
+  //
+  // 언어는 시작할 때 한 번 읽어 끝까지 쓴다 — 도중에 앱 언어가 바뀌어도 결과는 그 언어의 캐시 문서에만
+  // 저장되고 화면에는 실리지 않는다. 바뀐 언어의 조회는 화면 복귀 때 `reload()`가 시작한다.
   private async loadReviewContent(gear: Gear) {
+    const language = getAppLanguage();
+    const cacheId = getGearReviewCacheId(gear.getId(), language);
+
+    if (this.loadingVideosKey === cacheId) {
+      return;
+    }
+
+    const requestId = this.startVideosRequest(cacheId);
+
     try {
-      const gearId = gear.getId();
-      const cached = await this.gearStore.getReviewCache(gearId).catch(e => {
+      const cached = await this.gearStore.getReviewCache(cacheId).catch(e => {
         console.error('장비 후기 캐시 조회 실패:', e); // l10n-ignore: 개발자 로그
 
         return null;
@@ -218,116 +233,122 @@ class WarehouseDetail {
       const usableCache = getUsableReviewCache(cached);
 
       if (usableCache) {
-        this.setReviews(usableCache.reviews ?? []);
-        this.setVideos(usableCache.videos ?? []);
+        this.setVideos(requestId, cacheId, usableCache.videos ?? []);
       }
 
-      const cachedAt = usableCache ? Date.parse(usableCache.updatedAt) : NaN;
-      const isFresh =
-        Number.isFinite(cachedAt) &&
-        Date.now() - cachedAt < REVIEW_CACHE_TTL_MS;
-
-      if (isFresh) {
+      // 그 사이 다른 언어·장비로 옮겨갔으면 볼 사람이 없는 조회에 유튜브 쿼터를 쓰지 않는다.
+      if (
+        isFreshReviewCache(usableCache) ||
+        this.videosRequestId !== requestId
+      ) {
         return;
       }
 
-      // 타입은 string이지만 GearStore가 Firestore 문서를 캐스팅으로 받으므로 런타임 undefined가 올 수 있다.
-      // 방어하지 않으면 여기서 TypeError가 나고 아래 catch에 삼켜져 후기 섹션이 조용히 사라진다.
-      const displayCompany = (gear.getDisplayCompany() ?? '').trim();
-      const englishCompany = (gear.getCompany() ?? '').trim();
-      const displayName = gear.getDisplayName() ?? '';
+      const { videoQuery, requiredTokens } = this.buildReviewQuery(
+        gear,
+        language
+      );
+      const videos = await reviewSearchService.getVideoReviews({
+        query: videoQuery,
+        requiredTokens,
+        language,
+      });
 
-      // 두 소스 공통: 검색어에 넣는 장비명은 사이즈·성별(일반 토큰)을 뺀 형태를 쓴다 — 사이즈까지
-      // 넣으면 검색이 과하게 좁아져 후보 자체가 사라진다(라이브 실측: 유튜브 0건 → 25건, GD-6).
-      // 필수 토큰 판정에는 원본 표시명·캐논컬명을 그대로 쓴다 — 판정용 토큰과 검색 문구는 목적이 다르다.
-      const searchName = buildSearchPhrase(displayName);
-
-      // 블로그 검색어: "{제조사 표시명} {장비명} 후기" — 제조사가 없으면 생략.
-      // 블로그는 이 검색어로도 제품명 일치율이 높아 현행을 유지한다(실측 93.3%, GD-6).
-      // 빈 조각을 걸러 이어 붙인다 — 템플릿 문자열로 만들면 이름이 빈 장비에서 공백이 겹친다.
-      const blogQuery = [displayCompany, searchName, '후기'] // l10n-ignore: 후기 검색어 토큰
-        .filter(part => Boolean(part))
-        .join(' ');
-
-      // 유튜브 검색어에는 `후기`를 넣지 않는다 — `추천 판매순위 Top10 ... 후기 비교` 류
-      // 리스티클이 여러 장비에 공통으로 붙는 원인이다. 카탈로그 companyKorean이 아무도 쓰지
-      // 않는 음차(`에이엠지티타늄` ↔ 실제 표기 `AMG-TITANIUM`)인 경우가 많아, 표기가 다른
-      // 영문 제조사를 함께 넣어 실제 표기로도 검색되게 한다(GD-6).
-      const companyQueryParts =
-        englishCompany && englishCompany !== displayCompany
-          ? [displayCompany, englishCompany]
-          : [displayCompany];
-      const videoQuery = [...companyQueryParts, searchName]
-        .filter(part => Boolean(part))
-        .join(' ');
-
-      // 필수 토큰은 장비명 토큰만 쓴다 — 브랜드만 맞고 제품이 다른 결과(`몽벨 버사자켓` 상세에
-      // `몽벨 아울렛 득템후기`)가 사용자에게 가장 무관하게 읽힌다. 표시명·캐논컬명을 함께 넘겨
-      // 어느 표기로 적힌 제목이든 통과시킨다 — 이름별 전체 토큰 폴백은 공용 모듈이 처리한다(GD-6).
-      const nameTokens = buildNameRequiredTokens([displayName, gear.getName()]);
-
-      // 이름 토큰이 전부 비면(이름이 숫자인 카탈로그 문서) 제조사 토큰으로 물러난다.
-      // 제조사를 마지막에 두는 이유는 그것이 `브랜드만 일치` 문제를 되살리기 때문이다(GD-6).
-      const requiredTokens =
-        nameTokens.length > 0
-          ? nameTokens
-          : buildBrandTokens([displayCompany, englishCompany]);
-
-      const [reviews, videos] = await Promise.all([
-        reviewSearchService.getBlogReviews({
-          query: blogQuery,
-          requiredTokens,
-        }),
-        reviewSearchService.getVideoReviews({
-          query: videoQuery,
-          requiredTokens,
-        }),
-      ]);
-
-      // null = 해당 소스 조회 실패 → 같은 규칙으로 담긴 캐시가 있으면 그 값을 유지한다.
-      this.setReviews(reviews ?? usableCache?.reviews ?? []);
-      this.setVideos(videos ?? usableCache?.videos ?? []);
-
-      // 두 소스 모두 성공했을 때만 저장 — 실패 결과로 공유 캐시를 오염시키지 않는다(DM-19).
-      if (reviews !== null && videos !== null) {
-        await this.gearStore
-          .saveReviewCache(gearId, {
-            reviews,
-            videos,
-            updatedAt: new Date().toISOString(),
-            queryVersion: REVIEW_QUERY_VERSION,
-          })
-          .catch(e => {
-        console.error('장비 후기 캐시 저장 실패:', e); // l10n-ignore: 개발자 로그
-          });
+      // null = 조회 실패 → 같은 규칙으로 담긴 캐시를 그대로 두고, 공유 캐시도 갱신하지 않는다(DM-19).
+      if (videos === null) {
+        return;
       }
+
+      this.setVideos(requestId, cacheId, videos);
+
+      await this.gearStore
+        .saveReviewCache(cacheId, toReviewCache(videos))
+        .catch(e => {
+          console.error('장비 후기 캐시 저장 실패:', e); // l10n-ignore: 개발자 로그
+        });
     } catch (e) {
       console.error('장비 후기 조회 실패:', e); // l10n-ignore: 개발자 로그
+    } finally {
+      this.finishVideosRequest(requestId);
     }
   }
 
-  private setReviews(value: BlogReview[]) {
-    this.reviews = value;
+  private buildReviewQuery(gear: Gear, language: AppLanguage) {
+    return buildGearReviewQuery(
+      {
+        name: gear.getName(),
+        nameKorean: gear.getNameKorean(),
+        nameJapanese: gear.getNameJapanese(),
+        company: gear.getCompany(),
+        companyKorean: gear.getCompanyKorean(),
+      },
+      language
+    );
   }
 
-  public getExternalReviews() {
-    return this.reviews;
+  private startVideosRequest(cacheId: string): number {
+    this.loadingVideosKey = cacheId;
+    this.videosRequestId += 1;
+
+    return this.videosRequestId;
   }
 
-  private setVideos(value: VideoReview[]) {
+  private finishVideosRequest(requestId: number) {
+    if (this.videosRequestId === requestId) {
+      this.loadingVideosKey = '';
+    }
+  }
+
+  // 마지막으로 시작한 조회의 결과만 받는다.
+  private setVideos(requestId: number, key: string, value: VideoReview[]) {
+    if (this.videosRequestId !== requestId) {
+      return;
+    }
+
     this.videos = value;
+    this.videosKey = key;
   }
 
-  public getExternalVideos() {
+  // 언어가 바뀌면 새 결과가 올 때까지 이전 언어의 영상을 감춘다.
+  public getExternalVideos(): VideoReview[] {
+    const gear = this.gear;
+
+    if (
+      !gear ||
+      this.videosKey !== getGearReviewCacheId(gear.getId(), getAppLanguage())
+    ) {
+      return [];
+    }
+
     return this.videos;
   }
 
-  // 외부 후기 항목 탭(GD-6): 외부 브라우저로 블로그 글을 연다. 실패는 조용히 무시.
-  public async openExternalReview(review: BlogReview) {
-    app.getAnalyticsManager()?.logClick('gear_review', { source: 'blog' });
+  // `Google에서 후기 더 보기` 링크(GD-6). 이름·브랜드가 모두 비어 검색어를 만들 수 없으면 null.
+  public getGoogleReviewUrl(): string | null {
+    const gear = this.gear;
+
+    if (!gear) {
+      return null;
+    }
+
+    const language = getAppLanguage();
+    const { webQuery } = this.buildReviewQuery(gear, language);
+
+    return buildGoogleReviewUrl(webQuery, language);
+  }
+
+  // 구글 후기 행 탭(GD-6): 외부 브라우저로 구글 검색을 연다. 실패는 조용히 무시.
+  public async openGoogleReviews() {
+    const url = this.getGoogleReviewUrl();
+
+    if (!url) {
+      return;
+    }
+
+    app.getAnalyticsManager()?.logClick('gear_review', { source: 'google' });
 
     try {
-      await Linking.openURL(review.link);
+      await Linking.openURL(url);
     } catch {
       // 외부 브라우저 열기 실패는 조용히 무시
     }

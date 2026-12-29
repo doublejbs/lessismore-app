@@ -18,6 +18,13 @@ import CommunityReportReason from '@/model/community/CommunityReportReason';
 import CommunityReportTargetType from '@/model/community/CommunityReportTargetType';
 import { reportContent, requireReportLogin } from '@/model/report/ContentReportFlow';
 import StarRatingView from '../camp-site/StarRatingView';
+import TranslationToggleView, {
+  TRANSLATION_TOGGLE_HEIGHT,
+} from '@/components/translation/TranslationToggleView';
+import {
+  createGearCommentContent,
+  TRANSLATION_BODY_FIELD,
+} from '@/model/translation/TranslatableContent';
 
 interface Props {
   gearId: string;
@@ -137,87 +144,101 @@ const ReplyItemView: FC<Props> = ({ gearId, comment, reply }) => {
     );
   }
 
+  const translatable = createGearCommentContent(gearId, comment);
+
   return (
     <>
-      <TouchableOpacity
-        style={styles.container}
-        activeOpacity={0.7}
-        onPress={handlePress}
-      >
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <PretendardText weight='semibold' style={styles.name}>
-              {comment.authorName}
-            </PretendardText>
-            {/* RP-7: 내 리뷰는 라임 글자가 아니라 메타 줄의 조각으로 밝힌다 —
-                라임은 화면당 하나(주 액션 면)이고, 배지는 행 안에 두지 않는다. */}
-            <PretendardText style={styles.date}>
-              {dayjs(comment.createdAt).format('YYYY.MM.DD')}
-              {isMyComment ? ` · ${app.getL10n().t('reply.myReview')}` : ''}
-            </PretendardText>
-          </View>
-          {(isMyComment || canModerate) && (
-            <TouchableOpacity
-              onPress={handlePressMore}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityRole='button'
-              accessibilityLabel={app.getL10n().t(
-                isMyComment ? 'reply.reviewManage' : 'moderation.more'
-              )}
-            >
-              <Ionicons
-                name='ellipsis-horizontal'
-                size={16}
-                color={Acg.textMuted}
-              />
-            </TouchableOpacity>
-          )}
-        </View>
-        {comment.rating !== undefined && (
-          <StarRatingView rating={comment.rating} size={14} />
-        )}
-        <View style={styles.contentContainer}>
-          <PretendardText style={styles.content}>
-            {comment.content}
-          </PretendardText>
-          <View style={styles.likeCountContainer}>
-            <TouchableOpacity
-              style={styles.iconWithText}
-              onPress={handleLikePress}
-              activeOpacity={0.7}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityRole='button'
-              accessibilityLabel={app.getL10n().t(isLiked ? 'reply.unlike' : 'reply.like')}
-              accessibilityState={{ selected: isLiked }}
-            >
-              <Ionicons
-                name={isLiked ? 'heart' : 'heart-outline'}
-                size={20}
-                color={isLiked ? LIKED_COLOR : Acg.textMuted}
-              />
-              <PretendardText
-                style={[styles.likeCount, isLiked && styles.likeCountActive]}
-              >
-                {comment.likeCount}
+      <View style={styles.card}>
+        <TouchableOpacity
+          style={[
+            styles.cardBody,
+            app.getContentTranslationStore().isOffered(translatable) &&
+              styles.cardBodyWithToggle,
+          ]}
+          activeOpacity={0.7}
+          onPress={handlePress}
+        >
+          <View style={styles.header}>
+            <View style={styles.headerLeft}>
+              <PretendardText weight='semibold' style={styles.name}>
+                {comment.authorName}
               </PretendardText>
-            </TouchableOpacity>
-            <View
-              style={styles.iconWithText}
-              accessible
-              accessibilityLabel={app.getL10n().t('reply.replyCount', { count: comment.replyCount })}
-            >
-              <Ionicons
-                name='chatbubble-outline'
-                size={20}
-                color={Acg.textMuted}
-              />
-              <PretendardText style={styles.replyCount}>
-                {comment.replyCount}
+              {/* RP-7: 내 리뷰는 라임 글자가 아니라 메타 줄의 조각으로 밝힌다 —
+                  라임은 화면당 하나(주 액션 면)이고, 배지는 행 안에 두지 않는다. */}
+              <PretendardText style={styles.date}>
+                {dayjs(comment.createdAt).format('YYYY.MM.DD')}
+                {isMyComment ? ` · ${app.getL10n().t('reply.myReview')}` : ''}
               </PretendardText>
             </View>
+            {(isMyComment || canModerate) && (
+              <TouchableOpacity
+                onPress={handlePressMore}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                accessibilityRole='button'
+                accessibilityLabel={app.getL10n().t(
+                  isMyComment ? 'reply.reviewManage' : 'moderation.more'
+                )}
+              >
+                <Ionicons
+                  name='ellipsis-horizontal'
+                  size={16}
+                  color={Acg.textMuted}
+                />
+              </TouchableOpacity>
+            )}
           </View>
-        </View>
-      </TouchableOpacity>
+          {comment.rating !== undefined && (
+            <StarRatingView rating={comment.rating} size={14} />
+          )}
+          <View style={styles.contentContainer}>
+            <PretendardText style={styles.content}>
+              {app
+                .getContentTranslationStore()
+                .getText(translatable, TRANSLATION_BODY_FIELD)}
+            </PretendardText>
+            <View style={styles.likeCountContainer}>
+              <TouchableOpacity
+                style={styles.iconWithText}
+                onPress={handleLikePress}
+                activeOpacity={0.7}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                accessibilityRole='button'
+                accessibilityLabel={app.getL10n().t(isLiked ? 'reply.unlike' : 'reply.like')}
+                accessibilityState={{ selected: isLiked }}
+              >
+                <Ionicons
+                  name={isLiked ? 'heart' : 'heart-outline'}
+                  size={20}
+                  color={isLiked ? LIKED_COLOR : Acg.textMuted}
+                />
+                <PretendardText
+                  style={[styles.likeCount, isLiked && styles.likeCountActive]}
+                >
+                  {comment.likeCount}
+                </PretendardText>
+              </TouchableOpacity>
+              <View
+                style={styles.iconWithText}
+                accessible
+                accessibilityLabel={app.getL10n().t('reply.replyCount', { count: comment.replyCount })}
+              >
+                <Ionicons
+                  name='chatbubble-outline'
+                  size={20}
+                  color={Acg.textMuted}
+                />
+                <PretendardText style={styles.replyCount}>
+                  {comment.replyCount}
+                </PretendardText>
+              </View>
+            </View>
+          </View>
+        </TouchableOpacity>
+        <TranslationToggleView
+          content={translatable}
+          style={styles.translation}
+        />
+      </View>
 
       <BottomMenuModalView
         visible={showMenu}
@@ -242,6 +263,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     backgroundColor: Acg.controlFill,
     borderRadius: AcgRadius.thumb,
+  },
+  // 리뷰 행 — 면은 바깥이, 여백과 누르는 자리는 안쪽이 맡아 `번역 보기`를 형제로 둔다(TR-3).
+  card: {
+    backgroundColor: Acg.controlFill,
+    borderRadius: AcgRadius.thumb,
+  },
+  cardBody: {
+    flexDirection: 'column',
+    gap: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 14,
+  },
+  // 버튼 줄까지 본체를 늘리고 버튼을 그 위에 겹친다 — 버튼 옆 빈자리를 눌러도 카드가 열린다(TR-3).
+  // 위 좋아요 버튼과는 그 터치 여유(hitSlop 12)만큼 띄운다.
+  cardBodyWithToggle: {
+    paddingBottom: TRANSLATION_TOGGLE_HEIGHT + 12,
+  },
+  translation: {
+    marginTop: -TRANSLATION_TOGGLE_HEIGHT,
+    paddingHorizontal: 14,
   },
   header: {
     flexDirection: 'row',

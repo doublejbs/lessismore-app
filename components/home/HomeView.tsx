@@ -25,6 +25,7 @@ import HomeTripExchangeView from '@/components/home/HomeTripExchangeView';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import Home from '@/model/home/Home';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import { selectTripPlan } from '@/model/home/HomeTripPlan';
 import AdPlacement from '@/model/ads/AdPlacement';
 import SingleAdSlotView from '@/components/ads/SingleAdSlotView';
@@ -105,7 +106,12 @@ const HomeView: FC<Props> = ({ home }) => {
     return (
       <>
         <HomeTripExchangeView preview={home.getTripExchangePreview()} />
-        <HomeRecommendedSpotsView recommendations={home.getRecommendedSpots()} />
+        {/* 추천 박지는 한국 박지·지도 탭으로 이어져 해외판에서 뺀다(L10N-15). */}
+        {isOverseasEdition() ? null : (
+          <HomeRecommendedSpotsView
+            recommendations={home.getRecommendedSpots()}
+          />
+        )}
         <ConsumableCarouselSectionView
           title={app.getL10n().t('consumable.homeTitle')}
           products={

@@ -12,6 +12,7 @@ export interface OnboardingTripDraftGear {
   id: string;
   name: string;
   nameKorean: string;
+  nameJapanese?: string;
   company: string;
   companyKorean: string;
   weight: number;
@@ -57,6 +58,7 @@ export const toDraftGear = (gear: Gear): OnboardingTripDraftGear => {
     category: data.category,
     color: data.color,
     createDate: data.createDate,
+    ...(data.nameJapanese ? { nameJapanese: data.nameJapanese } : {}),
     ...(data.colorKorean ? { colorKorean: data.colorKorean } : {}),
     ...(data.size ? { size: data.size } : {}),
     ...(data.sizeKorean ? { sizeKorean: data.sizeKorean } : {}),

@@ -8,6 +8,7 @@ export type PushTokenRecord = {
   platform: PushTokenPlatform;
   briefingEnabled: boolean;
   communityEnabled: boolean;
+  tripCommentEnabled: boolean;
   locale?: string;
   appVersion?: string;
 };

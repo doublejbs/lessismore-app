@@ -44,6 +44,9 @@ import MapLayerStore from '../map/MapLayerStore';
 import TripExchangeStore from '../store/TripExchangeStore';
 import TripExchangeConsentStore from '../store/TripExchangeConsentStore';
 import StoreReviewManager from '../store-review/StoreReviewManager';
+import CatalogGearNameStore from '../gear/CatalogGearNameStore';
+import ContentTranslationService from '../translation/ContentTranslationService';
+import ContentTranslationStore from '../translation/ContentTranslationStore';
 
 class App {
   // OF-3: 연결 상태의 단일 소스. Firebase 로그인 확인이 오프라인이면 Firestore를 건너뛰어야 하므로
@@ -51,6 +54,19 @@ class App {
   private readonly networkStatus = NetworkStatus.new();
   private readonly firebase = new Firebase();
   private readonly l10n = new L10n();
+  // 콘텐츠 번역 보기(TR-3) — 카드와 상세가 같은 번역 상태를 본다. 세션 동안 메모리뿐이다.
+  private readonly contentTranslationStore = ContentTranslationStore.new({
+    service: ContentTranslationService.new(this.firebase, this.networkStatus),
+    l10n: this.l10n,
+    getToastManager: () => this.toastManager,
+    getAnalyticsManager: () => this.analyticsManager,
+  });
+  // 공유 콘텐츠의 장비 이름을 카탈로그 이름으로 덮는 세션 캐시(TR-6).
+  private readonly catalogGearNameStore = CatalogGearNameStore.new(
+    this.firebase,
+    this.networkStatus,
+    this.l10n
+  );
   // 3D 코스 리플레이 진입 데이터(RR-1). 메모리뿐이고 의존성이 없어 초기화 전에도 쓸 수 있다.
   private readonly routeReplayStore = RouteReplayStore.new();
   // SUB-3·SUB-11: `useless 플러스` 구독 상태. SDK 설정은 Firebase 초기화 뒤(로그인 uid를 알고 나서) 한다.
@@ -340,6 +356,14 @@ class App {
 
   public getL10n() {
     return this.l10n;
+  }
+
+  public getCatalogGearNameStore() {
+    return this.catalogGearNameStore;
+  }
+
+  public getContentTranslationStore() {
+    return this.contentTranslationStore;
   }
 
   public getBagStore() {

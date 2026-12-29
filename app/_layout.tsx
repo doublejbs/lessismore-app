@@ -24,6 +24,7 @@ import AdTrackingPromptSheetView from '@/components/ads/AdTrackingPromptSheetVie
 import SubscriptionNudgeSheetView from '@/components/subscription/SubscriptionNudgeSheetView';
 import { SUBSCRIPTION_AD_ENTRY_ENABLED } from '@/model/subscription/SubscriptionConstants';
 import { Acg } from '@/constants/DesignTokens';
+import { replaceOverseasHiddenTabPath } from '@/model/l10n/OverseasHiddenTabRoute';
 import {
   isRouteInSheet,
   NATIVE_HEADER_ROUTES,
@@ -225,7 +226,8 @@ const RootLayout = () => {
     const unsubscribe = app
       .getNotificationManager()
       ?.addResponseRouteListener(route => {
-        router.push(route as never);
+        // 해외판에서 숨긴 탭으로 가는 알림은 홈으로 연다(L10N-15).
+        router.push(replaceOverseasHiddenTabPath(route) as never);
       });
 
     return () => {
@@ -309,6 +311,13 @@ const RootLayout = () => {
               sheetGrabberVisible: true,
               sheetCornerRadius: 20,
               contentStyle: { backgroundColor: Acg.paper },
+            }}
+          />
+          <Stack.Screen
+            name='gear-import'
+            options={{
+              headerShown: false,
+              presentation: 'modal',
             }}
           />
           <Stack.Screen

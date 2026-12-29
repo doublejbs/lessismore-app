@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgRow, AcgType } from '@/constants/DesignTokens';
+import useCatalogGearNames from '@/hooks/useCatalogGearNames';
 import { formatBagSnapshotWeightInGrams } from '@/model/bag-snapshot/BagSnapshotFormat';
 import { CommunityBagSnapshotGear } from '@/model/community/CommunityData';
 import { getCommunityBagSnapshotGroups } from '@/model/community/CommunityFormat';
@@ -13,7 +14,8 @@ import { getGearFilterName } from '@/model/gear/GearFilterName';
 interface Props {
   gears: CommunityBagSnapshotGear[];
   // 구간 머리의 단위·구분 문구. 화면마다 네임스페이스가 달라 키가 아니라 완성된 문구로 받는다.
-  gearUnitText: string;
+  // 개수 단위는 개수에 따라 달라진다(영어 단수).
+  getGearUnitText: (count: number) => string;
   weightUnitText: string;
   separatorText: string;
   // 담긴 장비가 없을 때 적을 문구. 넘기지 않으면 아무것도 그리지 않는다.
@@ -28,17 +30,21 @@ interface Props {
  * 순백 지면 위 카테고리별 구간 + 헤어라인 행. 커뮤니티 패킹 스냅샷과 그룹 일행 배낭이 같은
  * 목록을 그리므로 마크업·치수를 한 곳에 둔다 — 갈라지면 같은 배낭이 화면마다 다르게 읽힌다.
  * 카테고리 묶기도 같은 단일 소스(`getCommunityBagSnapshotGroups`)를 쓴다.
+ * 한국어가 아니면 카탈로그 장비의 이름·브랜드를 카탈로그 이름으로 보인다(TR-6).
  * 카탈로그 장비(`gearId` 있음)만 장비 상세로 갈 수 있고, 사용자 정의 장비는 정적 행이다.
  */
 const BagSnapshotGearListView: FC<Props> = ({
   gears,
-  gearUnitText,
+  getGearUnitText,
   weightUnitText,
   separatorText,
   emptyText,
   onSelectGear,
 }) => {
   const groups = getCommunityBagSnapshotGroups(gears);
+  const catalogNames = useCatalogGearNames(
+    gears.flatMap(gear => (gear.gearId ? [gear.gearId] : []))
+  );
 
   if (groups.length === 0) {
     if (!emptyText) {
@@ -63,7 +69,7 @@ const BagSnapshotGearListView: FC<Props> = ({
               <AcgDisplayText style={styles.sectionMetaNumber}>
                 {`${group.gears.length}`}
               </AcgDisplayText>
-              {gearUnitText}
+              {getGearUnitText(group.gears.length)}
               {separatorText}
               <AcgDisplayText style={styles.sectionMetaNumber}>
                 {formatBagSnapshotWeightInGrams(group.totalWeight)}
@@ -73,6 +79,11 @@ const BagSnapshotGearListView: FC<Props> = ({
           </View>
           {group.gears.map((gear, gearIndex) => {
             const gearId = gear.gearId;
+            const name = catalogNames.getDisplayName(gearId, gear.name);
+            const company = catalogNames.getDisplayCompany(
+              gearId,
+              gear.company
+            );
             const rowStyle = [
               styles.gearRow,
               gearIndex > 0 && styles.gearRowDivided,
@@ -84,13 +95,13 @@ const BagSnapshotGearListView: FC<Props> = ({
                   style={styles.gearName}
                   numberOfLines={1}
                 >
-                  {gear.name}
+                  {name}
                 </PretendardText>
                 <PretendardText style={styles.gearMeta} numberOfLines={1}>
                   <AcgDisplayText style={styles.gearMetaNumber}>
                     {`${formatBagSnapshotWeightInGrams(gear.weight)}g`}
                   </AcgDisplayText>
-                  {gear.company ? `${separatorText}${gear.company}` : ''}
+                  {company ? `${separatorText}${company}` : ''}
                 </PretendardText>
               </View>
             );
@@ -110,7 +121,7 @@ const BagSnapshotGearListView: FC<Props> = ({
                 onPress={() => onSelectGear(gearId)}
                 activeOpacity={0.7}
                 accessibilityRole='button'
-                accessibilityLabel={gear.name}
+                accessibilityLabel={name}
               >
                 {content}
                 <Ionicons

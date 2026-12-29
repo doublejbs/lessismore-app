@@ -22,12 +22,7 @@ const CommunityEditRoute = () => {
     return null;
   }
 
-  return (
-    <CommunityWriteWrapper
-      mode={CommunityWriteMode.Edit}
-      postId={postId}
-    />
-  );
+  return <CommunityWriteWrapper mode={CommunityWriteMode.Edit} postId={postId} />;
 };
 
 export default CommunityEditRoute;

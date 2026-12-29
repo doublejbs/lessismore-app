@@ -203,6 +203,9 @@ const useOnboardingTripState = (trip: OnboardingTrip) => {
       onConfirm: async (location: BagLocation) => {
         trip.setLocation(location);
       },
+      onClear: async () => {
+        trip.clearLocation();
+      },
     });
     router.push('/bag-destination-picker');
   }, [trip, router]);

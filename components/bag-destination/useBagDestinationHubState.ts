@@ -1,12 +1,14 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Linking, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
+import { confirmDestinationRemoval } from './ConfirmDestinationRemoval';
 import app from '@/model/app/App';
 import BagWeather from '@/model/bag/BagWeather';
 import { BagLocation } from '@/model/bag-destination/BagLocation';
 import { setBagDestinationPicker } from '@/model/bag-destination/BagDestinationPickerHandoff';
 import { CampSpot } from '@/model/camp-site/CampSpotTypes';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import OfflineTripAccess from '@/model/offline/OfflineTripAccess';
 
 interface Params {
@@ -30,9 +32,12 @@ const loadOfflineSpot = async (bagId: string): Promise<CampSpot | null> => {
 // 박지 조회는 날씨와 독립적으로(비차단) 돌리고, 실패·삭제·비활성은 삼켜 상세 이동만 숨긴다(DST-7).
 const useBagDestinationHubState = ({ bagWeather }: Params) => {
   const location = bagWeather.getLocation();
-  const campSpotId = location?.campSpotId ?? null;
+  // 해외판은 박지·지도로 가는 연결을 숨긴다(L10N-15) — 저장값은 그대로 두고 자유 위치처럼 보여준다.
+  const isOverseas = isOverseasEdition();
+  const campSpotId = isOverseas ? null : (location?.campSpotId ?? null);
 
   const router = useRouter();
+  const removingRef = useRef(false);
   // OF-5: 오프라인이면 박지는 저장본에서, 지도 미리보기·선택기·박지 상세(서버)는 쓰지 않는다.
   const isOffline = app.getNetworkStatus().isOffline();
   const bagId = bagWeather.getBagId();
@@ -84,6 +89,10 @@ const useBagDestinationHubState = ({ bagWeather }: Params) => {
     [bagWeather]
   );
 
+  const handleClearLocation = useCallback(async () => {
+    await bagWeather.clearLocation();
+  }, [bagWeather]);
+
   // 공용 선택기(DST-3)는 RN Modal이 아니라 라우트다 — 현재 여행지와 저장 콜백을 모듈 레벨
   // 핸드오프에 실어 두고 풀스크린 모달 라우트를 push한다. 닫기는 선택기가 router.back()으로 한다.
   const handleOpenPicker = useCallback(() => {
@@ -96,10 +105,40 @@ const useBagDestinationHubState = ({ bagWeather }: Params) => {
     setBagDestinationPicker({
       currentLocation: location,
       onConfirm: handleConfirmLocation,
+      onClear: handleClearLocation,
     });
 
     router.push('/bag-destination-picker');
-  }, [handleConfirmLocation, location, router]);
+  }, [handleClearLocation, handleConfirmLocation, location, router]);
+
+  // 해외판 허브의 `삭제`(L10N-15). 지워지면 허브가 여행지 미설정 상태로 바뀐다.
+  const handleRemove = useCallback(() => {
+    if (app.getNetworkStatus().isOffline()) {
+      app.getToastManager()?.showSimple(app.getL10n().t('offline.toast.onlineOnly'));
+
+      return;
+    }
+
+    confirmDestinationRemoval(async () => {
+      if (removingRef.current) {
+        return;
+      }
+
+      removingRef.current = true;
+
+      try {
+        await handleClearLocation();
+      } catch (error) {
+        console.error('여행지 삭제 실패:', error); // l10n-ignore: 개발자 로그
+        Alert.alert(
+          app.getL10n().t('common.error'),
+          app.getL10n().t('bagDestination.overseas.removeFailed')
+        );
+      } finally {
+        removingRef.current = false;
+      }
+    });
+  }, [handleClearLocation]);
 
   // 박지 상세(CS-3)를 **페이지로 푸시**한다(DST-8, 2026-08-13 사용자 결정) — 허브 뒤에는
   // 되돌릴 지도가 없어 시트/오버레이로 덮을 이유가 없다. 지도 탭·선택기는 시트 진입을 유지하므로
@@ -148,11 +187,13 @@ const useBagDestinationHubState = ({ bagWeather }: Params) => {
     campSpotId,
     linkedSpot,
     // 지도 미리보기는 타일을 받아야 한다 — 오프라인이면 그리지 않는다(OF-5).
-    isMapSupported: Platform.OS !== 'web' && !isOffline,
+    isMapSupported: Platform.OS !== 'web' && !isOffline && !isOverseas,
     isOffline,
+    isOverseas,
     handleOpenPicker,
     handleOpenSpotDetail,
     handleOpenDirections,
+    handleRemove,
   };
 };
 

@@ -10,6 +10,7 @@ import ConsumableMerchant from '@/model/consumable/ConsumableMerchant';
 import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import { getBrandLinkLabel } from '../../model/gear/GearBrandLink';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 
 interface Props {
   warehouseDetail: WarehouseDetail;
@@ -27,7 +28,10 @@ const COUPANG_ONLY = [ConsumableMerchant.Coupang];
  * 브랜드 행은 링크 미리보기 카드로 낸다(GD-5a).
  */
 const WarehouseDetailPurchaseView: FC<Props> = ({ warehouseDetail }) => {
-  const coupangUrl = warehouseDetail.getCoupangUrl();
+  // 해외판은 쿠팡 행과 파트너스 고지를 함께 뺀다(L10N-15).
+  const coupangUrl = isOverseasEdition()
+    ? undefined
+    : warehouseDetail.getCoupangUrl();
   const productUrl = warehouseDetail.getProductUrl();
 
   // 둘 다 없으면 섹션 자체를 그리지 않는다.

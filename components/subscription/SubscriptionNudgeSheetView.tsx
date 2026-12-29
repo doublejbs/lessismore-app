@@ -21,6 +21,7 @@ import {
 } from '@/constants/DesignTokens';
 import useSheetTransition from '@/hooks/useSheetTransition';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 
 // 시트 slide-up/down 이동 거리. 닫힘 상태에서 화면 아래로 이만큼 내려둔다(추적 안내 시트와 같은 값).
 const SHEET_OFFSET = 320;
@@ -87,6 +88,8 @@ const SubscriptionNudgeSheetView = () => {
   const adService = app.getAdService();
   const isRequested = nudge?.isSheetRequested() ?? false;
   const isBlocked =
+    // 해외판은 구독을 권하지 않는다(L10N-15).
+    isOverseasEdition() ||
     (app.getForceUpdateManager()?.getNeedsUpdate() ?? false) ||
     (app.getAnnouncementManager()?.shouldShow() ?? false) ||
     (app.getFeaturePopupManager()?.shouldShow() ?? false) ||

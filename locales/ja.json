@@ -302,7 +302,7 @@
       "unlinkConfirm": "{{name}}からこの旅行を外しますか？",
       "unlink": "連携を解除",
       "inviteTitle": "一緒に行く人はいますか？",
-      "inviteMeta": "仲間と装備・コースを一緒に見られます",
+      "inviteMeta": "仲間とザックの中身を一緒に見られます",
       "inviteAction": "招待する"
     }
   },
@@ -411,6 +411,31 @@
     "add": "入れる"
   },
   "bagDestination": {
+    "overseas": {
+      "searchPlaceholder": "山・国立公園・トレイル・町",
+      "search": "目的地を名前で検索",
+      "idle": "目的地を名前で検索できます",
+      "idleHint": "選んだ場所の旅行期間中の天気も表示します",
+      "notSearched": "この名前で検索しますか？",
+      "notSearchedHint": "キーボードの検索キーか、下のボタンを押してください",
+      "submit": "検索",
+      "empty": "場所が見つかりませんでした",
+      "emptyHint": "表記を確認するか、近くの山や町の名前でお試しください",
+      "failed": "場所を検索できませんでした",
+      "failedHint": "通信環境を確認するか、しばらくしてからもう一度お試しください",
+      "resultCount_other": "{{count}}件の場所が見つかりました",
+      "current": "現在の目的地",
+      "resultLabel": "{{name}}、{{region}}",
+      "remove": "目的地を削除",
+      "removeTitle": "目的地を削除しますか？",
+      "removeMessage": "この場所の天気も表示されなくなります。",
+      "removeFailed": "目的地を削除できませんでした。もう一度お試しください。",
+      "attributionLabel": "{{attribution}}、著作権情報を開く",
+      "near": "{{place}}付近",
+      "zoomHint": "場所を検索するか、地図を拡大してください",
+      "closeResults": "検索結果を閉じる",
+      "selected": "地図を移動しました。{{name}}"
+    },
     "weekdays": [
       "日",
       "月",
@@ -533,6 +558,50 @@
     "memoPlaceholder": "状態・購入日・価格など自由に",
     "memoSaveFailed": "メモを保存できませんでした"
   },
+  "gearImport": {
+    "title": "LighterPackから取り込む",
+    "link": {
+      "guide": "LighterPackで「Share」を押してリンクをコピーし、ここに貼り付けてください。",
+      "label": "LighterPackの共有リンク",
+      "load": "リストを読み込む",
+      "loading": "読み込み中…",
+      "invalid": "LighterPackの共有リンクではないようです。リンクを確認してください。",
+      "notFound": "リストが見つかりません。リンクが正しいか確認してください。",
+      "network": "リストを読み込めませんでした。接続を確認して、もう一度お試しください。",
+      "empty": "このリストには取り込めるアイテムがありません。"
+    },
+    "trip": {
+      "toggle": "このリストで旅行も作成",
+      "name": "旅行名",
+      "dateHint": "日程は次の週末の1泊で作成します。あとから変更できます。"
+    },
+    "selectAll": "すべて選択",
+    "deselectAll": "すべて解除",
+    "uncategorized": "カテゴリなし",
+    "worn": "着用",
+    "consumable": "消耗品",
+    "existing": "追加済み",
+    "catalog": {
+      "linked": "リンク先: {{name}}",
+      "similar": "似ている製品あり",
+      "hint": "製品を選ぶか、リンクを解除します",
+      "sheetTitle": "どの製品ですか？",
+      "keepAsEntered": "入力した名前のまま保存",
+      "taken": "別のアイテムで使用中"
+    },
+    "selectedCount_other": "{{count}}点を選択中",
+    "save_other": "{{count}}点を取り込む",
+    "saving": "取り込み中…",
+    "pendingNotice": "前回の保存がまだ完了していないため、リストを変更できません。接続を確認して、もう一度押してください。",
+    "saveError": {
+      "offline": "インターネットに接続して、もう一度お試しください。",
+      "gear": "一部のギアを保存できませんでした。もう一度お試しください。保存済みのギアは重複しません。",
+      "trip": "ギアは倉庫に保存しましたが、旅行を作成できませんでした。もう一度押すと旅行だけを作成します。"
+    },
+    "done_other": "ギア{{count}}点を倉庫に追加しました。",
+    "doneWithTrip_other": "ギア{{count}}点で旅行を作成しました。",
+    "doneAllExisting": "すべて倉庫に追加済みのギアです。"
+  },
   "gearDetail": {
     "memo": "メモ",
     "memoEmpty": "状態・購入日・価格などをメモできます",
@@ -560,7 +629,7 @@
     "usageInputHint": "使用したかどうかを記録できます",
     "declutterWithWeight": "最近3回の旅行で未使用 — バックパックから外すと−{{weight}}g",
     "declutterWithoutWeight": "最近3回の旅行で未使用",
-    "blogReviews": "ブログ・YouTubeのレビュー",
+    "externalReviews": "YouTube・Googleのレビュー",
     "officialLinks": "公式リンク",
     "moreReviews": "もっとレビューを見る",
     "firstReview": "最初のレビューを書く",
@@ -832,7 +901,7 @@
       "facilityStore": "売店"
     },
     "review": {
-      "external": "ブログ・動画",
+      "external": "YouTube・Googleのレビュー",
       "user": "ユーザーレビュー",
       "count_other": "レビュー{{count}}件",
       "first": "最初のレビューを書いてください",
@@ -1035,7 +1104,9 @@
       "search": "検索から追加",
       "searchSubtitle": "カタログから探して追加",
       "custom": "手動で入力",
-      "customSubtitle": "製品情報を入力"
+      "customSubtitle": "製品情報を入力",
+      "import": "LighterPackから取り込む",
+      "importSubtitle": "共有リンクでまとめて追加"
     },
     "announcement": {
       "close": "お知らせを閉じる",
@@ -1056,7 +1127,7 @@
     },
     "review": {
       "videoAccessibility": "レビュー動画: {{title}}",
-      "accessibility": "レビュー: {{title}}"
+      "googleMore": "Googleでレビューをもっと見る"
     },
     "sharedBag": {
       "notShared": "このバックパックは共有されていません。"
@@ -1699,6 +1770,7 @@
       "subtitle": "目的地を決めると、その期間の天気も表示します",
       "placeholder": "目的地を選んでください",
       "placeholderMeta": "キャンプ地を検索 · 地図で選ぶ",
+      "placeholderMetaOverseas": "名前で検索",
       "campSite": "キャンプ地",
       "freeLocation": "自分で選んだ場所",
       "pick": "目的地を選ぶ",
@@ -1813,7 +1885,7 @@
     },
     "list": {
       "title": "保存した旅行",
-      "empty": "保存した旅行はありません。オンラインのときに旅行詳細のオフラインタイルから保存できます。",
+      "empty": "保存した旅行はありません。",
       "meta": "保存済み · {{size}}"
     },
     "detail": {
@@ -2037,5 +2109,14 @@
       "loadFailed": "コメントを読み込めませんでした",
       "failed": "処理できませんでした。もう一度お試しください"
     }
+  },
+  "translation": {
+    "show": "翻訳を見る",
+    "showOriginal": "原文を見る",
+    "loading": "翻訳中…",
+    "aiMark": "AI翻訳",
+    "failed": "翻訳できませんでした。もう一度お試しください",
+    "unavailable": "削除されたか表示できない内容のため、翻訳できません",
+    "limitReached": "本日の翻訳回数の上限に達しました"
   }
 }

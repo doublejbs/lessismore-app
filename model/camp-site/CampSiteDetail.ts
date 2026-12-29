@@ -12,12 +12,13 @@ import CampSiteDetailDispatcher from './CampSiteDetailDispatcher';
 import CampFavoriteStore from '../store/CampFavoriteStore';
 import { CampSpot } from './CampSpotTypes';
 import {
-  BlogReview,
   getUsableReviewCache,
-  REVIEW_CACHE_TTL_MS,
-  REVIEW_QUERY_VERSION,
+  isFreshReviewCache,
+  toReviewCache,
   VideoReview,
 } from '../review/ReviewTypes';
+import { buildGoogleReviewUrl } from '../review/ReviewGoogleUrl';
+import AppLanguage from '../l10n/AppLanguage';
 import { CampReview, CampReviewSummary } from '../camp-review/CampReviewTypes';
 import { setCampReviewWrite } from '../camp-review/CampReviewWriteHandoff';
 import { setPendingBagLocation } from '../bag/PendingBagLocationHandoff';
@@ -41,7 +42,6 @@ class CampSiteDetail {
 
   private spot: CampSpot | null = null;
   private initialized = false;
-  private reviews: BlogReview[] = [];
   private videos: VideoReview[] = [];
   private bags: BagItem[] = [];
   private showBagSheet = false;
@@ -95,7 +95,7 @@ class CampSiteDetail {
     return this.spot;
   }
 
-  // 박지 후기·영상(CS-3). Firestore 공유 캐시(DM-18)를 먼저 표시하고,
+  // 박지 후기 영상(CS-3). Firestore 공유 캐시(DM-18)를 먼저 표시하고,
   // 7일이 지났거나 캐시가 없거나 queryVersion이 현재보다 낮으면 외부 검색 API로 재조회해 최신화한다.
   // 재조회 실패 시 기존 캐시를 그대로 유지하고(가용성 우선), 캐시도 갱신하지 않는다.
   private async loadReviewContent(spot: CampSpot) {
@@ -110,53 +110,31 @@ class CampSiteDetail {
       const usableCache = getUsableReviewCache(cached);
 
       if (usableCache) {
-        this.setReviews(usableCache.reviews ?? []);
         this.setVideos(usableCache.videos ?? []);
       }
 
-      const cachedAt = usableCache ? Date.parse(usableCache.updatedAt) : NaN;
-      const isFresh =
-        Number.isFinite(cachedAt) &&
-        Date.now() - cachedAt < REVIEW_CACHE_TTL_MS;
-
-      if (isFresh) {
+      if (isFreshReviewCache(usableCache)) {
         return;
       }
 
-      const [reviews, videos] = await Promise.all([
-        // 검색어에 지역을 붙이려면 박지명만으로는 부족해 박지 전체를 넘긴다(CS-3).
-        this.dispatcher.getReviews(spot),
-        this.dispatcher.getVideos(spot),
-      ]);
+      // 검색어에 지역을 붙이려면 박지명만으로는 부족해 박지 전체를 넘긴다(CS-3).
+      const videos = await this.dispatcher.getVideos(spot);
 
-      // null = 해당 소스 조회 실패 → 같은 규칙으로 담긴 캐시가 있으면 그 값을 유지한다.
-      this.setReviews(reviews ?? usableCache?.reviews ?? []);
-      this.setVideos(videos ?? usableCache?.videos ?? []);
-
-      // 두 소스 모두 성공했을 때만 저장 — 실패 결과로 공유 캐시를 오염시키지 않는다(DM-18).
-      if (reviews !== null && videos !== null) {
-        await this.dispatcher
-          .saveReviewCache(spot.id, {
-            reviews,
-            videos,
-            updatedAt: new Date().toISOString(),
-            queryVersion: REVIEW_QUERY_VERSION,
-          })
-          .catch(e => {
-          console.error('박지 후기 캐시 저장 실패:', e); // l10n-ignore: 개발자 로그
-          });
+      // null = 조회 실패 → 같은 규칙으로 담긴 캐시를 그대로 두고, 공유 캐시도 갱신하지 않는다(DM-18).
+      if (videos === null) {
+        return;
       }
+
+      this.setVideos(videos);
+
+      await this.dispatcher
+        .saveReviewCache(spot.id, toReviewCache(videos))
+        .catch(e => {
+          console.error('박지 후기 캐시 저장 실패:', e); // l10n-ignore: 개발자 로그
+        });
     } catch (e) {
       console.error('박지 후기 조회 실패:', e); // l10n-ignore: 개발자 로그
     }
-  }
-
-  private setReviews(value: BlogReview[]) {
-    this.reviews = value;
-  }
-
-  public getReviews() {
-    return this.reviews;
   }
 
   private setVideos(value: VideoReview[]) {
@@ -280,12 +258,32 @@ class CampSiteDetail {
     return this.firebase.getUserId();
   }
 
-  // 후기 항목 탭(CS-3): 외부 브라우저로 블로그 글을 연다. 실패는 조용히 무시.
-  public async openReview(review: BlogReview) {
-    this.analyticsManager?.logClick('camp_site_review', { source: 'blog' });
+  // `Google에서 후기 더 보기` 링크(CS-3). 검색어는 유튜브와 같다. 만들 수 없으면 null.
+  public getGoogleReviewUrl(): string | null {
+    const spot = this.spot;
+
+    if (!spot) {
+      return null;
+    }
+
+    return buildGoogleReviewUrl(
+      this.dispatcher.buildReviewQuery(spot),
+      AppLanguage.Korean
+    );
+  }
+
+  // 구글 후기 행 탭(CS-3): 외부 브라우저로 구글 검색을 연다. 실패는 조용히 무시.
+  public async openGoogleReviews() {
+    const url = this.getGoogleReviewUrl();
+
+    if (!url) {
+      return;
+    }
+
+    this.analyticsManager?.logClick('camp_site_review', { source: 'google' });
 
     try {
-      await Linking.openURL(review.link);
+      await Linking.openURL(url);
     } catch {
       // 외부 브라우저 열기 실패는 조용히 무시
     }

@@ -17,6 +17,11 @@ import CommunityReportReason from '@/model/community/CommunityReportReason';
 import CommunityReportTargetType from '@/model/community/CommunityReportTargetType';
 import { reportContent, requireReportLogin } from '@/model/report/ContentReportFlow';
 import { useRouter } from 'expo-router';
+import TranslationToggleView from '@/components/translation/TranslationToggleView';
+import {
+  createGearCommentContent,
+  TRANSLATION_BODY_FIELD,
+} from '@/model/translation/TranslatableContent';
 
 interface Props {
   comment: Comment;
@@ -117,6 +122,11 @@ const ReplyDetailCommentView: FC<Props> = ({ comment, replyDetail }) => {
         onBlock: handlePressBlock,
       });
 
+  const translatable = createGearCommentContent(
+    replyDetail.getGearId(),
+    comment
+  );
+
   return (
     <>
       <View style={styles.container} ref={ref}>
@@ -155,8 +165,14 @@ const ReplyDetailCommentView: FC<Props> = ({ comment, replyDetail }) => {
                 @{comment.mentionedUserName}{' '}
               </PretendardText>
             )}
-            {comment.content}
+            {app
+              .getContentTranslationStore()
+              .getText(translatable, TRANSLATION_BODY_FIELD)}
           </PretendardText>
+          <TranslationToggleView
+            content={translatable}
+            style={styles.translation}
+          />
           <View style={styles.footer}>
             <TouchableOpacity
               style={styles.iconWithText}
@@ -249,6 +265,11 @@ const styles = StyleSheet.create({
   replyButton: {
     ...AcgType.control,
     color: Acg.textMuted,
+  },
+  // 44pt 버튼의 여유만큼 당긴다 — 아래 버튼들의 터치 여유(hitSlop 12)와는 겹치지 않는다.
+  translation: {
+    marginTop: -16,
+    marginBottom: -6,
   },
   footer: {
     flexDirection: 'row',

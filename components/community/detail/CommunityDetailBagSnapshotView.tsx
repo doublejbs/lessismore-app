@@ -8,6 +8,7 @@ import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 import { formatBagSnapshotWeightInKilograms } from '@/model/bag-snapshot/BagSnapshotFormat';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import { CommunityBagSnapshot } from '@/model/community/CommunityData';
 import { formatCommunitySnapshotDateRange } from '@/model/community/CommunityFormat';
 import CommunityDetail from '@/model/community-detail/CommunityDetail';
@@ -17,6 +18,8 @@ const ACTIVE_SPOT_STATUS = 'active';
 
 interface Props {
   snapshot: CommunityBagSnapshot;
+  // 화면에 보일 배낭 이름 — 번역을 보이는 중이면 번역문이다(TR-3).
+  name: string;
   detail: CommunityDetail;
 }
 
@@ -25,7 +28,7 @@ const formatWeatherDate = (date: string): string => {
 };
 
 const CommunityDetailBagSnapshotView = observer(
-  ({ snapshot, detail }: Props) => {
+  ({ snapshot, name, detail }: Props) => {
     const l10n = app.getL10n();
     const date = formatCommunitySnapshotDateRange(
       snapshot.startDate,
@@ -39,12 +42,12 @@ const CommunityDetailBagSnapshotView = observer(
         })
       : l10n.t('community.detail.bagSnapshot.locationNone');
     const cardLabel = l10n.t('community.detail.bagSnapshot.cardLabel', {
-      name: snapshot.name,
+      name,
       location: locationLabel,
     });
-    // 등록 박지(활성)만 좌표가 있어 지도 밴드를 그릴 수 있다.
+    // 등록 박지(활성)만 좌표가 있어 지도 밴드를 그릴 수 있다. 해외판은 지도를 두지 않는다(L10N-15).
     const mapBand =
-      spot && spot.status === ACTIVE_SPOT_STATUS ? (
+      !isOverseasEdition() && spot && spot.status === ACTIVE_SPOT_STATUS ? (
         <SnapshotMapBandView
           latitude={spot.location.latitude}
           longitude={spot.location.longitude}
@@ -55,7 +58,7 @@ const CommunityDetailBagSnapshotView = observer(
     return (
       <BagSnapshotSummaryCardView
         label={l10n.t('community.detail.bagSnapshot.label')}
-        name={snapshot.name}
+        name={name}
         dateText={date}
         destinationName={snapshot.destinationName ?? ''}
         weightLabel={l10n.t('community.detail.bagSnapshot.totalWeight')}

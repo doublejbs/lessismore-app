@@ -14,6 +14,7 @@ import {
 } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 import { CampSpot } from '@/model/camp-site/CampSpotTypes';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import OnboardingTrip from '@/model/onboarding/OnboardingTrip';
 import OnboardingTripStepTitleView from './OnboardingTripStepTitleView';
 
@@ -36,10 +37,14 @@ const OnboardingTripDestinationStepView: FC<Props> = ({
     ? location.name
     : l10n.t('onboarding.destination.placeholder');
   const meta = location
-    ? location.campSpotId
+    ? location.campSpotId && !isOverseasEdition()
       ? l10n.t('onboarding.destination.campSite')
       : l10n.t('onboarding.destination.freeLocation')
-    : l10n.t('onboarding.destination.placeholderMeta');
+    : l10n.t(
+        isOverseasEdition()
+          ? 'onboarding.destination.placeholderMetaOverseas'
+          : 'onboarding.destination.placeholderMeta'
+      );
   const chips = trip.getDestinationChips();
 
   return (

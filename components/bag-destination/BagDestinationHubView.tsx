@@ -46,9 +46,11 @@ const BagDestinationHubView: FC<Props> = ({ bagWeather }) => {
     linkedSpot,
     isMapSupported,
     isOffline,
+    isOverseas,
     handleOpenPicker,
     handleOpenSpotDetail,
     handleOpenDirections,
+    handleRemove,
   } = useBagDestinationHubState({ bagWeather });
 
   const start = bagWeather.getStartDate();
@@ -89,7 +91,11 @@ const BagDestinationHubView: FC<Props> = ({ bagWeather }) => {
 
       {!location ? (
         <View style={styles.emptyState}>
-          <Ionicons name='map-outline' size={40} color={Color.iconMuted} />
+          <Ionicons
+            name={isOverseas ? 'location-outline' : 'map-outline'}
+            size={40}
+            color={Color.iconMuted}
+          />
           <PretendardText style={styles.emptyText}>
             {app.getL10n().t('bagDestination.emptyMessage')}
           </PretendardText>
@@ -125,6 +131,8 @@ const BagDestinationHubView: FC<Props> = ({ bagWeather }) => {
             onOpenSpotDetail={handleOpenSpotDetail}
             onOpenPicker={handleOpenPicker}
             onOpenDirections={handleOpenDirections}
+            isOverseas={isOverseas}
+            onRemove={handleRemove}
           />
 
           {/* OF-5: 오프라인에서는 박지 상세를 열 수 없다 — 저장해 둔 주의사항(CS-4)·시설·접근 정보를 여기서 보여 준다. */}

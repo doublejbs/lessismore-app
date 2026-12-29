@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import SubscriptionEntryPoint from './SubscriptionEntryPoint';
 
 export interface OpenSubscriptionOptions {
@@ -17,6 +18,7 @@ let pendingEntitledCallback: (() => void) | null = null;
  * (광고 쪽 진입점 SUB-9는 `[보류]`).
  *
  * - 구매는 로그인한 사용자만 하므로 비로그인이면 로그인으로 보내고 진입을 남기지 않는다(콜백도 버린다).
+ * - 해외판에서는 열지 않는다(L10N-15) — 진입점은 각 화면이 숨기고, 여기는 남은 길을 막는 마지막 문이다.
  * - `from`은 라우트 파라미터로도 넘긴다 — 구독 화면은 이 문자열로 변형을 고른다(`offline`이면 오프라인
  *   진입점 변형, SUB-11).
  * - **완료 신호**: `options.onEntitled`. 예) 오프라인 타일 게이트
@@ -28,6 +30,10 @@ export const openSubscription = (
   from: SubscriptionEntryPoint,
   options: OpenSubscriptionOptions = {}
 ) => {
+  if (isOverseasEdition()) {
+    return;
+  }
+
   if (!app.getFirebase().isLoggedIn()) {
     app.getLogInAlertManager()?.show();
 

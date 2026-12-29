@@ -5,10 +5,17 @@ import { useRouter } from 'expo-router';
 import { observer } from 'mobx-react-lite';
 import BagSnapshotGearListView from '@/components/bag-snapshot/BagSnapshotGearListView';
 import PretendardText from '@/components/PretendardText';
+import TranslationToggleView from '@/components/translation/TranslationToggleView';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import CommunityPost from '@/model/community/CommunityPost';
 import CommunityDetail from '@/model/community-detail/CommunityDetail';
 import { getCommunityRelativeTime } from '@/model/community/CommunityFormat';
+import {
+  createCommunityPostContent,
+  TRANSLATION_BAG_NAME_FIELD,
+  TRANSLATION_BODY_FIELD,
+  TRANSLATION_TITLE_FIELD,
+} from '@/model/translation/TranslatableContent';
 import app from '@/model/app/App';
 import CommunityDetailBagSnapshotView from './CommunityDetailBagSnapshotView';
 import CommunityDetailPollView from './CommunityDetailPollView';
@@ -30,6 +37,8 @@ const CommunityDetailPostHeaderView = observer(({ post, detail, width }: Props) 
   const images = post.getImages().filter(image => !failedImages.includes(image.id));
   const relativeTime = getCommunityRelativeTime(post.getCreatedAt());
   const bagSnapshot = post.getBagSnapshot();
+  const translationStore = app.getContentTranslationStore();
+  const translatable = createCommunityPostContent(post);
 
   const pageWidth = Math.max(0, width - AcgLayout.screenPadding * 2);
   const tallestRatio = images.reduce((max, image) => {
@@ -49,8 +58,13 @@ const CommunityDetailPostHeaderView = observer(({ post, detail, width }: Props) 
           {relativeTime}
         </PretendardText>
       </View>
-      <PretendardText weight='semibold' style={styles.title}>{post.getTitle()}</PretendardText>
-      <PretendardText selectable style={styles.body}>{post.getBody()}</PretendardText>
+      <PretendardText weight='semibold' style={styles.title}>
+        {translationStore.getText(translatable, TRANSLATION_TITLE_FIELD)}
+      </PretendardText>
+      <PretendardText selectable style={styles.body}>
+        {translationStore.getText(translatable, TRANSLATION_BODY_FIELD)}
+      </PretendardText>
+      <TranslationToggleView content={translatable} />
       {images.length > 0 && (
         <FlatList
           horizontal
@@ -89,11 +103,19 @@ const CommunityDetailPostHeaderView = observer(({ post, detail, width }: Props) 
       )}
       {post.hasBagSnapshot() && bagSnapshot ? (
         <>
-          <CommunityDetailBagSnapshotView snapshot={bagSnapshot} detail={detail} />
+          <CommunityDetailBagSnapshotView
+            snapshot={bagSnapshot}
+            name={translationStore.getText(translatable, TRANSLATION_BAG_NAME_FIELD)}
+            detail={detail}
+          />
           {/* 장비 목록은 그룹 일행 배낭과 같은 공용 뷰다 — 문구·분석 이벤트만 이 화면 것을 쓴다. */}
           <BagSnapshotGearListView
             gears={bagSnapshot.gears}
-            gearUnitText={app.getL10n().t('community.detail.snapshotSectionGearUnit')}
+            getGearUnitText={count =>
+              app
+                .getL10n()
+                .t('community.detail.snapshotSectionGearUnit', { count })
+            }
             weightUnitText={app
               .getL10n()
               .t('community.detail.snapshotSectionWeightUnit')}

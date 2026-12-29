@@ -46,6 +46,7 @@ import {
 import ToastView from '../toast/ToastView';
 import AlertView from '@/components/alert/AlertView';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import BottomMenuModalView from '@/components/ui/BottomMenuModalView';
 import { setBagShareContext } from '@/model/bag-detail/BagShareHandoff';
 import { formatGroupDateRange } from '@/model/group-format/GroupFormat';
@@ -365,6 +366,8 @@ const BagDetailView: FC<Props> = ({ bagDetail }) => {
 
   if (initialized) {
     const gears = bagDetail.getGears();
+    // 해외판은 코스(타일·강조·카드)와 오프라인 저장 타일을 그리지 않는다(L10N-15). 저장된 코스는 그대로 둔다.
+    const isOverseas = isOverseasEdition();
     // 0개면 섹션 여백(marginTop)까지 그리지 않도록 래퍼 바깥에서 먼저 고른다(CP-1).
     const bagConsumables =
       app.getConsumableStore()?.getForSurface(ConsumableSurface.BagDetail) ??
@@ -385,6 +388,7 @@ const BagDetailView: FC<Props> = ({ bagDetail }) => {
      * - 출발 전·여행 중이고 여행지 있음 + 코스 없음 + 그릴 수 있음이면 강조를 `코스`로(#4) — 여행지는 회색 타일로 남는다.
      */
     const canDecideRoute =
+      !isOverseas &&
       IS_NATIVE &&
       bagDetail.isRoutesLoaded() &&
       !bagDetail.hasRouteError() &&
@@ -464,8 +468,12 @@ const BagDetailView: FC<Props> = ({ bagDetail }) => {
                   // 메모는 누를 수 없는 읽기 전용 면으로 그 아래에 둔다.
                   <>
                     <BagDetailDestinationView bagDetail={bagDetail} />
-                    <BagDetailRouteView bagDetail={bagDetail} />
-                    <OfflineSaveTileView offlineTrip={offlineTrip} />
+                    {isOverseas ? null : (
+                      <>
+                        <BagDetailRouteView bagDetail={bagDetail} />
+                        <OfflineSaveTileView offlineTrip={offlineTrip} />
+                      </>
+                    )}
                     {bagDetail.hasMemo() && (
                       <OfflineMemoView memo={bagDetail.getMemo()} />
                     )}
@@ -481,10 +489,12 @@ const BagDetailView: FC<Props> = ({ bagDetail }) => {
                     {/* 코스는 운동 기록 옆이다 — 갈 곳과 다녀온 것을 붙여 두고 라벨로 가른다(BD-11).
                         코스가 있으면 타일 대신 그리드 아래 코스 카드다(RD-9 #5). */}
                     <BagDetailActivityView bagDetail={bagDetail} />
-                    {showRouteCard ? null : (
+                    {isOverseas || showRouteCard ? null : (
                       <BagDetailRouteView bagDetail={bagDetail} />
                     )}
-                    <OfflineSaveTileView offlineTrip={offlineTrip} />
+                    {isOverseas ? null : (
+                      <OfflineSaveTileView offlineTrip={offlineTrip} />
+                    )}
                   </>
                 ) : (
                   <>
@@ -501,10 +511,12 @@ const BagDetailView: FC<Props> = ({ bagDetail }) => {
                     {/* 코스는 운동 기록 옆이다 — 갈 곳과 다녀온 것을 붙여 두고 라벨로 가른다(BD-11).
                         `코스` 강조 중이면 강조 카드가, 코스가 있으면 그리드 아래 코스 카드가 타일을 대신한다. */}
                     <BagDetailActivityView bagDetail={bagDetail} />
-                    {showRouteCard || emphasizeRoute ? null : (
+                    {isOverseas || showRouteCard || emphasizeRoute ? null : (
                       <BagDetailRouteView bagDetail={bagDetail} />
                     )}
-                    <OfflineSaveTileView offlineTrip={offlineTrip} />
+                    {isOverseas ? null : (
+                      <OfflineSaveTileView offlineTrip={offlineTrip} />
+                    )}
                   </>
                 )}
               </View>

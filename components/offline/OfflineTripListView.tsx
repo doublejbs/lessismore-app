@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgRow, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import { formatOfflineBytes } from '@/model/offline/OfflineFormat';
 import OfflineManifest, {
   OfflineManifestEntry,
@@ -45,6 +46,8 @@ const OfflineTripListView: FC<Props> = ({ offlineTripStore, bottomInset }) => {
   const router = useRouter();
   const l10n = app.getL10n();
   const locked = !offlineTripStore.isEntitled();
+  // 해외판은 구독 유도 배너를 두지 않는다(L10N-15) — 권한이 없으면 저장된 여행이 없는 것과 같은 안내다.
+  const showsSubscriptionBanner = locked && !isOverseasEdition();
   const entries = locked ? [] : offlineTripStore.getEntries();
   const separator = l10n.t('common.metaSeparator');
 
@@ -61,8 +64,8 @@ const OfflineTripListView: FC<Props> = ({ offlineTripStore, bottomInset }) => {
 
   return (
     <View style={styles.container}>
-      <OfflineBannerView locked={locked} />
-      {!locked && entries.length === 0 ? (
+      <OfflineBannerView locked={showsSubscriptionBanner} />
+      {!showsSubscriptionBanner && entries.length === 0 ? (
         <View style={styles.empty}>
           <PretendardText style={styles.emptyText}>
             {l10n.t('offline.list.empty')}

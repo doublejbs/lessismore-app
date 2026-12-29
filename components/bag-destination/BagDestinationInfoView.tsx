@@ -19,6 +19,8 @@ interface Props {
   onOpenSpotDetail: () => void;
   onOpenPicker: () => void;
   onOpenDirections: () => void;
+  isOverseas: boolean;
+  onRemove: () => void;
 }
 
 // 여행지 허브(DST-8)의 여행지 정보 + 액션. 박지 연결이면 박지 카드(상세 이동),
@@ -29,8 +31,10 @@ const BagDestinationInfoView: FC<Props> = ({
   onOpenSpotDetail,
   onOpenPicker,
   onOpenDirections,
+  isOverseas,
+  onRemove,
 }) => {
-  const isLinked = location.campSpotId != null;
+  const isLinked = !isOverseas && location.campSpotId != null;
   // 저장된 박지 참조가 있고 실제 박지도 살아 있을 때만 상세 이동을 노출한다(DST-7).
   const canOpenDetail = isLinked && linkedSpot !== null;
 
@@ -111,22 +115,42 @@ const BagDestinationInfoView: FC<Props> = ({
           </PretendardText>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={onOpenDirections}
-          activeOpacity={0.7}
-          accessibilityRole='button'
-          accessibilityLabel={app.getL10n().t('bagDestination.directions')}
-        >
-          <Ionicons
-            name='navigate-outline'
-            size={18}
-            color={Color.textPrimary}
-          />
-          <PretendardText style={styles.actionText} weight='medium'>
-            {app.getL10n().t('bagDestination.directionsShort')}
-          </PretendardText>
-        </TouchableOpacity>
+        {/* 해외판은 네이버 지도 길찾기 대신 여행지 삭제를 둔다(L10N-15). */}
+        {isOverseas ? (
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={onRemove}
+            activeOpacity={0.7}
+            accessibilityRole='button'
+            accessibilityLabel={app.getL10n().t('bagDestination.overseas.remove')}
+          >
+            <Ionicons
+              name='trash-outline'
+              size={18}
+              color={Color.textPrimary}
+            />
+            <PretendardText style={styles.actionText} weight='medium'>
+              {app.getL10n().t('common.delete')}
+            </PretendardText>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={onOpenDirections}
+            activeOpacity={0.7}
+            accessibilityRole='button'
+            accessibilityLabel={app.getL10n().t('bagDestination.directions')}
+          >
+            <Ionicons
+              name='navigate-outline'
+              size={18}
+              color={Color.textPrimary}
+            />
+            <PretendardText style={styles.actionText} weight='medium'>
+              {app.getL10n().t('bagDestination.directionsShort')}
+            </PretendardText>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );

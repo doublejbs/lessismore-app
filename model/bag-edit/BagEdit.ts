@@ -10,6 +10,8 @@ import { makeAutoObservable, reaction } from 'mobx';
 import OrderType from '../order/OrderType';
 import WarehouseFilter from '../warehouse/WarehouseFilter';
 import BagTemplateStore from '../store/BagTemplateStore';
+import AppLanguage from '../l10n/AppLanguage';
+import { getAppLanguage } from '../l10n/L10nRegistry';
 
 class BagEdit {
   private static readonly ORDER_KEY = 'bag';
@@ -226,6 +228,9 @@ class BagEdit {
       ? this.warehouseGears.filter(
           gear =>
             gear.getDisplayName().toLowerCase().includes(q) ||
+            // 일본어 이름이 보이는 장비도 영문 이름으로 찾을 수 있게 한다(L10N-13).
+            (getAppLanguage() === AppLanguage.Japanese &&
+              (gear.getName() ?? '').toLowerCase().includes(q)) ||
             gear.getDisplayCompany().toLowerCase().includes(q)
         )
       : this.warehouseGears;

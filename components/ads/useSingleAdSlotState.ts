@@ -4,6 +4,7 @@ import { reaction } from 'mobx';
 import SingleAdSlot from '@/model/ads/SingleAdSlot';
 import AdPlacement from '@/model/ads/AdPlacement';
 import app from '@/model/app/App';
+import { isAdEdition } from '@/model/ads/AdUnitIds';
 
 interface Params {
   placement: AdPlacement;
@@ -46,7 +47,7 @@ const useSingleAdSlotState = ({
     };
   }, [slot, enabled]);
 
-  // 화면이 포커스돼 있는지 — 구독이 끝났을 때 보고 있는 화면이면 바로 다시 시작한다.
+  // 화면이 포커스돼 있는지 — 구독이 끝나거나 해외판이 됐을 때 보고 있는 화면이면 바로 다시 시작한다.
   const isFocusedRef = useRef(false);
 
   useFocusEffect(
@@ -59,17 +60,18 @@ const useSingleAdSlotState = ({
     }, [])
   );
 
-  // SUB-4: 광고 제거를 구독하면 받은 광고를 해제하고 자리를 접는다. 구독이 끝나거나 로그아웃하면
-  // 보고 있는 화면은 바로, 아니면 다음 포커스에 다시 시작한다(`start`가 구독 중이면 요청하지 않는다).
+  // SUB-4: 광고 제거를 구독하거나 앱 언어를 한국어로 바꾸면(AD §1 — 광고는 해외판만) 받은 광고를
+  // 해제하고 자리를 접는다. 구독이 끝나거나 로그아웃하거나 해외판이 되면
+  // 보고 있는 화면은 바로, 아니면 다음 포커스에 다시 시작한다(`start`가 구독 중·한국어판이면 요청하지 않는다).
   useEffect(() => {
     if (!enabled) {
       return;
     }
 
     return reaction(
-      () => app.getSubscriptionStore().isSubscribed(),
-      isSubscribed => {
-        if (isSubscribed) {
+      () => app.getSubscriptionStore().isSubscribed() || !isAdEdition(),
+      isAdBlocked => {
+        if (isAdBlocked) {
           slot.dispose();
 
           return;

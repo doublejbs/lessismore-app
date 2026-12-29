@@ -5,6 +5,8 @@ import {
   TouchableOpacity,
   Modal,
   Animated,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
@@ -42,7 +44,11 @@ interface Props {
   readonly title?: string;
   // 있으면 항목이 없을 때 이 문구만 보여준다.
   readonly emptyText?: string;
+  // 항목이 많거나 글자가 커서 화면을 넘칠 수 있는 목록은 항목 자리만 스크롤한다.
+  readonly scrollable?: boolean;
 }
+
+const MAX_SCROLL_HEIGHT_RATIO = 0.6;
 
 const BottomMenuModalView: FC<Props> = ({
   visible,
@@ -50,6 +56,7 @@ const BottomMenuModalView: FC<Props> = ({
   menuItems,
   title,
   emptyText,
+  scrollable = false,
 }) => {
   const [mounted, setMounted] = useState(visible);
   const [fadeAnim] = useState(() => new Animated.Value(0));
@@ -59,6 +66,7 @@ const BottomMenuModalView: FC<Props> = ({
   const [preparingIndex, setPreparingIndex] = useState<number | null>(null);
   const isPreparing = preparingIndex !== null;
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const handleCloseComplete = useCallback(() => {
     setMounted(false);
 
@@ -125,6 +133,84 @@ const BottomMenuModalView: FC<Props> = ({
   });
 
   const shouldRender = mounted || visible;
+  const menuSection = (
+    <View style={styles.menuSection}>
+      {menuItems.length === 0 && emptyText ? (
+        <PretendardText style={styles.emptyText}>{emptyText}</PretendardText>
+      ) : null}
+      {menuItems.map((item, index) => {
+        const preparing = preparingIndex === index;
+        const itemDisabled = !!item.disabled;
+        const itemSelected = !!item.selected;
+        const hasItemState = isPreparing || itemDisabled || itemSelected;
+
+        return (
+          <TouchableOpacity
+            key={index}
+            style={[
+              styles.menuItem,
+              ((isPreparing && !preparing) || itemDisabled) && styles.disabled,
+            ]}
+            onPress={() => void handleMenuItemPress(item, index)}
+            disabled={isPreparing || itemDisabled}
+            accessibilityRole='button'
+            {...(item.subtitle
+              ? { accessibilityLabel: `${item.text}, ${item.subtitle}` }
+              : {})}
+            {...(hasItemState
+              ? {
+                  accessibilityState: {
+                    disabled: isPreparing || itemDisabled,
+                    busy: preparing,
+                    selected: itemSelected,
+                  },
+                }
+              : {})}
+          >
+            {preparing ? (
+              <ActivityIndicator
+                size='small'
+                color={Color.textPrimary}
+                style={styles.menuItemSpinner}
+              />
+            ) : (
+              <Ionicons name={item.icon} size={20} color={Color.textPrimary} />
+            )}
+            {preparing ? (
+              <PretendardText style={styles.menuItemText}>
+                {item.preparingText ?? item.text}
+              </PretendardText>
+            ) : item.subtitle ? (
+              <View style={styles.menuItemTextGroup}>
+                <PretendardText
+                  style={styles.menuItemName}
+                  weight='medium'
+                  numberOfLines={2}
+                >
+                  {item.text}
+                </PretendardText>
+                <PretendardText style={styles.menuItemSubtitle}>
+                  {item.subtitle}
+                </PretendardText>
+              </View>
+            ) : (
+              <PretendardText style={styles.menuItemText}>
+                {item.text}
+              </PretendardText>
+            )}
+            {itemSelected && !preparing ? (
+              <Ionicons
+                name='checkmark'
+                size={20}
+                color={Color.textPrimary}
+                style={styles.menuItemCheck}
+              />
+            ) : null}
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
 
   return (
     <Modal
@@ -152,89 +238,16 @@ const BottomMenuModalView: FC<Props> = ({
               {title}
             </PretendardText>
           ) : null}
-          <View style={styles.menuSection}>
-            {menuItems.length === 0 && emptyText ? (
-              <PretendardText style={styles.emptyText}>
-                {emptyText}
-              </PretendardText>
-            ) : null}
-            {menuItems.map((item, index) => {
-              const preparing = preparingIndex === index;
-              const itemDisabled = !!item.disabled;
-              const itemSelected = !!item.selected;
-              const hasItemState = isPreparing || itemDisabled || itemSelected;
-
-              return (
-                <TouchableOpacity
-                  key={index}
-                  style={[
-                    styles.menuItem,
-                    ((isPreparing && !preparing) || itemDisabled) &&
-                      styles.disabled,
-                  ]}
-                  onPress={() => void handleMenuItemPress(item, index)}
-                  disabled={isPreparing || itemDisabled}
-                  accessibilityRole='button'
-                  {...(item.subtitle
-                    ? { accessibilityLabel: `${item.text}, ${item.subtitle}` }
-                    : {})}
-                  {...(hasItemState
-                    ? {
-                        accessibilityState: {
-                          disabled: isPreparing || itemDisabled,
-                          busy: preparing,
-                          selected: itemSelected,
-                        },
-                      }
-                    : {})}
-                >
-                  {preparing ? (
-                    <ActivityIndicator
-                      size='small'
-                      color={Color.textPrimary}
-                      style={styles.menuItemSpinner}
-                    />
-                  ) : (
-                    <Ionicons
-                      name={item.icon}
-                      size={20}
-                      color={Color.textPrimary}
-                    />
-                  )}
-                  {preparing ? (
-                    <PretendardText style={styles.menuItemText}>
-                      {item.preparingText ?? item.text}
-                    </PretendardText>
-                  ) : item.subtitle ? (
-                    <View style={styles.menuItemTextGroup}>
-                      <PretendardText
-                        style={styles.menuItemName}
-                        weight='medium'
-                        numberOfLines={2}
-                      >
-                        {item.text}
-                      </PretendardText>
-                      <PretendardText style={styles.menuItemSubtitle}>
-                        {item.subtitle}
-                      </PretendardText>
-                    </View>
-                  ) : (
-                    <PretendardText style={styles.menuItemText}>
-                      {item.text}
-                    </PretendardText>
-                  )}
-                  {itemSelected && !preparing ? (
-                    <Ionicons
-                      name='checkmark'
-                      size={20}
-                      color={Color.textPrimary}
-                      style={styles.menuItemCheck}
-                    />
-                  ) : null}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          {scrollable ? (
+            <ScrollView
+              style={{ maxHeight: windowHeight * MAX_SCROLL_HEIGHT_RATIO }}
+              alwaysBounceVertical={false}
+            >
+              {menuSection}
+            </ScrollView>
+          ) : (
+            menuSection
+          )}
 
           <View
             style={[

@@ -19,6 +19,7 @@ import OnboardingTripGearSource from './OnboardingTripGearSource';
 import OnboardingTripPermission from './OnboardingTripPermission';
 import OnboardingTripStatus from './OnboardingTripStatus';
 import OnboardingTripLoginResult from './OnboardingTripLoginResult';
+import { isOverseasEdition } from '../l10n/AppEdition';
 import OnboardingDestinationChips from './OnboardingDestinationChips';
 import OnboardingDestinationSource from './OnboardingDestinationSource';
 import OnboardingDestinationChipAction from './OnboardingDestinationChipAction';
@@ -284,7 +285,7 @@ class OnboardingTrip {
     this.destinationSource = OnboardingDestinationSource.Picker;
   }
 
-  private clearLocation(): void {
+  public clearLocation(): void {
     this.location = null;
     this.destinationSource = OnboardingDestinationSource.None;
   }
@@ -292,12 +293,17 @@ class OnboardingTrip {
   // ── 2단계: 요즘 많이 가는 박지 칩(OB-5) ────────────────
 
   public async loadDestinationChips(): Promise<void> {
+    // 해외판은 한국 박지 칩을 그리지 않으므로 읽지도 않는다(L10N-15).
+    if (isOverseasEdition()) {
+      return;
+    }
+
     await this.destinationChips.load();
   }
 
   // active 박지 최대 8개. 비어 있으면 화면은 구획을 그리지 않는다.
   public getDestinationChips(): CampSpot[] {
-    return this.destinationChips.getSpots();
+    return isOverseasEdition() ? [] : this.destinationChips.getSpots();
   }
 
   // 칩 선택 표시는 별도 상태 없이 현재 여행지의 박지 참조로 판단한다(OB-5).

@@ -1,6 +1,7 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
+import TranslationToggleView from '@/components/translation/TranslationToggleView';
 import { Acg, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import CommunityComment from '@/model/community/CommunityComment';
 import CommunityCommentDeletedReason from '@/model/community/CommunityCommentDeletedReason';
@@ -8,6 +9,11 @@ import { CommunityReportTarget } from '@/model/community/CommunityData';
 import { CommentThread } from '@/model/community-detail/CommentThread';
 import CommunityReportTargetType from '@/model/community/CommunityReportTargetType';
 import { getCommunityRelativeTime } from '@/model/community/CommunityFormat';
+import {
+  createCommunityCommentContent,
+  createTripCommentContent,
+  TRANSLATION_BODY_FIELD,
+} from '@/model/translation/TranslatableContent';
 import app from '@/model/app/App';
 import BlockSurface from '@/model/block/BlockSurface';
 import { canBlockAuthor, confirmUserBlock } from '@/model/block/UserBlockFlow';
@@ -78,6 +84,15 @@ const CommunityDetailCommentRowView = observer(({
     );
   }
 
+  // 여행 댓글(TX-13)도 이 행을 쓴다 — 신고 대상 종류로 어느 컬렉션의 댓글인지 가른다(TR-1).
+  const translatable =
+    reportTargetType === CommunityReportTargetType.TripComment
+      ? createTripCommentContent(detail.getPostId(), comment)
+      : createCommunityCommentContent(detail.getPostId(), comment);
+  const body = app
+    .getContentTranslationStore()
+    .getText(translatable, TRANSLATION_BODY_FIELD);
+
   return (
     <View style={[styles.row, comment.isReply() && styles.replyRow]}>
       <PretendardText weight='semibold' style={styles.author}>
@@ -98,12 +113,13 @@ const CommunityDetailCommentRowView = observer(({
             <PretendardText style={styles.mention} weight='semibold'>
               {`@${comment.getMentionedUserName()}`}
             </PretendardText>
-            {` ${comment.getBody()}`}
+            {` ${body}`}
           </>
         ) : (
-          comment.getBody()
+          body
         )}
       </PretendardText>
+      <TranslationToggleView content={translatable} style={styles.translation} />
       <View style={styles.actions}>
         <TouchableOpacity style={styles.action} onPress={() => detail.startReply(comment)} accessibilityRole='button'>
           <PretendardText style={styles.actionText}>{app.getL10n().t('community.comment.replyButton')}</PretendardText>
@@ -150,6 +166,8 @@ const styles = StyleSheet.create({
   meta: { ...AcgType.meta, color: Acg.textMuted, marginTop: 2 },
   body: { ...AcgType.body, color: Acg.ink, marginTop: 8 },
   mention: { ...AcgType.body, color: Acg.mention },
+  // 아래 액션 행도 44pt라 겹치지 않는 만큼만 당긴다(본문 쪽 8, 액션 행 위 여백 6).
+  translation: { marginTop: -8, marginBottom: -6 },
   actions: { flexDirection: 'row', marginTop: 6 },
   action: { minHeight: 44, justifyContent: 'center', paddingRight: 20, borderRadius: AcgRadius.chip },
   actionText: { ...AcgType.meta, color: Acg.textMuted },

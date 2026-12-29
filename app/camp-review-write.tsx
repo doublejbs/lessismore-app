@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import app from '@/model/app/App';
 import PretendardText from '@/components/PretendardText';
+import OverseasRouteGuardView from '@/components/l10n/OverseasRouteGuardView';
 import StarRatingView from '@/components/camp-site/StarRatingView';
 import CampSiteBagSelectSheetView from '@/components/camp-site/CampSiteBagSelectSheetView';
 import { takeCampReviewWrite } from '@/model/camp-review/CampReviewWriteHandoff';
@@ -362,6 +363,17 @@ const CampReviewWriteScreen = () => {
   );
 };
 
+const ObservedCampReviewWriteScreen = observer(CampReviewWriteScreen);
+
+// 해외판에서는 화면을 만들지 않고 홈으로 보낸다(L10N-15).
+const CampReviewWriteRoute = () => {
+  return (
+    <OverseasRouteGuardView>
+      <ObservedCampReviewWriteScreen />
+    </OverseasRouteGuardView>
+  );
+};
+
 const styles = StyleSheet.create({
   container: {
     backgroundColor: Color.background,
@@ -499,4 +511,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default observer(CampReviewWriteScreen);
+export default CampReviewWriteRoute;

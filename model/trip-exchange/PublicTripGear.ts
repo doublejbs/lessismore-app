@@ -1,5 +1,5 @@
-import AppLanguage from '../l10n/AppLanguage';
 import { getAppLanguage } from '../l10n/L10nRegistry';
+import { getGearDisplayCompany, getGearDisplayName } from '../gear/GearDisplayName';
 import { getGroupForCategory } from '../gear/GearCategoryGroups';
 import GearFilter from '../gear/GearFilter';
 import { parseGearWeight } from '../gear/GearWeight';
@@ -35,7 +35,9 @@ class PublicTripGear {
       toText(record.companyKorean),
       toText(record.category),
       parseGearWeight(record.weight),
-      record.isCustom === true
+      record.isCustom === true,
+      // 서버 함수가 아직 싣지 않는 사본에는 없다 — 빈 문자열로 두고 영문 이름으로 떨어진다.
+      toText(record.nameJapanese)
     );
   }
 
@@ -47,7 +49,8 @@ class PublicTripGear {
     private readonly companyKorean: string,
     private readonly category: string,
     private readonly weight: number,
-    private readonly custom: boolean
+    private readonly custom: boolean,
+    private readonly nameJapanese: string
   ) {}
 
   public getId() {
@@ -62,6 +65,10 @@ class PublicTripGear {
     return this.nameKorean;
   }
 
+  public getNameJapanese() {
+    return this.nameJapanese;
+  }
+
   public getCompany() {
     return this.company;
   }
@@ -70,21 +77,23 @@ class PublicTripGear {
     return this.companyKorean;
   }
 
-  // ko는 한글 우선, en/ja는 영문 캐논컬 우선(L10N-13 — Gear.getDisplayName과 같은 규칙).
+  // Gear.getDisplayName과 같은 규칙(L10N-13).
   public getDisplayName() {
-    if (getAppLanguage() !== AppLanguage.Korean) {
-      return this.name || this.nameKorean;
-    }
-
-    return this.nameKorean || this.name;
+    return getGearDisplayName(
+      {
+        name: this.name,
+        nameKorean: this.nameKorean,
+        nameJapanese: this.nameJapanese,
+      },
+      getAppLanguage()
+    );
   }
 
   public getDisplayCompany() {
-    if (getAppLanguage() !== AppLanguage.Korean) {
-      return this.company || this.companyKorean;
-    }
-
-    return this.companyKorean || this.company;
+    return getGearDisplayCompany(
+      { company: this.company, companyKorean: this.companyKorean },
+      getAppLanguage()
+    );
   }
 
   public getCategory() {
@@ -103,6 +112,12 @@ class PublicTripGear {
 
   public isCustom() {
     return this.custom;
+  }
+
+  // `/gear/{id}`를 가리키는 ID. 커스텀 장비는 카탈로그에 없으므로 undefined(TR-6).
+  // 카탈로그 장비는 창고에 카탈로그 문서 ID 그대로 담기고 사본도 그 ID를 옮긴다.
+  public getCatalogId(): string | undefined {
+    return this.custom ? undefined : this.id;
   }
 
   /**

@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { Coordinate } from '@/model/bag-destination/GeoDistance';
 
 // 현재 위치 조회의 "무기한 대기 금지" 규칙을 담는 단일 지점(CampSite CS-1 / BagDestination DST-3).
 //
@@ -67,3 +68,35 @@ export const getCurrentPositionWithinTimeout =
       CURRENT_POSITION_TIMEOUT_MS
     );
   };
+
+// 이미 허용된 권한만 확인한다 — 선택기를 여는 것만으로 권한을 새로 요청하지 않는다(DST-3).
+// 초기 카메라 시드는 **캐시만** 쓴다(DST-3). 여기서 새 fix를 기다리면 안드로이드 정지
+// 스로틀링에 걸려 약 30초 동안 지도에 줄 좌표가 없어 화면 자체가 안 뜬다
+// (원인은 model/location/CurrentLocation.ts 주석 참고). 이 좌표는 화면을 여는 순간의
+// 중심일 뿐이고 사용자가 곧 조정하므로 신선도보다 즉시성이 중요하다.
+// getLastKnownPositionAsync는 캐시를 즉시 반환하고, 캐시가 없으면 기다리지 않고 null을
+// 돌려 호출부가 서울 시청 폴백으로 넘어간다 — 그래서 이 함수는 절대 블로킹하지 않는다.
+export const getGrantedLastKnownPosition = async (): Promise<Coordinate | null> => {
+  try {
+    const { granted } = await Location.getForegroundPermissionsAsync();
+
+    if (!granted) {
+      return null;
+    }
+
+    const lastKnown = await Location.getLastKnownPositionAsync();
+
+    if (!lastKnown) {
+      return null;
+    }
+
+    return {
+      latitude: lastKnown.coords.latitude,
+      longitude: lastKnown.coords.longitude,
+    };
+  } catch (error) {
+    console.error('현재 위치 조회 실패:', error); // l10n-ignore: 개발자 로그
+
+    return null;
+  }
+};

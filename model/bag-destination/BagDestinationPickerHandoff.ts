@@ -10,6 +10,9 @@ export interface BagDestinationPickerParams {
   currentLocation: BagLocation | null;
   // 확정한 여행지의 저장 책임은 호출 화면에 있다 — 실패 시 던지면 선택기가 열린 채 유지된다(DST-6).
   onConfirm: (location: BagLocation) => Promise<void>;
+  // 저장된 여행지를 지운다(L10N-15). 없으면 선택기가 삭제를 보여주지 않는다 —
+  // 그룹 폼처럼 선택기 밖에 지우기 버튼이 있는 화면은 넘기지 않는다.
+  onClear?: (() => Promise<void>) | undefined;
   // 저장 성공 직후 호출 화면이 이어서 할 일(없어도 된다).
   onDone?: (() => void) | undefined;
 }
