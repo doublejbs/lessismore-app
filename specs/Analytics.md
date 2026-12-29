@@ -73,6 +73,7 @@
 | `click_bag_useless` | 상세 `사용 여부 기록하고…` 행 | — |
 | `click_useless_confirm` | 사용 여부 기록 완료 (BD-5) | — |
 | `click_useless_select_all` | 사용 여부 전체 선택/해제 (BD-5) | `selected`: boolean |
+| `click_gear_role_save` | 착용·소모품 나누기에서 바뀐 것을 저장했을 때 ([BaseWeight.md](BaseWeight.md) BW-3) | `worn_count`: 착용 개수, `consumable_count`: 소모품 개수 |
 | `click_bag_memo` | 상세 `메모 작성하기` 행 | — |
 | `click_memo_confirm` | 메모 저장 (BD-6) | — |
 | `click_activity` | [기획] 상세 `운동 기록` 타일 (HA-1) | — |

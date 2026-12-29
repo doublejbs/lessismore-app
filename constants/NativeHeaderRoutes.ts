@@ -16,6 +16,7 @@ export const NATIVE_HEADER_ROUTES = [
   'bag/[id]/weather',
   'bag/[id]/route',
   'useless/[id]/index',
+  'gear-role/[id]',
   'group/new',
   'group/[id]',
   'group/[id]/edit',

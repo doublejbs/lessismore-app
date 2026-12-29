@@ -4,7 +4,9 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
+  FieldPath,
   getDoc,
   getDocs,
   updateDoc,
@@ -16,6 +18,11 @@ import BagTemplate from '@/model/bag/BagTemplate';
 import app from '@/model/app/App';
 import Gear from '@/model/gear/Gear';
 import GearStore from '@/model/store/GearStore';
+import {
+  parseGearRoles,
+  pickGearRoles,
+  toGearRolesField,
+} from '@/model/gear-role/GearRoles';
 
 class BagTemplateStore {
   public constructor(
@@ -42,6 +49,7 @@ class BagTemplateStore {
         gears: Array.isArray(data.gears) ? data.gears : [],
         createdAt: String(data.createdAt ?? ''),
         editDate: String(data.editDate ?? ''),
+        gearRoles: parseGearRoles(data.gearRoles),
       });
     });
 
@@ -59,11 +67,15 @@ class BagTemplateStore {
     }
 
     const bagData = bagSnapshot.data();
+    const gears: string[] = Array.isArray(bagData.gears) ? bagData.gears : [];
     const now = new Date().toISOString();
 
     const templateSnapshot = await addDoc(this.getCollection(), {
       name,
-      gears: Array.isArray(bagData.gears) ? bagData.gears : [],
+      gears,
+      ...toGearRolesField(
+        pickGearRoles(parseGearRoles(bagData.gearRoles), gears)
+      ),
       weight: Number(bagData.weight ?? 0),
       createdAt: now,
       editDate: now,
@@ -91,6 +103,7 @@ class BagTemplateStore {
       gears: Array.isArray(data.gears) ? data.gears : [],
       createdAt: String(data.createdAt ?? ''),
       editDate: String(data.editDate ?? ''),
+      gearRoles: parseGearRoles(data.gearRoles),
     });
   }
 
@@ -124,18 +137,31 @@ class BagTemplateStore {
     });
   }
 
-  public async updateGears(id: string, gears: Gear[]) {
+  // `toggledGears`는 방금 담거나 뺀 장비다. 남은 구분을 지워 다시 담으면 기본값으로 시작한다(BW-4).
+  public async updateGears(
+    id: string,
+    gears: Gear[],
+    toggledGears: Gear[] = []
+  ) {
     const now = new Date().toISOString();
     const weight = gears.reduce(
       (total, gear) => total + Number(gear.getWeight() || 0),
       0
     );
 
-    await updateDoc(doc(this.getCollection(), id), {
-      gears: gears.map(gear => gear.getId()),
+    await updateDoc(
+      doc(this.getCollection(), id),
+      'gears',
+      gears.map(gear => gear.getId()),
+      'weight',
       weight,
-      editDate: now,
-    });
+      'editDate',
+      now,
+      ...toggledGears.flatMap(gear => [
+        new FieldPath('gearRoles', gear.getId()),
+        deleteField(),
+      ])
+    );
   }
 
   public async createBag(
@@ -168,6 +194,9 @@ class BagTemplateStore {
       name,
       weight,
       gears: existingGearIDs,
+      ...toGearRolesField(
+        pickGearRoles(template.getGearRoles(), existingGearIDs)
+      ),
       editDate: now,
       createdAt: now,
       startDate: startDate.toISOString(),

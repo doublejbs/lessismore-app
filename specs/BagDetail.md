@@ -4,7 +4,7 @@
 | --- | --- |
 | 상태 | as-built (2026-07-15 여행지 통합 반영) |
 | ID 프리픽스 | `BD` |
-| 주요 코드 | `app/bag/[id]/`, `app/useless/[id]/`, `components/bag-detail/`, `components/bag-edit/`, `components/bag-useless/`, `model/bag-detail/`, `model/bag-edit/`, `model/bag-useless/`, `model/store/BagStore.ts` |
+| 주요 코드 | `app/bag/[id]/`, `app/useless/[id]/`, `components/bag-detail/`, `components/bag-edit/`, `components/bag-useless/`, `app/gear-role/[id].tsx`, `components/gear-role/`, `model/gear-role/`, `model/bag-detail/`, `model/bag-edit/`, `model/bag-useless/`, `model/store/BagStore.ts` |
 | 관련 스펙 | [Offline.md](Offline.md), [Group.md](Group.md), [DataModel.md](DataModel.md), [Bag.md](Bag.md), [BagTemplate.md](BagTemplate.md), [BagShare.md](BagShare.md), [BagDestination.md](BagDestination.md), [HealthActivity.md](HealthActivity.md), [GearEdit.md](GearEdit.md), [Packing.md](Packing.md), [Weather.md](Weather.md) |
 
 ## 1. 개요
@@ -20,6 +20,7 @@
 | `/bag/[id]/edit` | BagEditView | 창고 장비 담기/빼기 |
 | `/bag/[id]/memo` | BagMemoInputView | 메모 작성/삭제 |
 | `/useless/[id]` | BagUselessView | "실제로 사용한 장비" 체크 |
+| `/gear-role/[id]` | GearRoleView | 착용·소모품 나누기 ([BaseWeight.md](BaseWeight.md) BW-3) |
 | `/bag/[id]/packing` | BagPackingView | 패킹 모드 ([Packing.md](Packing.md)) |
 | `/bag/[id]/weather` | BagWeatherView | 여행지 정보·기간 날씨 ([BagDestination.md](BagDestination.md), [Weather.md](Weather.md)) |
 | `/bag/[id]/route` | BagRouteView | 코스(GPX) 지도·목록·고도 그래프 (BD-11) |
@@ -47,12 +48,12 @@
   - 날짜가 없는 여행(레거시 문서)은 기간 자리에 `날짜를 정해 주세요`를 보여주고 상황 라벨을 두지 않는다 — 날짜가 없는데 `dayjs(undefined)`가 오늘로 해석돼 `오늘 출발`로 보이면 안 된다(2026-12-16).
   - **이름·기간이 길어도 수정(연필) 아이콘이 잘리지 않는다.** 두 행은 각각 텍스트 + 연필 한 행이고, 텍스트가 폭을 양보해 연필이 항상 화면 안에 남는다. 텍스트는 **최대 2줄**까지 줄바꿈하고 넘치면 말줄임한다 — 그 이상 길어지면 헤더가 화면을 잡아먹으므로, 전체 이름은 수정 시트에서 확인·편집한다. 기간 행도 Dynamic Type 확대 시 2줄까지 늘어나 상황 라벨이 잘리지 않는다.
 - 이름·기간 행은 각각 탭하면 **`여행 정보 수정` 네이티브 formSheet**(`/bag-info-edit`, 공용 `BagFormContent` = 이름 입력 + 날짜 범위 달력 + 취소/저장 가로 버튼)를 연다 — 배낭 생성(`bag-new`)/복사(`bag-copy`) 시트와 동일한 UI 언어. 현재 이름·날짜가 프리필되며, 이름 공백은 저장 거부, 날짜는 달력이 역순을 방지한다. 배낭 상세의 model 인스턴스는 뷰 스코프라 정렬 시트와 같은 **모듈 핸드오프**(`BagInfoEditHandoff`)로 현재값·저장 콜백을 전달한다.
-- 기간 라벨 아래 **총 무게(kg)를 히어로 스탯**으로 표시한다(=`bag.weight`/1000). 그 아래 **무게 분해**(BD-3)를 항상 표시한다.
+- 기간 라벨 아래 **총 무게(kg)를 히어로 스탯**으로 표시한다(=`bag.weight`/1000, 읽을 수 없는 값이면 장비 합 — [BaseWeight.md](BaseWeight.md) BW-2). 그 아래 **무게 분해**(BD-3)를 항상 표시한다.
   - 라벨(`총 무게`)이 값 위에 오고 값은 콘덴스드 34pt다(2026-08-11 — 홈 지표·레퍼런스와 같은 문법). **손그림 라임 동그라미로 두르지 않는다**: 라임은 화면당 하나(하단 주 액션)이고, 큰 숫자는 장식 없이도 이미 앵커다.
 - 장비 목록은 카테고리별로 그룹핑, 비어 있지 않은 카테고리만 렌더. 섹션 헤더는 카테고리명만 표시(소계 없음).
 - **시각 문법은 [Home.md](Home.md) HM-8을 따른다**(2026-08-11 개정 as-built):
   - 지면 **순백**(지형 그래픽은 홈에만), 장비 섹션 머리는 공용 `AcgSectionHeaderView`로 `장비 N개`(19pt semibold, 형광펜 띠 없음).
-  - 장비 행은 **브랜드(메타 단, 뮤트, 이름 위 보조 줄) + 이름(두 줄까지) + 메타 한 줄 잉크(`무게 · 색상 · 사용률`) + 우측 셰브론**, 치수는 토큰 `AcgRow`, 행 사이 헤어라인. 종이 면·그림자를 두지 않는다 — 지면이 순백이 되면서 흰 면은 보이지 않고 그림자만 남았다.
+  - 장비 행은 **브랜드(메타 단, 뮤트, 이름 위 보조 줄) + 이름(두 줄까지) + 메타 한 줄 잉크(`무게 · 착용/소모품 · 색상 · 사용률` — 착용·소모품은 정한 장비에만 붙고 그 행만 두 줄까지, [BaseWeight.md](BaseWeight.md) BW-2) + 우측 셰브론**, 치수는 토큰 `AcgRow`, 행 사이 헤어라인. 종이 면·그림자를 두지 않는다 — 지면이 순백이 되면서 흰 면은 보이지 않고 그림자만 남았다.
     - **브랜드는 이름 위다**(2026-08-13 사용자 결정) — 탐색 셀(FD-2: 브랜드 → 제품명 → 무게)과 같은 순서. HM-8 목록 문법(브랜드를 메타 조각으로)의 화면별 예외로, 메타 줄에서는 브랜드를 뺀다.
   - **사용률은 배지가 아니라 메타 줄의 조각**이다. 면 없이 헤어라인으로만 가르는 목록에서 배지는 유일한 예외 면이 된다.
   - 카테고리 라벨은 **15pt `textMuted`** — 섹션 제목(19)보다 한 단 작다. 같은 크기면 목록 안에 섹션이 여럿 있는 것처럼 읽힌다.
@@ -110,8 +111,9 @@
 
 **수용 기준**
 
-- 총 무게 스탯 바로 아래에 **항상 표시되는** 스택 바 + 인라인 범례(`● 카테고리 {%}`)로 무게 분해를 보여준다. (접기/펼치기·별도 차트 화면 없음 — 요약 영역에 통합.)
-- `배낭/텐트/침낭/매트`는 `베이스`로 묶어 집계한다.
+- `[제안]` 총 무게 스탯 바로 아래에 `기본 무게 · 착용 · 소모품` 한 줄을 둔다. 표시 조건·누르기·계산은 [BaseWeight.md](BaseWeight.md) BW-2가 정본이다.
+- 그 아래에 **항상 표시되는** 스택 바 + 인라인 범례(`● 카테고리 {%}`)로 무게 분해를 보여준다. (접기/펼치기·별도 차트 화면 없음 — 요약 영역에 통합.)
+- `배낭/텐트/침낭/매트`는 `핵심 장비`(en `Big 3` / ja `主要装備`)로 묶어 집계한다. `[이력]` 2026-12-29 전에는 `베이스`였다 — 기본 무게(BW-2)와 다른 값인데 영어로는 둘 다 `Base`가 돼 이름만 바꿨다.
 - 항목은 무게 비중 내림차순 정렬, 8색 팔레트를 순환 사용한다(데이터 시각화 색 — DesignTokens 예외).
 
 ### BD-4 장비 편집 (담기/빼기)
@@ -121,7 +123,7 @@
 - 편집 화면은 창고 전체 장비를 필터/정렬/검색과 함께 보여준다. **검색 인풋**(이름/브랜드 클라이언트 필터, 결과 없으면 `'{query}' 검색 결과가 없어요` + 보조 알약 `직접 추가` → `/custom/bag-gear/{bagId}?name={query}` — 저장 시 창고 + 이 배낭에 담김, [Search.md](Search.md) SR-11 `[제안]`. 하단 `완료`가 주 액션이라 보조 알약)을 `내 장비` 타이틀 아래·필터 칩 위에 둔다([Warehouse.md](Warehouse.md) WH-8과 동일). 정렬은 하단 바텀시트(WH-3) — 옵션 구성·저장 방식·**`가벼운순`에서 무게 미입력(0g)을 뒤로 보내는 규칙**이 창고와 같다. 단 **정렬 선택값은 창고와 공유되지 않는다**(`selectedOrderType_` 저장 키가 창고는 `warehouse`, 배낭 편집은 `bag`).
 - 담기/빼기 선택은 **원형 체크 배지**로 표시한다(담김=검정 원+체크가 팝 애니메이션, 안 담김=빈 원). 패킹(PK)·사용여부(BD-5)와 같은 체크 인터랙션 계열. 단 편집은 창고 전체를 훑는 맥락이라 행 dim은 쓰지 않는다.
 - 장비 토글 시 헤더의 총 무게가 실시간 갱신된다(선택 장비 `weight` 합 / 1000).
-- **토글할 때마다 즉시** 트랜잭션 `BagStore.save`가 실행된다(이탈 시 일괄 저장 아님): `bag.gears`/`bag.weight` 갱신 + 추가 장비의 `bags`에 ID 추가 + 제거 장비의 `bags`/`used`/`useless`에서 ID 제거.
+- **토글할 때마다 즉시** 트랜잭션 `BagStore.save`가 실행된다(이탈 시 일괄 저장 아님): `bag.gears`/`bag.weight` 갱신 + 추가 장비의 `bags`에 ID 추가 + 제거 장비의 `bags`/`used`/`useless`에서 ID 제거. 제거 장비의 `gearRoles` 값도 있으면 지우고, 새로 담을 때 남은 옛 값도 지운다([BaseWeight.md](BaseWeight.md) BW-4).
 - `bag.weight`는 담긴 전체 장비의 `parseInt(weight)` 합으로 다시 계산해 저장한다.
 - "장비 추가" 버튼(헤더 우측 아이콘) → **장비 추가 선택 시트(`gear-add-options`, 배낭 컨텍스트 `bagId` 전달)** 를 연다([GearEdit.md](GearEdit.md) GE-8). 두 갈래: `검색으로 추가`(카탈로그 검색 → **이 배낭에 바로 담기**, GE-8) / `직접 입력`(`/custom/bag-gear/{bagId}` 수동 폼, 저장 시 이 배낭에 추가).
 - 하단에 고정 `완료` 버튼을 표시한다. 누르면 배낭 상세로 돌아간다. (변경사항은 토글마다 이미 저장돼 있으므로 추가 저장은 없다 — 버튼은 편집 종료 신호.)

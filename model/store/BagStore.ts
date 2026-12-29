@@ -10,6 +10,8 @@ import {
   doc,
   DocumentData,
   DocumentReference,
+  FieldPath,
+  FieldValue,
   getDoc,
   getDocs,
   deleteDoc,
@@ -34,12 +36,44 @@ import app from '../app/App';
 import { BagLocation } from '../bag-destination/BagLocation';
 import { BagActivitySummary } from '../bag/BagActivitySummary';
 import { WeatherSnapshot } from '../weather/WeatherTypes';
+import GearRole from '../gear-role/GearRole';
+import {
+  GearRoleChange,
+  GearRoleMap,
+  getStoredGearRoleIds,
+  parseGearRoles,
+  pickGearRoles,
+  toGearRolesField,
+  toStoredGearRoles,
+} from '../gear-role/GearRoles';
 
 // Firestore `in` 쿼리 값 상한(30개). 초과분은 청크로 나눠 조회한다(DM-25).
 const IN_QUERY_CHUNK_SIZE = 30;
 
 // 여행 생성 배치 하나에 담는 장비 수 — 여행·사용자 문서 쓰기 2건을 더해도 Firestore 배치 한도(500) 안이다.
 const CREATE_GEAR_CHUNK_SIZE = 450;
+
+// `gearRoles` 안의 장비 키만 고치는 `update` 인자. 장비 ID에 점이 있어도 경로가 갈라지지 않게
+// 문자열이 아니라 FieldPath로 가리킨다.
+const toGearRoleUpdates = (
+  changes: readonly GearRoleChange[]
+): (FieldPath | FieldValue | GearRole)[] => {
+  return changes.flatMap(({ gearId, role }) => [
+    new FieldPath('gearRoles', gearId),
+    role ?? deleteField(),
+  ]);
+};
+
+// 저장된 값이 있는 장비만 지운다. 주인 없는 옛 여행은 `weight`·`gears`만 고칠 수 있어, 없는 키까지
+// 지우려 하면 저장 전체가 거부된다(BW-4).
+const toClearGearRoleUpdates = (gearRoles: unknown, gearIds: string[]) => {
+  return toGearRoleUpdates(
+    getStoredGearRoleIds(gearRoles, gearIds).map(gearId => ({
+      gearId,
+      role: null,
+    }))
+  );
+};
 
 class BagStore {
   public constructor(private readonly firebase: Firebase) {}
@@ -200,6 +234,7 @@ class BagStore {
       weather,
       activity,
       tripExchangeExcluded,
+      gearRoles,
     } = (await getDoc(doc(this.getStore(), 'bag', id))).data() as {
       name: string;
       weight: string;
@@ -213,6 +248,7 @@ class BagStore {
       weather?: WeatherSnapshot;
       activity?: BagActivitySummary;
       tripExchangeExcluded?: boolean;
+      gearRoles?: unknown;
     };
 
     if (gears.length === 0) {
@@ -229,6 +265,7 @@ class BagStore {
         weather: weather ?? null,
         activity: activity ?? null,
         tripExchangeExcluded: tripExchangeExcluded === true,
+        gearRoles: parseGearRoles(gearRoles),
       };
     } else {
       const warehouseGears = await this.getBagGears(
@@ -249,6 +286,7 @@ class BagStore {
         weather: weather ?? null,
         activity: activity ?? null,
         tripExchangeExcluded: tripExchangeExcluded === true,
+        gearRoles: parseGearRoles(gearRoles),
         gears: this.toOwnedGears(warehouseGears),
       };
     }
@@ -562,6 +600,10 @@ class BagStore {
       name,
       weight,
       gears,
+      // 장비 구분도 옮긴다(BW-4).
+      ...toGearRolesField(
+        pickGearRoles(parseGearRoles(sourceData.gearRoles), gears)
+      ),
       editDate: new Date().toISOString(),
       // 복사도 새로 만든 배낭이므로 생성 시각을 남긴다(BAG-6).
       createdAt: new Date().toISOString(),
@@ -606,12 +648,14 @@ class BagStore {
    *   여행을 만들지 않고 실패로 던진다(빈 여행을 남기지 않는다).
    * - 배낭 문서·장비 `bags`·사용자 `bags`를 한 배치로 쓴다(BD-8 복사와 같은 쓰기 범위).
    * - 만든 뒤 새 여행 만들기(`add`)·복사(`copy`)와 같이 출발 알림을 예약한다.
+   * - `gearRoles`는 LighterPack 불러오기(BW-5)만 넘긴다. 남의 여행 담기는 기본값으로 시작한다(BW-4).
    */
   public async createFromGears(
     name: string,
     gearIDs: string[],
     startDate: Dayjs,
-    endDate: Dayjs
+    endDate: Dayjs,
+    gearRoles: GearRoleMap = new Map()
   ) {
     const userId = this.getUserID();
     const uniqueGearIDs = Array.from(new Set(gearIDs));
@@ -628,6 +672,7 @@ class BagStore {
               id: uniqueGearIDs[index],
               ref: gearRefs[index],
               weight: parseGearWeight(snapshot.data().weight),
+              category: String(snapshot.data().category ?? ''),
             },
           ]
         : []
@@ -651,6 +696,7 @@ class BagStore {
       name,
       weight: existing.reduce((sum, gear) => sum + gear.weight, 0),
       gears: existing.map(gear => gear.id),
+      ...toGearRolesField(toStoredGearRoles(gearRoles, existing)),
       editDate: now,
       // 생성 시각(BAG-6 `최근 추가순`).
       createdAt: now,
@@ -717,6 +763,31 @@ class BagStore {
     });
   }
 
+  /**
+   * 바뀐 장비의 구분만 저장한다(BW-3). 다른 기기에서 바꾼 다른 장비는 덮어쓰지 않고, 그새 여행에서
+   * 빠진 장비는 건너뛴다. `updateDoc`은 연결이 없으면 끝나지 않으므로 바로 실패하는 트랜잭션으로 쓴다.
+   */
+  public async updateGearRoles(id: string, changes: readonly GearRoleChange[]) {
+    const bagRef = doc(this.getStore(), 'bag', id);
+
+    await runTransaction(this.getStore(), async transaction => {
+      const bagSnap = await transaction.get(bagRef);
+
+      if (!bagSnap.exists()) {
+        throw new Error('Bag document does not exist!');
+      }
+
+      const gearIDs = new Set<string>(bagSnap.data().gears ?? []);
+      const [field, value, ...rest] = toGearRoleUpdates(
+        changes.filter(({ gearId }) => gearIDs.has(gearId))
+      );
+
+      if (field instanceof FieldPath) {
+        transaction.update(bagRef, field, value, ...rest);
+      }
+    });
+  }
+
   public async save(
     id: string,
     toAddGears: Gear[],
@@ -767,13 +838,24 @@ class BagStore {
 
         // 3. 모든 쓰기 작업 수행
         // Update bag document
-        transaction.update(bagRef, {
-          gears: Array.from(gearsSet),
-          weight: allGears.reduce(
+        transaction.update(
+          bagRef,
+          'gears',
+          Array.from(gearsSet),
+          'weight',
+          allGears.reduce(
             (acc, gear) => acc + parseInt(gear.getWeight() || '0'),
             0
           ),
-        });
+          // 뺀 장비의 구분을 지운다. 새로 담는 장비에 남은 옛 값(창고에서 지웠다 다시 담은 장비)도 지워
+          // 기본값으로 시작하게 한다(BW-4).
+          ...toClearGearRoleUpdates(bagSnap.data().gearRoles, [
+            ...toRemoveGears.map(gear => gear.getId()),
+            ...toAddGears
+              .map(gear => gear.getId())
+              .filter(gearId => !gears.includes(gearId)),
+          ])
+        );
 
         // Update toAddGears documents
         addGearSnaps.forEach((gearSnap, index) => {
@@ -883,13 +965,19 @@ class BagStore {
           throw new Error('Gear document does not exist!');
         }
 
-        const currentWeight = bagSnap.data()?.weight || 0;
+        const { weight: currentWeight, gears, gearRoles } = bagSnap.data();
         const gearWeight = parseInt(gear.getWeight() || '0');
+        const isIncluded = (gears ?? []).includes(gear.getId());
 
-        transaction.update(bagRef, {
-          gears: arrayUnion(gear.getId()),
-          weight: currentWeight + gearWeight,
-        });
+        transaction.update(
+          bagRef,
+          'gears',
+          arrayUnion(gear.getId()),
+          'weight',
+          (currentWeight || 0) + gearWeight,
+          // `save`와 같이 새로 담는 장비에 남은 옛 구분을 지운다(BW-4).
+          ...toClearGearRoleUpdates(gearRoles, isIncluded ? [] : [gear.getId()])
+        );
 
         transaction.update(gearRef, {
           bags: arrayUnion(bagId),

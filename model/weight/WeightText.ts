@@ -33,6 +33,14 @@ export const formatTotalWeight = (
     : `${kilograms}kg`;
 };
 
+/** 소수 둘째 자리까지 반올림한 합계 → `5.1kg`. 여행 상세의 총 무게와 같은 자릿수다. */
+export const formatRoundedTotalWeight = (grams: number): string => {
+  return formatTotalWeight(
+    grams,
+    Math.round((grams / GRAMS_PER_KILOGRAM) * 100) / 100
+  );
+};
+
 /** 1kg 미만이면 `g`로 적는 합계 → `6.61kg` / `450g`. */
 export const formatCompactTotalWeight = (grams: number): string => {
   if (isImperialWeight()) {

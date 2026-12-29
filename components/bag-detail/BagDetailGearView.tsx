@@ -19,6 +19,7 @@ import GearThumbnailView, {
   GEAR_THUMBNAIL_SIZE,
 } from '@/components/gear/GearThumbnailView';
 import { Acg, AcgRow, AcgType } from '@/constants/DesignTokens';
+import { getGearRoleLabel } from '@/model/gear-role/GearRoleLabel';
 import { formatGearWeight } from '@/model/weight/WeightText';
 
 // 삭제 스와이프 액션 배경 — 파괴적 액션 시맨틱 색(DesignTokens 예외, CLAUDE.md 참고).
@@ -87,6 +88,8 @@ const BagDetailGearView: FC<Props> = ({ gear, bagDetail, divided = false }) => {
 
   const readOnly = bagDetail.isReadOnly();
   const weight = formatGearWeight(gear.getWeight());
+  // 착용·소모품이면 메타의 무게 바로 뒤에 붙인다(BW-2).
+  const roleLabel = getGearRoleLabel(bagDetail.getGearRole(gear));
 
   const handlePressGear = () => {
     // 장비 상세는 서버에서 읽는다 — 오프라인이면 열지 않고 알린다(OF-5).
@@ -131,11 +134,14 @@ const BagDetailGearView: FC<Props> = ({ gear, bagDetail, divided = false }) => {
           onPress={handlePressGear}
           activeOpacity={0.7}
           accessibilityRole='button'
-          accessibilityLabel={
-            isUseless
-              ? `${gear.getDisplayName()}, ${weight}, ${app.getL10n().t('bagDetail.gearUnused')}`
-              : `${gear.getDisplayName()}, ${weight}`
-          }
+          accessibilityLabel={[
+            gear.getDisplayName(),
+            weight,
+            roleLabel,
+            isUseless ? app.getL10n().t('bagDetail.gearUnused') : '',
+          ]
+            .filter(Boolean)
+            .join(', ')}
         >
           {/* BD-5: 썸네일도 행 본문이라 useless일 때 함께 50% 투명해진다(로고 마크는 자체 투명도). */}
           <GearThumbnailView
@@ -161,17 +167,22 @@ const BagDetailGearView: FC<Props> = ({ gear, bagDetail, divided = false }) => {
             </PretendardText>
 
             {/*
-              레퍼런스 목록 문법 — 값을 한 줄에 `·`로 묶는다: 무게 · 색상 · 사용률.
+              레퍼런스 목록 문법 — 값을 한 줄에 `·`로 묶는다: 무게 · 착용/소모품 · 색상 · 사용률.
               무게가 맨 앞이라 행마다 같은 자리에서 비교되고, 숫자만 중첩 Text로 콘덴스드다.
               값이 없는 조각은 붙이지 않는다(빈 텍스트를 두면 `·`만 남는다).
               사용률도 배지 면을 걷고 이 줄의 조각으로 넣는다 — 면 없이 헤어라인으로만 가르는
               목록에서 배지는 유일한 예외 면이 된다.
+              큰 글자에서 구분 이름이 잘리지 않게 그 조각이 있을 때만 두 줄까지 쓴다.
             */}
-            <PretendardText style={styles.meta} numberOfLines={1}>
+            <PretendardText
+              style={styles.meta}
+              numberOfLines={roleLabel ? 2 : 1}
+            >
               <AcgDisplayText style={styles.metaNumber}>
                 {weight}
               </AcgDisplayText>
               {[
+                roleLabel,
                 gear.getDisplayColor(),
                 gear.hasUsedRate()
                   ? app.getL10n().t('bagDetail.usageRate', { rate: gear.getUsedRate() })

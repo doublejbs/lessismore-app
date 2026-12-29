@@ -5,6 +5,7 @@ import BagDetail from '@/model/bag-detail/BagDetail';
 import GearFilter from '@/model/gear/GearFilter';
 import PretendardText from '@/components/PretendardText';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
+import BagDetailRoleWeightView from './BagDetailRoleWeightView';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 import {
@@ -78,6 +79,7 @@ const BagDetailSummaryView: FC<Props> = ({ bagDetail }) => {
       <View style={styles.weightBlock}>
         <PretendardText style={styles.label}>{app.getL10n().t('bagDetail.totalWeight')}</PretendardText>
         <AcgDisplayText style={styles.value}>{total}</AcgDisplayText>
+        <BagDetailRoleWeightView bagDetail={bagDetail} />
       </View>
 
       {breakdown.length > 0 && (

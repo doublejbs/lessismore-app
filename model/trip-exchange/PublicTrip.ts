@@ -17,7 +17,7 @@ export interface PublicTripCategoryShare {
   readonly percentage: number;
 }
 
-// 배낭 상세 요약과 같은 베이스 묶음(배낭·텐트·침낭·매트).
+// 배낭 상세 요약과 같은 `핵심 장비` 묶음(배낭·텐트·침낭·매트).
 export const PUBLIC_TRIP_BASE_KEY = '__base__';
 const BASE_CATEGORIES: string[] = [
   GearFilter.Backpack,

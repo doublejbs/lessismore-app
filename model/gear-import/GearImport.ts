@@ -1,6 +1,7 @@
 import { makeAutoObservable, observable } from 'mobx';
 import Gear from '@/model/gear/Gear';
 import { parseGearWeight } from '@/model/gear/GearWeight';
+import { GearRoleMap } from '@/model/gear-role/GearRoles';
 import { GearData } from '@/model/store/GearStore';
 import { CatalogCandidate, toLinkedGear } from './CatalogCandidate';
 import { CatalogMatch } from './CatalogGearMatcher';
@@ -9,6 +10,7 @@ import GearImportDispatcher from './GearImportDispatcher';
 import { GearImportItem } from './GearImportItem';
 import GearImportLoadError from './GearImportLoadError';
 import GearImportLoadResult from './GearImportLoadResult';
+import { getImportedGearRoles } from './GearImportRoles';
 import GearImportSaveError from './GearImportSaveError';
 import GearImportStep from './GearImportStep';
 import { matchLinkedWarehouseGears } from './LinkedWarehouseGearMatcher';
@@ -117,6 +119,8 @@ class GearImport {
   private pendingTrip: Promise<string> | null = null;
   // `pendingTrip`에 담은 장비 id.
   private savedGearIds: string[] = [];
+  // `savedGearIds`와 함께 정해지는 장비별 착용·소모품 구분(BW-5).
+  private savedGearRoles: GearRoleMap = new Map();
 
   private constructor(private readonly dispatcher: GearImportDispatcher) {
     makeAutoObservable<
@@ -133,6 +137,7 @@ class GearImport {
       | 'pendingRegister'
       | 'pendingTrip'
       | 'savedGearIds'
+      | 'savedGearRoles'
     >(this, {
       dispatcher: false,
       loadId: false,
@@ -146,6 +151,7 @@ class GearImport {
       pendingRegister: observable.ref,
       pendingTrip: observable.ref,
       savedGearIds: false,
+      savedGearRoles: false,
     });
   }
 
@@ -594,6 +600,7 @@ class GearImport {
 
     this.applySavedGears(gearIds);
     this.savedGearIds = selected.flatMap(item => gearIds.get(item.key) ?? []);
+    this.savedGearRoles = getImportedGearRoles(selected, gearIds);
 
     return this.savedGearIds;
   }
@@ -685,7 +692,8 @@ class GearImport {
       this.pendingTrip ??
       this.dispatcher.createTrip(
         this.tripName.trim() || DEFAULT_TRIP_NAME,
-        gearIds
+        gearIds,
+        this.savedGearRoles
       );
 
     try {

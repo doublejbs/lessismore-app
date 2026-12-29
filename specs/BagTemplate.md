@@ -44,7 +44,7 @@ app/(tabs)/bag.tsx → BagView
 - **배낭 상세 헤더 `⋯` 메뉴에도 같은 항목을 둔다**(2026-08-13 사용자 확정 — [BagDetail.md](BagDetail.md) BD-1 헤더 개편). 문구·동작은 이 요구사항(BT-1)과 동일하다. 라벨은 두 진입점 모두 `템플릿으로 저장`으로 통일한다 — 배낭 추가 시트의 `템플릿으로 만들기`(템플릿→배낭, BAG-2)와 방향이 반대라 구분한다.
 - 항목 선택 시 시트를 닫고 **이름 입력 시트**를 띄운다(시트 위에 시트를 겹쳐 쌓지 않는다 — BAG-3이 삭제 다이얼로그를 띄울 때와 같은 규칙).
   - 이름 프리필: `{배낭 이름}`. 빈 문자열은 거부한다(기존 생성/복사 폼과 같은 알럿 규칙).
-- 확인 시 템플릿 문서를 저장한다([DataModel.md](DataModel.md) DM-26): `name`(입력값), `gears`(배낭의 `gears` 그대로), `weight`(배낭 `weight` 그대로 — 합계 캐시), `createdAt`/`editDate`(저장 시점 ISO).
+- 확인 시 템플릿 문서를 저장한다([DataModel.md](DataModel.md) DM-26): `name`(입력값), `gears`(배낭의 `gears` 그대로), `weight`(배낭 `weight` 그대로 — 합계 캐시), `gearRoles`(착용·소모품 구분, 있을 때만 — [BaseWeight.md](BaseWeight.md) BW-4 `[제안]`), `createdAt`/`editDate`(저장 시점 ISO).
 - **날짜·메모·패킹·여행지(`location`)·날씨(`weather`)는 저장하지 않는다** — 전부 여행 1회에 종속된 값이다(BAG-4 복사가 `memo`/`packedGears`를 복사하지 않는 것과 같은 원칙).
 - **장비 문서의 `bags` 배열은 건드리지 않는다** — 템플릿은 배낭이 아니므로 `gear.bags[]` ↔ `bag.gears[]` 양방향 참조 불변식([DataModel.md](DataModel.md) DM-11) 대상 밖이다. 장비 상세 "배낭 기록"에도 나타나지 않는다.
 - 완료 토스트: `템플릿으로 저장됐습니다`.
@@ -95,7 +95,7 @@ app/(tabs)/bag.tsx → BagView
   - 확정 처리 중에는 확인 버튼을 비활성화한다(연타로 인한 중복 생성 방지 — BAG-4와 동일).
   - 생성 실패 시 알럿으로 알린다(`오류` + `여행 생성 중 문제가 발생했습니다. 다시 시도해주세요.`) — BT-1 저장 실패와 동일 문법.
 - 확정 시 새 `bag` 문서를 생성한다(BAG-4 복사와 같은 `writeBatch` 계약 — [DataModel.md](DataModel.md) DM-11 참조):
-  - `name`/`startDate`/`endDate`: 폼 입력값. `gears`/`weight`: 아래 stale 제외 후 값.
+  - `name`/`startDate`/`endDate`: 폼 입력값. `gears`/`weight`: 아래 stale 제외 후 값. `gearRoles`: 실제로 담기는 장비의 값만(BW-4 `[제안]`).
   - `shared: false`, `editDate`/`createdAt`: 생성 시점, `userId`: 현재 uid. `memo`/`packedGears` 등은 만들지 않는다.
   - 새 배낭 ID를 담긴 각 장비의 `bags`에 추가 + `users/{uid}.bags`에 `arrayUnion`.
 - **창고에서 삭제된 장비는 제외한다**: 템플릿의 `gears` 중 현재 `users/{uid}/gears`에 존재하는 장비만 담고, `weight`는 남은 장비의 합으로 재계산한다. 템플릿은 장비 삭제 정리 경로 밖이라 stale ID가 남을 수 있다([DataModel.md](DataModel.md) DM-26) — 존재하지 않는 gear 문서에 배치 update를 걸면 배치 전체가 실패한다.
@@ -117,7 +117,7 @@ app/(tabs)/bag.tsx → BagView
   - stale ID가 있으면 **캐시된 총 무게(`weight`)와 목록에 보이는 장비 합이 다를 수 있다** — 정리는 장비 편집 확정(아래) 또는 BT-3 생성 시점의 재계산이 맡고, 상세 표시는 캐시 값을 그대로 쓴다(추가 보정 없음).
 - **하단 고정 액션 바**: 배낭 상세 하단 바(BD-9 `BagDetailBottomBar`)와 같은 문법 — **보조(연회색 알약) = `장비 편집`, 주(라임 알약) = `여행 만들기`**(2026-08-13 사용자 확정). 이 화면의 주 목적은 템플릿에서 배낭을 만드는 것이고, 라임은 화면당 하나다.
 - **`장비 편집`(보조)** → 배낭 상세의 장비 편집 화면(BD-4)을 재사용한다(창고 전체 + 필터/정렬/검색 + 원형 체크, 헤더 총 무게 실시간 갱신, 하단 `완료`).
-  - 단 **저장 계약이 배낭과 다르다**: 갱신 대상은 템플릿 문서 하나뿐이다 — `gears`(담긴 장비 ID), `weight`(담긴 장비 `weight` 합 재계산), `editDate`(수정 시점)를 갱신한다([DataModel.md](DataModel.md) DM-26).
+  - 단 **저장 계약이 배낭과 다르다**: 갱신 대상은 템플릿 문서 하나뿐이다 — `gears`(담긴 장비 ID), `weight`(담긴 장비 `weight` 합 재계산), `editDate`(수정 시점)를 갱신하고, 담거나 뺀 장비의 `gearRoles` 값을 지운다([DataModel.md](DataModel.md) DM-26).
   - **장비 문서의 `bags` 배열은 건드리지 않는다** — 템플릿은 배낭이 아니므로 DM-11 양방향 불변식 대상 밖이다(BT-1 저장과 같은 원칙). BD-4가 쓰는 `BagStore.save` 트랜잭션(장비 `bags`/`used`/`useless` 동시 갱신)을 그대로 쓰면 안 된다.
   - 저장 시점은 BD-4의 현행(토글마다 즉시)을 따른다 — 문서가 1개라 트랜잭션은 필요 없다.
 - **`여행 만들기`(주)** → BT-3 생성 폼. 확정·데이터·이동은 BT-3이 정본이다.

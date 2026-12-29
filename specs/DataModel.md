@@ -218,6 +218,7 @@
 | `name` | string | 배낭 이름 |
 | `weight` | number | 총 무게(g). 담긴 장비 weight 합 (BD-스펙 참조) |
 | `gears` | string[] | 담긴 장비 ID 배열 (`users/{uid}/gears` 참조) |
+| `gearRoles` | map | 장비별 구분 `{ [gearId]: 'carried' \| 'worn' \| 'consumable' }` ([BaseWeight.md](BaseWeight.md) BW-1). 옵셔널. 기본값(그룹 카테고리 `food`는 `consumable`, 그 외 `carried`)과 같은 값은 저장하지 않는다. 모르는 값과 `gears`에 없는 ID는 무시한다. 복사할 때 함께 옮긴다 `[제안]` |
 | `startDate` | string | ISO 8601 문자열. 생성·복사가 항상 `toISOString()`으로 쓰지만, **레거시 문서에는 없을 수 있다** — 배낭 목록의 **날짜 정렬**에서 방향과 무관하게 뒤로 보낸다([Bag.md](Bag.md) BAG-6, DM-25) |
 | `endDate` | string | ISO 8601 문자열 |
 | `editDate` | string | ISO 8601 문자열, 수정 시 갱신 |
@@ -588,13 +589,14 @@
 | `name` | string | 템플릿 이름 |
 | `gears` | string[] | 장비 ID 배열 (`users/{uid}/gears` 참조 — 카탈로그 `/gear` 아님) |
 | `weight` | number | 저장 시점 합계 무게(g) 캐시 |
+| `gearRoles` | map | 장비별 구분. DM-5 `gearRoles`와 같은 모양이고 여행에서 그대로 옮긴다. 옵셔널 ([BaseWeight.md](BaseWeight.md) BW-4) `[제안]` |
 | `createdAt` | string | 생성 시각 ISO 8601 |
 | `editDate` | string | 마지막 수정 시각 ISO 8601 |
 
 - **템플릿은 `gear.bags[]` ↔ `bag.gears[]` 양방향 불변식(DM-11) 대상이 아니다.** 템플릿 저장·수정·삭제와 장비 삭제 어느 쪽도 상대를 갱신하지 않는다 — 장비 삭제 후 템플릿에 남는 stale ID는 템플릿에서 배낭을 만드는 시점([BagTemplate.md](BagTemplate.md) BT-3)에 걸러진다(존재하는 장비만 담고 `weight` 재계산).
 - **수정 경로는 템플릿 상세(BT-4)의 두 가지뿐이며, 어느 쪽이든 템플릿 문서 하나만 갱신한다**:
   - **이름 수정**: `name` + `editDate`(수정 시점 ISO).
-  - **장비 편집 확정**: `gears`(담긴 장비 ID) + `weight`(담긴 장비 `weight` 합으로 재계산 — 캐시 갱신) + `editDate`. 장비 문서의 `bags`는 건드리지 않는다(위 불변식 항목). 문서가 1개라 트랜잭션·배치가 필요 없다.
+  - **장비 편집 확정**: `gears`(담긴 장비 ID) + `weight`(담긴 장비 `weight` 합으로 재계산 — 캐시 갱신) + `editDate`. 담거나 뺀 장비의 `gearRoles` 값은 지운다. 장비 문서의 `bags`는 건드리지 않는다(위 불변식 항목). 문서가 1개라 트랜잭션·배치가 필요 없다.
 - **BT-3 생성은 템플릿의 `gears`를 중복 제거(Set)한 뒤 사용한다** — 배열에 같은 ID가 중복으로 남아 있어도 새 배낭의 `gears`에 한 번만 담기고, 같은 장비 문서에 배치 update가 중복으로 걸리거나 `weight`가 이중 합산되지 않는다(방어 처리 — BT-1 저장은 배낭의 `gears`를 그대로 복사하므로 원본에 중복이 있으면 템플릿에도 남는다).
 - `weight`는 저장·수정 시점 캐시라 이후 장비 무게 수정을 따라가지 않는다 — BT-3 생성 시 재계산되므로 목록·상세 표시용으로만 쓴다. BT-4 장비 편집 확정 시에도 재계산돼 캐시가 갱신된다.
 - **보안 규칙 확인 필요**: 규칙 파일이 이 레포에 없어(콘솔 관리) `users/{uid}/bagTemplates` 읽기/쓰기 허용 여부를 구현 전에 확인해야 한다 — [BagTemplate.md](BagTemplate.md) §8 미해결 질문.
