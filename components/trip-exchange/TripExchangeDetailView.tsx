@@ -10,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { observer } from 'mobx-react-lite';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Layout from '@/components/Layout';
 import PretendardText from '@/components/PretendardText';
 import FloatingPillButton from '@/components/FloatingPillButton';
@@ -46,12 +47,10 @@ interface Props {
   detail: TripExchangeDetail;
 }
 
-// 하단 고정 질문 입력부(TX-13) 높이 — 입력 줄 + 위(8)·아래(8+8) 여백. 세이프에어리어는 Layout이 이미 뺐다.
+// 하단 고정 질문 입력부(TX-13)의 한 줄 높이(그려지기 전 어림값) — 입력 줄 + 위(8)·아래(8+8) 여백. 세이프에어리어는 Layout이 이미 뺐다.
 const COMPOSER_INPUT_HEIGHT = 44;
 const COMPOSER_VERTICAL_PADDING = 8 * 3;
 const COMPOSER_HEIGHT = COMPOSER_INPUT_HEIGHT + COMPOSER_VERTICAL_PADDING;
-// 답글 대상 배너가 붙으면 입력부가 이만큼 커진다(커뮤니티 상세와 같은 값).
-const COMPOSER_REPLY_BANNER_HEIGHT = 50;
 // 스크롤 끝이 입력부에 가리지 않게 더 비우는 여유.
 const CONTENT_BOTTOM_EXTRA = 24;
 // 토스트를 입력부 위로 띄우는 간격.
@@ -73,14 +72,18 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
   const isUnavailable = detail.isUnavailable();
   const comments = detail.getComments();
   const { keyboardHeight } = useKeyboard();
-  const composerHeight =
-    COMPOSER_HEIGHT + (comments.getReplyTarget() ? COMPOSER_REPLY_BANNER_HEIGHT : 0);
+  const insets = useSafeAreaInsets();
+  // 여러 줄·답글 배너로 커지는 입력부의 실제 높이(CM-7).
+  const [composerHeight, setComposerHeight] = useState(COMPOSER_HEIGHT);
   // 사본이 있을 때만 입력부를 둔다 — 로딩·오류·`더 이상 공유되지 않는 여행`에서는 없다.
   const canShowComposer =
     detail.isInitialized() && !detail.isLoadFailed() && !isUnavailable && !!trip;
   // 토스트(작성 실패 등)는 입력부 위로, 키보드가 열리면 키보드 + 입력부 위로 띄운다.
+  // 토스트는 화면 바닥 기준인데 입력부는 Layout의 하단 인셋 위에 있어 그만큼 더한다. iOS의 키보드 높이에는
+  // 인셋이 이미 들어 있어 키보드가 열렸을 때만 뺀다(Android 키보드 높이는 시스템 바를 뺀 값이다).
+  const toastBottomInset = IS_IOS && keyboardHeight > 0 ? 0 : insets.bottom;
   const toastBottom = canShowComposer
-    ? keyboardHeight + composerHeight + TOAST_GAP
+    ? keyboardHeight + toastBottomInset + composerHeight + TOAST_GAP
     : undefined;
 
   // 장비 행은 장비 상세로 간다(TX-5). 커스텀 장비 행은 누를 수 없어 여기 오지 않는다.
@@ -254,13 +257,14 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
         contentContainerStyle={[
           styles.content,
           {
+            // iOS는 키보드가 떠도 목록이 줄지 않으므로 그만큼 더 비워 댓글 끝까지 올려 볼 수 있게 한다.
+            // `automaticallyAdjustKeyboardInsets`는 쓰지 않는다 — 입력에 `완료` 바가 붙으면 RN이 목록을
+            // 키보드 높이만큼 함께 밀어 올리고, 닫을 때 헤더 인셋을 빼먹은 자리로 되돌린다.
             paddingBottom:
-              COMPOSER_HEIGHT + COMPOSER_REPLY_BANNER_HEIGHT + CONTENT_BOTTOM_EXTRA,
+              composerHeight + CONTENT_BOTTOM_EXTRA + (IS_IOS ? keyboardHeight : 0),
           },
         ]}
         contentInsetAdjustmentBehavior='automatic'
-        // iOS: 키보드가 올라오면 그만큼 스크롤 인셋을 늘려 댓글 끝까지 올려 볼 수 있게 한다.
-        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps='handled'
         showsVerticalScrollIndicator={false}
       >
@@ -325,6 +329,7 @@ const TripExchangeDetailView: FC<Props> = ({ detail }) => {
           <CommunityDetailCommentComposerView
             detail={comments}
             bottomInset={0}
+            onHeightChange={setComposerHeight}
             placeholder={l10n.t('tripExchange.comment.placeholder')}
             focusToken={comments.getFocusToken()}
           />

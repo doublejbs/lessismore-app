@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PretendardText from '@/components/PretendardText';
 import { AcgType, Color, Radius } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
+import SearchTabEntry from '@/model/search/SearchTabEntry';
 
 // GE-8: 장비 추가 진입 시트 — 배낭 추가 시트(BAG-2, bag-add-options)와 동일한 네이티브 formSheet.
 // 검색으로 추가 / 직접 입력 두 갈래에, 창고 컨텍스트에서는 LighterPack 가져오기(GE-10)를 더한다. 배낭 편집에서 진입하면 bagId를 넘겨 해당 배낭 컨텍스트로 이어간다.
@@ -17,7 +18,12 @@ const GearAddOptionsScreen = () => {
   const select = (type: 'search' | 'custom') => {
     if (type === 'search') {
       // 창고는 탐색 탭으로(둘러보기+검색 그대로), 배낭은 검색 모달로 그 배낭에 바로 담기.
-      router.replace(bagId ? `/search?bagId=${bagId}` : '/(tabs)/search');
+      // 탐색 탭은 시트를 연 화면 위에 쌓인다 — `from`으로 알려 뒤로 버튼을 띄운다(SR-13).
+      router.replace(
+        bagId
+          ? `/search?bagId=${bagId}`
+          : `/(tabs)/search?from=${SearchTabEntry.GearAdd}`
+      );
     } else {
       router.replace(bagId ? `/custom/bag-gear/${bagId}` : '/custom');
     }

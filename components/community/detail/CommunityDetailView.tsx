@@ -39,6 +39,7 @@ import CommunityDetailCommentRowView from './CommunityDetailCommentRowView';
 import CommunityDetailPostHeaderView from './CommunityDetailPostHeaderView';
 import CommunityDetailCommentComposerView from './CommunityDetailCommentComposerView';
 import useCloseWhenAuthorBlocked from '@/hooks/useCloseWhenAuthorBlocked';
+import useKeyboard from '@/hooks/useKeyboard';
 import getCommunityReportMenuItems, { CommunityReportSheetTarget } from './CommunityDetailReportMenu';
 
 interface Props {
@@ -47,10 +48,12 @@ interface Props {
 
 const COMMENT_COMPOSER_HEIGHT = 44;
 const COMMENT_COMPOSER_TOP_PADDING = 8;
-const COMMENT_REPLY_BANNER_HEIGHT = 50;
 const CONTENT_BOTTOM_EXTRA = 24;
 const NATIVE_HEADER_HEIGHT = 44;
 const COMMENT_COMPOSER_BOTTOM_GAP = 8;
+// 토스트를 입력부 위로 띄우는 간격과 최소 높이.
+const TOAST_GAP = 16;
+const TOAST_MIN_BOTTOM = 100;
 const IS_IOS = Platform.OS === 'ios';
 
 const CommunityDetailView: FC<Props> = ({ detail }) => {
@@ -63,12 +66,21 @@ const CommunityDetailView: FC<Props> = ({ detail }) => {
   );
   const composerBottomInset = Math.max(insets.bottom, 8);
   const composerBottomPadding = composerBottomInset + COMMENT_COMPOSER_BOTTOM_GAP;
+  // 입력부는 여러 줄·답글 배너로 커진다(CM-7) — 처음 그려지기 전에만 한 줄 높이로 어림한다.
+  const [composerHeight, setComposerHeight] = useState(
+    COMMENT_COMPOSER_TOP_PADDING + COMMENT_COMPOSER_HEIGHT + composerBottomPadding
+  );
+  const { keyboardHeight } = useKeyboard();
+  // iOS는 키보드가 떠도 목록이 줄지 않으므로(입력부만 올라간다) 그만큼 더 비운다. Android는 화면 단위로 줄어든다.
   const contentBottomPadding =
-    COMMENT_COMPOSER_TOP_PADDING +
-    COMMENT_REPLY_BANNER_HEIGHT +
-    COMMENT_COMPOSER_HEIGHT +
-    composerBottomPadding +
-    CONTENT_BOTTOM_EXTRA;
+    composerHeight + CONTENT_BOTTOM_EXTRA + (IS_IOS ? keyboardHeight : 0);
+  // Android의 키보드 높이는 시스템 바를 뺀 값이라 화면 바닥 기준으로 맞추려면 더한다. 키보드가 닫혀 있으면
+  // 입력부 높이에 하단 인셋이 이미 들어 있다.
+  const keyboardBottomInset = keyboardHeight > 0 && !IS_IOS ? insets.bottom : 0;
+  const toastBottom = Math.max(
+    TOAST_MIN_BOTTOM,
+    keyboardHeight + keyboardBottomInset + composerHeight + TOAST_GAP
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -204,7 +216,11 @@ const CommunityDetailView: FC<Props> = ({ detail }) => {
       >
         <View style={styles.content}>{content}</View>
         {post && !detail.isNotFound() && (
-          <CommunityDetailCommentComposerView detail={detail} bottomInset={composerBottomInset} />
+          <CommunityDetailCommentComposerView
+            detail={detail}
+            bottomInset={composerBottomInset}
+            onHeightChange={setComposerHeight}
+          />
         )}
       </KeyboardAvoidingView>
       <BottomMenuModalView
@@ -261,7 +277,7 @@ const CommunityDetailView: FC<Props> = ({ detail }) => {
         onClose={closeReport}
         menuItems={getCommunityReportMenuItems(reportTarget, detail, closeReport)}
       />
-      <ToastView toastManager={app.getToastManager()!} bottom={100} />
+      <ToastView toastManager={app.getToastManager()!} bottom={toastBottom} />
       <AlertView alertManager={app.getAlertManager()!} />
       <LogInView logInAlertManager={app.getLogInAlertManager()!} />
     </View>
