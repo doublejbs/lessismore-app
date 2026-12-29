@@ -13,6 +13,7 @@ import LoadingView from '@/components/ui/LoadingView';
 import SearchGearAddToBagModalView from '@/components/search/SearchGearAddToBagModalView';
 import app from '@/model/app/App';
 import useGearRowState from './useGearRowState';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 // 담기 버튼은 그 자체로 44pt 터치 타깃이다(레퍼런스처럼 썸네일 면 위 흰 원).
 const CTA_SIZE = 36;
@@ -201,9 +202,9 @@ const FeedGridCellView: FC<Props> = ({
           */}
           <View style={styles.footer}>
             {weight ? (
-              <AcgDisplayText
-                style={styles.weight}
-              >{`${weight}g`}</AcgDisplayText>
+              <AcgDisplayText style={styles.weight}>
+                {formatGearWeight(weight)}
+              </AcgDisplayText>
             ) : (
               // 값을 지어내지 않고 자리만 대시로 표시한다.
               <PretendardText style={styles.weightEmpty}>—</PretendardText>

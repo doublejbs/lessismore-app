@@ -1,5 +1,11 @@
 import dayjs from 'dayjs';
 import app from '@/model/app/App';
+import {
+  formatGearWeight,
+  formatTotalWeight,
+  getTotalWeightParts,
+  type WeightTextParts,
+} from '@/model/weight/WeightText';
 
 /**
  * 배낭 스냅샷 표기의 단일 소스.
@@ -30,13 +36,24 @@ export interface BagSnapshotRelativeTimeKeys {
   readonly daysAgo: string;
 }
 
-// 합계·배낭 무게는 kg 소수 첫째 자리까지.
-export const formatBagSnapshotWeightInKilograms = (grams: number): string => {
-  return (grams / 1000).toFixed(1);
+const toGroupedGrams = (grams: number): string => {
+  return Math.round(grams).toLocaleString('en-US');
 };
 
-export const formatBagSnapshotWeightInGrams = (grams: number): string => {
-  return Math.round(grams).toLocaleString('en-US');
+// 배낭 무게는 `kg·g`일 때 kg 소수 첫째 자리까지.
+export const formatBagSnapshotTotalWeight = (grams: number): string => {
+  return formatTotalWeight(grams, (grams / 1000).toFixed(1));
+};
+
+export const formatBagSnapshotGearWeight = (grams: number): string => {
+  return formatGearWeight(grams, toGroupedGrams(grams));
+};
+
+// 카테고리 구간 합계 — 숫자와 단위의 서체가 달라 조각으로 넘긴다.
+export const getBagSnapshotSectionWeightParts = (
+  grams: number
+): WeightTextParts => {
+  return getTotalWeightParts(grams, toGroupedGrams(grams));
 };
 
 /**

@@ -21,6 +21,7 @@ import {
   getPreviewGears,
 } from '@/model/home/HomeWarehousePreview';
 import app from '@/model/app/App';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   gears: Gear[];
@@ -174,7 +175,7 @@ const HomeWarehousePreviewView: FC<Props> = ({ gears }) => {
                   숫자만 중첩 Text로 콘덴스드로 갈아 끼운다. */}
               <PretendardText style={styles.rowMeta} numberOfLines={1}>
                 <AcgDisplayText style={styles.rowMetaStrong}>
-                  {`${gear.getWeight()}g`}
+                  {formatGearWeight(gear.getWeight())}
                 </AcgDisplayText>
                 {[gear.getDisplayCompany(), gear.getFineCategoryLabel()]
                   .filter(Boolean)

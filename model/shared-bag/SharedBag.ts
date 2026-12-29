@@ -4,6 +4,7 @@ import app from '@/model/app/App';
 import BagStore from '@/model/store/BagStore';
 import Gear from '@/model/gear/Gear';
 import GearFilter from '@/model/gear/GearFilter';
+import { formatCompactTotalWeight } from '@/model/weight/WeightText';
 
 // 공유 배낭(다녀온 배낭) 읽기전용 뷰어 도메인(CS-8).
 // 소유자의 장비 구성을 편집·패킹 없이 열람만 한다.
@@ -86,13 +87,7 @@ class SharedBag {
   }
 
   public getTotalWeightLabel(): string {
-    const weight = this.bag?.weight ?? 0;
-
-    if (weight >= 1000) {
-      return `${(weight / 1000).toFixed(2)}kg`;
-    }
-
-    return `${weight}g`;
+    return formatCompactTotalWeight(this.bag?.weight ?? 0);
   }
 }
 

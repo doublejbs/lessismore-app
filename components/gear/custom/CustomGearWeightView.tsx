@@ -5,7 +5,9 @@ import CustomGear from '@/model/gear/custom/CustomGear';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import { AcgType, Color, Radius } from '@/constants/DesignTokens';
+import useWeightInputState from '@/hooks/useWeightInputState';
 import app from '@/model/app/App';
+import { getWeightInputUnit } from '@/model/weight/WeightText';
 
 interface Props {
   customGear: CustomGear;
@@ -14,42 +16,33 @@ interface Props {
 
 const CustomGearWeightView = forwardRef<TextInput, Props>(
   ({ customGear, onFocus }, ref) => {
-    const weight = customGear.getWeight();
-
-    const handleChangeWeight = (text: string) => {
-      const trimmedValue = text.trim();
-
-      if (trimmedValue.length) {
-        const number = parseFloat(trimmedValue.replace(/[^0-9.-]/g, ''));
-
-        if (isNaN(number)) {
-          return;
-        } else {
-          customGear.setWeight(String(number));
-        }
-      } else {
-        customGear.setWeight(trimmedValue);
-      }
-    };
+    const { value, handleChangeText } = useWeightInputState({
+      grams: customGear.getWeight(),
+      onChangeGrams: grams => customGear.setWeight(grams),
+    });
+    const label = app
+      .getL10n()
+      .t('gearEdit.weight', { unit: getWeightInputUnit() });
 
     return (
       <View style={styles.container}>
         <PretendardText weight='medium' style={styles.label}>
-          {app.getL10n().t('gearEdit.weight')}
+          {label}
         </PretendardText>
         <View style={styles.inputContainer}>
           <TextInput
             ref={ref}
             style={styles.input}
-            onChangeText={handleChangeWeight}
-            value={weight}
+            onChangeText={handleChangeText}
+            value={value}
+            accessibilityLabel={label}
             placeholder={app.getL10n().t('gearEdit.weightPlaceholder')}
             keyboardType='numeric'
             onFocus={onFocus}
           />
-          {weight ? (
+          {value ? (
             <TouchableOpacity
-              onPress={() => customGear.setWeight('')}
+              onPress={() => handleChangeText('')}
               style={styles.clearButton}
               accessibilityRole='button'
               accessibilityLabel={app.getL10n().t('gearEdit.clearInput')}

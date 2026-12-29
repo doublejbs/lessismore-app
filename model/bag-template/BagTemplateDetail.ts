@@ -79,6 +79,10 @@ class BagTemplateDetail {
     return this.name;
   }
 
+  public getWeightGram() {
+    return this.weight;
+  }
+
   public getWeight() {
     return Number((this.weight / 1000).toFixed(2));
   }

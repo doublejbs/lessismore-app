@@ -16,6 +16,7 @@ import { canBlockAuthor, confirmUserBlock } from '@/model/block/UserBlockFlow';
 import CommunityReportReason from '@/model/community/CommunityReportReason';
 import CommunityReportTargetType from '@/model/community/CommunityReportTargetType';
 import { reportContent, requireReportLogin } from '@/model/report/ContentReportFlow';
+import { formatStoredKilograms } from '@/model/weight/WeightText';
 
 interface Props {
   review: CampReview;
@@ -60,7 +61,7 @@ const CampUserReviewItemView: FC<Props> = ({
    */
   const bagMeta = [
     review.bagDate,
-    review.bagWeight ? `${review.bagWeight}kg` : '',
+    review.bagWeight ? formatStoredKilograms(review.bagWeight) : '',
   ]
     .filter(Boolean)
     .join(' · ');

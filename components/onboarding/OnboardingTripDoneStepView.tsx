@@ -15,6 +15,7 @@ import {
 import app from '@/model/app/App';
 import OnboardingTrip from '@/model/onboarding/OnboardingTrip';
 import OnboardingTripStepTitleView from './OnboardingTripStepTitleView';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   trip: OnboardingTrip;
@@ -27,6 +28,10 @@ const MAX_GEAR_ROWS = 6;
 const OnboardingTripDoneStepView: FC<Props> = ({ trip }) => {
   const l10n = app.getL10n();
   const location = trip.getLocation();
+  const totalWeight = formatTotalWeight(
+    trip.getTotalWeightGram(),
+    trip.getTotalWeightKg()
+  );
   const separator = l10n.t('common.metaSeparator');
   const metaParts = [trip.getDisplayDates(), location?.name ?? ''].filter(
     Boolean
@@ -82,7 +87,7 @@ const OnboardingTripDoneStepView: FC<Props> = ({ trip }) => {
           accessible
           accessibilityLabel={[
             trip.getTripName(),
-            `${trip.getTotalWeightKg()}kg`,
+            totalWeight,
             ...metaParts,
           ].join(', ')}
         >
@@ -92,7 +97,7 @@ const OnboardingTripDoneStepView: FC<Props> = ({ trip }) => {
           {/* 숫자를 맨 앞에 두고 값을 ` · `로 잇는다(HM-8). 무게 숫자만 콘덴스드. */}
           <PretendardText style={styles.meta} numberOfLines={2}>
             <AcgDisplayText style={styles.metaNumber}>
-              {`${trip.getTotalWeightKg()}kg`}
+              {totalWeight}
             </AcgDisplayText>
             {metaParts.map(part => `${separator}${part}`).join('')}
           </PretendardText>

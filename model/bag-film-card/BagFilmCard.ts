@@ -10,6 +10,10 @@ import PhotoPickTarget from '@/model/bag-film-card/PhotoPickTarget';
 import { PackingListItem } from '@/model/bag-film-card/PackingListItem';
 import Gear from '@/model/gear/Gear';
 import ToastManager from '@/model/toast/ToastManager';
+import {
+  formatGearWeight,
+  formatUppercaseTotalWeight,
+} from '@/model/weight/WeightText';
 
 // 아래 두 모듈은 웹 변형이 없어 동적으로만 불러온다(getMediaLibrary·getSharing 주석 참고).
 type MediaLibraryModule = {
@@ -220,9 +224,14 @@ class BagFilmCard {
     return this.bagDetail.getStartDate().format('YY.MM.DD');
   }
 
-  // 좌·작: 배낭 총 무게. getWeight()가 이미 kg이라 단위 환산 없이 소수 1자리로 자른다.
+  // 좌·작: 배낭 총 무게 — `7.2 KG` / `15 LB 14 OZ`. KG은 getWeight()를 소수 1자리로 자르고,
+  // LB·OZ는 그램에서 환산한다(WU-3).
   public getWeightText() {
-    return `${this.bagDetail.getWeight().toFixed(1)} KG`;
+    return formatUppercaseTotalWeight(
+      this.bagDetail.getWeightGram(),
+      this.bagDetail.getWeight().toFixed(1),
+      ' '
+    );
   }
 
   public hasActivity() {
@@ -264,8 +273,8 @@ class BagFilmCard {
         return {
           brand,
           name: BagFilmCard.toLabelName(gear),
-          // 패킹리스트 본문의 무게 표기는 소문자 g다(BS-8 데이터 표 — `1840g`).
-          weightText: `${BagFilmCard.toGramWeight(gear)}g`,
+          // 패킹리스트 본문의 무게 표기는 소문자다(BS-8 데이터 표 — `1840g`).
+          weightText: formatGearWeight(BagFilmCard.toGramWeight(gear)),
           hasKoreanBrand: KOREAN_PATTERN.test(brand),
         };
       });
@@ -279,13 +288,16 @@ class BagFilmCard {
   /**
    * 패킹리스트 푸터 `TOTAL WEIGHT`의 **값**(BS-8) — `6.61KG`.
    *
-   * 라벨은 뷰가 따로 찍으므로 여기서는 값만 만든다. `getWeight()`가 이미 kg이라
-   * 단위 환산 없이 소수 2자리로 자른다(폴라로이드의 `getWeightText()`는 소수 1자리 +
-   * 공백 구분이라 형식이 다르다 — 둘을 합치지 말 것).
+   * 라벨은 뷰가 따로 찍으므로 여기서는 값만 만든다. KG은 `getWeight()`를 소수 2자리로
+   * 자르고(폴라로이드의 `getWeightText()`는 소수 1자리 + 공백 구분이라 형식이 다르다 —
+   * 둘을 합치지 말 것), LB·OZ는 그램에서 환산해 `14 LB 9 OZ`로 적는다(WU-3).
    * 잘라낸 항목과 무관하게 항상 배낭 전량 기준이다.
    */
   public getTotalWeightText() {
-    return `${this.bagDetail.getWeight().toFixed(2)}KG`;
+    return formatUppercaseTotalWeight(
+      this.bagDetail.getWeightGram(),
+      this.bagDetail.getWeight().toFixed(2)
+    );
   }
 
   // 패킹리스트 푸터 `TOTAL ITEMS`의 **값**(BS-8) — `14`. 이것도 전량 기준이다.

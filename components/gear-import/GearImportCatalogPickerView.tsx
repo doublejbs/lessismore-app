@@ -8,6 +8,7 @@ import {
 } from '@/model/gear-import/CatalogCandidate';
 import GearImport from '@/model/gear-import/GearImport';
 import { GearImportItem } from '@/model/gear-import/GearImportItem';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   gearImport: GearImport;
@@ -35,7 +36,7 @@ const GearImportCatalogPickerView: FC<Props> = ({
       text: getCandidateLabel(candidate),
       subtitle: [
         // 0g은 카탈로그에 무게가 없다는 뜻이다.
-        weight > 0 ? `${weight}g` : '',
+        weight > 0 ? formatGearWeight(weight) : '',
         gear.getDisplayColor(),
         gear.getDisplaySize(),
         isTaken ? l10n.t('gearImport.catalog.taken') : '',
@@ -59,7 +60,7 @@ const GearImportCatalogPickerView: FC<Props> = ({
         {
           icon: 'create-outline',
           text: l10n.t('gearImport.catalog.keepAsEntered'),
-          subtitle: `${item.weight}g · ${item.name}`,
+          subtitle: `${formatGearWeight(item.weight)} · ${item.name}`,
           selected: !linkedId,
           onPress: () => gearImport.setLinked(item, null),
         },

@@ -1,9 +1,11 @@
 import { FC, useEffect, useRef, useState } from 'react';
 import { TextStyle } from 'react-native';
+import { observer } from 'mobx-react-lite';
 import PretendardText from '../PretendardText';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
-  weight: string;
+  weightGrams: number;
   // 표시 폰트 크기 — 커스텀 헤더(Android/Web)는 28, iOS 네이티브 헤더 타이틀은 17을 쓴다.
   fontSize: number;
   style?: TextStyle | undefined;
@@ -11,15 +13,18 @@ interface Props {
 
 // 배낭 편집 헤더의 무게 카운트업 애니메이션 타이틀(LG-2 C).
 // iOS 네이티브 headerTitle 커스텀 컴포넌트와 Android/Web 커스텀 헤더가 공유한다.
-const BagEditWeightTitleView: FC<Props> = ({ weight, fontSize, style }) => {
-  const [displayWeight, setDisplayWeight] = useState<number>(
-    parseFloat(weight) || 0
-  );
-  const previousWeightRef = useRef<number>(parseFloat(weight) || 0);
+const BagEditWeightTitleView: FC<Props> = ({
+  weightGrams,
+  fontSize,
+  style,
+}) => {
+  const initialGrams = weightGrams || 0;
+  const [displayWeight, setDisplayWeight] = useState<number>(initialGrams);
+  const previousWeightRef = useRef<number>(initialGrams);
   const animationRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const targetWeight = parseFloat(weight) || 0;
+    const targetWeight = weightGrams || 0;
     const startWeight = previousWeightRef.current;
     const difference = targetWeight - startWeight;
 
@@ -59,13 +64,13 @@ const BagEditWeightTitleView: FC<Props> = ({ weight, fontSize, style }) => {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [weight]);
+  }, [weightGrams]);
 
   return (
     <PretendardText weight='bold' style={[{ fontSize }, style]}>
-      {displayWeight.toFixed(2)}kg
+      {formatTotalWeight(displayWeight, (displayWeight / 1000).toFixed(2))}
     </PretendardText>
   );
 };
 
-export default BagEditWeightTitleView;
+export default observer(BagEditWeightTitleView);

@@ -35,7 +35,7 @@ const IOS_HEADER_BAR_HEIGHT = 44;
 
 const BagEditView: FC<Props> = ({ bagEdit }) => {
   const insets = useSafeAreaInsets();
-  const weight = bagEdit.getWeight();
+  const weightGrams = bagEdit.getWeightGram();
 
   const handlePressBack = () => {
     bagEdit.back();
@@ -64,7 +64,7 @@ const BagEditView: FC<Props> = ({ bagEdit }) => {
         headerShown: IS_IOS,
         headerTransparent: true,
         headerTitle: () => (
-          <BagEditWeightTitleView weight={weight.toString()} fontSize={17} />
+          <BagEditWeightTitleView weightGrams={weightGrams} fontSize={17} />
         ),
         headerBackButtonDisplayMode: 'minimal',
         headerRight: () => (
@@ -103,7 +103,7 @@ const BagEditView: FC<Props> = ({ bagEdit }) => {
         ) : (
           <View style={{ paddingHorizontal: Spacing.screenH }}>
             <BagEditHeaderView
-              weight={weight.toString()}
+              weightGrams={weightGrams}
               onPressBack={handlePressBack}
               onPressAddGear={handlePressAddGear}
             />

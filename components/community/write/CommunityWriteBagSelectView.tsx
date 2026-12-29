@@ -7,7 +7,8 @@ import { Acg, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import type BagItem from '@/model/bag/BagItem';
 import CommunityWrite from '@/model/community-write/CommunityWrite';
 import app from '@/model/app/App';
-import { formatBagSnapshotWeightInKilograms } from '@/model/bag-snapshot/BagSnapshotFormat';
+import { formatBagSnapshotTotalWeight } from '@/model/bag-snapshot/BagSnapshotFormat';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   write: CommunityWrite;
@@ -76,13 +77,13 @@ const CommunityWriteBagSelectView = ({
     ? l10n.t('community.write.bag.selected', {
         name: selectedBag.getName(),
         date: selectedBag.getDate(),
-        weight: formatBagSnapshotWeightInKilograms(selectedBag.getWeightGram()),
+        weight: formatBagSnapshotTotalWeight(selectedBag.getWeightGram()),
       })
     : snapshot
       ? l10n.t('community.write.bag.selected', {
           name: snapshot.name,
           date: snapshotDate,
-          weight: formatBagSnapshotWeightInKilograms(snapshot.totalWeight),
+          weight: formatBagSnapshotTotalWeight(snapshot.totalWeight),
         })
       : '';
 
@@ -155,7 +156,7 @@ const CommunityWriteBagSelectView = ({
           )}
           <PretendardText style={styles.previewText}>
             {l10n.t('community.write.bag.previewWeight', {
-              weight: formatBagSnapshotWeightInKilograms(snapshot.totalWeight),
+              weight: formatBagSnapshotTotalWeight(snapshot.totalWeight),
             })}
           </PretendardText>
           <PretendardText style={styles.previewText}>
@@ -172,7 +173,7 @@ const CommunityWriteBagSelectView = ({
               {l10n.t('community.write.bag.previewGear', {
                 company: gear.company,
                 name: gear.name,
-                weight: gear.weight,
+                weight: formatGearWeight(gear.weight),
               })}
             </PretendardText>
           ))}

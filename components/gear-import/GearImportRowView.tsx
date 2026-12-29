@@ -10,6 +10,7 @@ import { getGearFilterName } from '@/model/gear/GearFilterName';
 import { getCandidateLabel } from '@/model/gear-import/CatalogCandidate';
 import GearImport from '@/model/gear-import/GearImport';
 import { GearImportItem } from '@/model/gear-import/GearImportItem';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   gearImport: GearImport;
@@ -41,7 +42,7 @@ const GearImportRowView: FC<Props> = ({
         name: getCandidateLabel(linked),
       })
     : l10n.t('gearImport.catalog.similar');
-  const weight = `${gearImport.getWeight(item)}g`;
+  const weight = formatGearWeight(gearImport.getWeight(item));
   const meta = [
     getGearFilterName(item.category),
     item.worn ? l10n.t('gearImport.worn') : '',

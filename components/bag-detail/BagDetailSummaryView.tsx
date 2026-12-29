@@ -11,6 +11,7 @@ import {
   GEAR_FILTER_NAMES,
   getGearFilterName,
 } from '@/model/gear/GearFilterName';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   bagDetail: BagDetail;
@@ -44,7 +45,10 @@ const label = (category: string) =>
       : app.getL10n().t('category.etc');
 
 const BagDetailSummaryView: FC<Props> = ({ bagDetail }) => {
-  const total = bagDetail.getWeight();
+  const total = formatTotalWeight(
+    bagDetail.getWeightGram(),
+    bagDetail.getWeight()
+  );
 
   const map = new Map<string, number>();
   let totalG = 0;
@@ -73,7 +77,7 @@ const BagDetailSummaryView: FC<Props> = ({ bagDetail }) => {
       */}
       <View style={styles.weightBlock}>
         <PretendardText style={styles.label}>{app.getL10n().t('bagDetail.totalWeight')}</PretendardText>
-        <AcgDisplayText style={styles.value}>{`${total}kg`}</AcgDisplayText>
+        <AcgDisplayText style={styles.value}>{total}</AcgDisplayText>
       </View>
 
       {breakdown.length > 0 && (

@@ -7,6 +7,7 @@ import BagTemplateDetail from '@/model/bag-template/BagTemplateDetail';
 import PretendardText from '@/components/PretendardText';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { Acg, AcgRow, AcgType } from '@/constants/DesignTokens';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   gear: Gear;
@@ -21,7 +22,7 @@ const BagTemplateGearView: FC<Props> = ({ gear, detail, divided = false }) => (
       onPress={() => detail.goToGear(gear)}
       activeOpacity={0.7}
       accessibilityRole='button'
-      accessibilityLabel={`${gear.getDisplayName()}, ${gear.getWeight()}g`}
+      accessibilityLabel={`${gear.getDisplayName()}, ${formatGearWeight(gear.getWeight())}`}
     >
       <View style={styles.textWrap}>
         {gear.getDisplayCompany() ? (
@@ -34,7 +35,7 @@ const BagTemplateGearView: FC<Props> = ({ gear, detail, divided = false }) => (
         </PretendardText>
         <PretendardText style={styles.meta} numberOfLines={1}>
           <AcgDisplayText style={styles.metaNumber}>
-            {`${gear.getWeight()}g`}
+            {formatGearWeight(gear.getWeight())}
           </AcgDisplayText>
           {gear.getDisplayColor() ? ` · ${gear.getDisplayColor()}` : ''}
         </PretendardText>

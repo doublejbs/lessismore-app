@@ -20,6 +20,7 @@ import BagTemplateCategoryView from './BagTemplateCategoryView';
 import BagTemplateBottomBar from './BagTemplateBottomBar';
 import AcgSectionHeaderView from '@/components/acg/AcgSectionHeaderView';
 import app from '@/model/app/App';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   detail: BagTemplateDetail;
@@ -90,7 +91,7 @@ const BagTemplateDetailView: FC<Props> = ({ detail }) => {
             <View style={styles.weightBlock}>
               <PretendardText style={styles.weightLabel}>{app.getL10n().t('bagTemplate.totalWeight')}</PretendardText>
               <AcgDisplayText style={styles.weight}>
-                {`${detail.getWeight()}kg`}
+                {formatTotalWeight(detail.getWeightGram(), detail.getWeight())}
               </AcgDisplayText>
             </View>
           </View>

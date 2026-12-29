@@ -2,17 +2,16 @@ import dayjs from 'dayjs';
 import app from '@/model/app/App';
 import TripExchangeNightsBucket from './TripExchangeNightsBucket';
 import TripExchangeSeason from './TripExchangeSeason';
+import {
+  formatTotalWeight,
+  formatWeightLimit,
+} from '@/model/weight/WeightText';
 
 // 그램 → `5.8kg`(소수 첫째 자리, 0이면 생략).
 export const formatTripWeight = (grams: number) => {
   const kg = Math.round(grams / 100) / 10;
 
-  return `${kg}kg`;
-};
-
-// 장비 한 개 무게(그램) → `450g` — 여행 상세 장비 행과 장비별 여행 부제가 같은 표기를 쓴다(TX-5·TX-10).
-export const formatGearWeight = (grams: number) => {
-  return `${grams}g`;
+  return formatTotalWeight(grams, kg);
 };
 
 export const getSeasonLabel = (season: TripExchangeSeason) => {
@@ -31,7 +30,9 @@ export const getNightsBucketLabel = (bucket: TripExchangeNightsBucket) => {
 };
 
 export const getWeightLimitLabel = (grams: number) => {
-  return app.getL10n().t('tripExchange.weightLimit', { kg: grams / 1000 });
+  return app.getL10n().t('tripExchange.weightLimit', {
+    weight: formatWeightLimit(grams),
+  });
 };
 
 // 박 수 → `당일` / `1박 2일`. 값이 없으면 빈 문자열.

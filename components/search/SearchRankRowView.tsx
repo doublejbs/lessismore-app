@@ -13,6 +13,7 @@ import { Acg, AcgRow, AcgType, Color } from '@/constants/DesignTokens';
 import LoadingView from '../ui/LoadingView';
 import Gear from '@/model/gear/Gear';
 import app from '@/model/app/App';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   gear: Gear;
@@ -127,7 +128,7 @@ const SearchRankRowView: FC<Props> = ({
           {gear.getDisplayName()}
         </PretendardText>
         <PretendardText style={styles.gearMeta} numberOfLines={1}>
-          {[`${gear.getWeight()}g`, gear.getDisplayCompany()]
+          {[formatGearWeight(gear.getWeight()), gear.getDisplayCompany()]
             .filter(Boolean)
             .join(' · ')}
         </PretendardText>

@@ -7,7 +7,7 @@ import SnapshotMapBandView from '@/components/bag-snapshot/SnapshotMapBandView';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
-import { formatBagSnapshotWeightInKilograms } from '@/model/bag-snapshot/BagSnapshotFormat';
+import { formatBagSnapshotTotalWeight } from '@/model/bag-snapshot/BagSnapshotFormat';
 import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import { CommunityBagSnapshot } from '@/model/community/CommunityData';
 import { formatCommunitySnapshotDateRange } from '@/model/community/CommunityFormat';
@@ -62,7 +62,7 @@ const CommunityDetailBagSnapshotView = observer(
         dateText={date}
         destinationName={snapshot.destinationName ?? ''}
         weightLabel={l10n.t('community.detail.bagSnapshot.totalWeight')}
-        weightText={`${formatBagSnapshotWeightInKilograms(snapshot.totalWeight)}kg`}
+        weightText={formatBagSnapshotTotalWeight(snapshot.totalWeight)}
         gearCountText={l10n.t('community.detail.gearCount', {
           count: snapshot.itemCount,
         })}

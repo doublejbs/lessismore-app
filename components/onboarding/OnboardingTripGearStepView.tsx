@@ -21,6 +21,7 @@ import OnboardingTripGearSource from '@/model/onboarding/OnboardingTripGearSourc
 import OnboardingTripStepTitleView from './OnboardingTripStepTitleView';
 import OnboardingTripGearRowView from './OnboardingTripGearRowView';
 import OnboardingTripPopularCategoryView from './OnboardingTripPopularCategoryView';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   trip: OnboardingTrip;
@@ -154,7 +155,10 @@ const OnboardingTripGearSummaryView: FC<{ trip: OnboardingTrip }> = observer(
         <PretendardText style={styles.summary}>
           {app.getL10n().t('onboarding.gear.summary', { count })}
           <AcgDisplayText style={styles.summaryNumber}>
-            {`${trip.getTotalWeightKg()}kg`}
+            {formatTotalWeight(
+              trip.getTotalWeightGram(),
+              trip.getTotalWeightKg()
+            )}
           </AcgDisplayText>
         </PretendardText>
       </View>

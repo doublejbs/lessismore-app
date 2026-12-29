@@ -6,6 +6,7 @@ import PretendardText from '../PretendardText';
 import { Acg, AcgLayout, AcgType, Spacing } from '@/constants/DesignTokens';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { getGearFilterName } from '@/model/gear/GearFilterName';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   gear: Gear;
@@ -69,11 +70,11 @@ const WarehouseDetailInformationView: FC<Props> = ({ gear, photo }) => {
           ) : null}
         </View>
 
-        {/* 무게는 32pt 우측 정렬, `무게` 캡션은 생략한다 — `g` 단위가 이미 무엇인지 말해주고
+        {/* 무게는 32pt 우측 정렬, `무게` 캡션은 생략한다 — 단위가 이미 무엇인지 말해주고
             목록 행에도 캡션이 없다. 캡션 없이도 화면에서 가장 큰 활자라 시각 앵커는 무게다(GD-1). */}
         {weight ? (
           <AcgDisplayText style={styles.weightText} numberOfLines={1}>
-            {`${weight}g`}
+            {formatGearWeight(weight)}
           </AcgDisplayText>
         ) : null}
       </View>

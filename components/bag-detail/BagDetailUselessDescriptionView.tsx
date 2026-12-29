@@ -7,6 +7,7 @@ import BagDetail from '@/model/bag-detail/BagDetail';
 import PretendardText from '@/components/PretendardText';
 import { AcgType, Color } from '@/constants/DesignTokens';
 import tileStyles from './BagDetailActionTileStyles';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   bagDetail: BagDetail;
@@ -18,7 +19,10 @@ const BagDetailUselessDescriptionView: FC<Props> = ({
   emphasized = false,
 }) => {
   const isUselessChecked = bagDetail.isUselessChecked();
-  const usedWeight = bagDetail.getUsedWeight();
+  const usedWeight = formatTotalWeight(
+    bagDetail.getUsedWeightGram(),
+    bagDetail.getUsedWeight()
+  );
   const phase = bagDetail.getTripPhase();
 
   const handlePressUseless = () => {
@@ -37,7 +41,7 @@ const BagDetailUselessDescriptionView: FC<Props> = ({
     // 기록이 있으면 줄어드는 무게를 히어로 숫자로 강조한다.
     <View style={styles.weightRow}>
       <PretendardText style={[styles.weightValue, { color: fg }]} weight='bold'>
-        {usedWeight}kg
+        {usedWeight}
       </PretendardText>
       <PretendardText style={[styles.weightSuffix, { color: subFg }]}>
         {app.getL10n().t('bagDetail.useless.weightSuffix')}
@@ -95,6 +99,8 @@ const EMPHASIZED_SUB = '#B9B9B9';
 const styles = StyleSheet.create({
   weightRow: {
     flexDirection: 'row',
+    // `12 lb 10 oz`처럼 긴 표기가 좁은 타일에서 잘리지 않게 뒷말을 다음 줄로 넘긴다.
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     gap: 3,
   },

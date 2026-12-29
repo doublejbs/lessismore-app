@@ -71,13 +71,14 @@ const CaptionView: FC<{
   filmCard: BagFilmCard;
   styles: ReturnType<typeof createStyles>;
 }> = ({ filmCard, styles }) => {
+  const weightText = filmCard.getWeightText();
   const distanceText = filmCard.getDistanceText();
   const bagNameText = filmCard.getBagNameText();
   const hasActivity = filmCard.hasActivity() && !!distanceText;
   // 한 줄에 들어가는 만큼만 남긴 이름(아래 renderBagName 참고). 측정 결과에 측정 당시의
-  // 조건(이름·열 배치)을 키로 함께 담아, 조건이 바뀌면 자동으로 원본으로 되돌아가 다시
+  // 조건(이름·열 배치·이름 폭을 줄이는 무게 글자)을 키로 함께 담아, 조건이 바뀌면 자동으로 원본으로 되돌아가 다시
   // 측정되게 한다 — effect로 초기화하면 불필요한 연쇄 렌더가 생긴다.
-  const measureKey = `${bagNameText ?? ''}|${hasActivity}`;
+  const measureKey = `${bagNameText ?? ''}|${hasActivity}|${weightText}`;
   const [measured, setMeasured] = useState<{
     key: string;
     text: string;
@@ -122,7 +123,7 @@ const CaptionView: FC<{
         <Text style={styles.dateText}>{filmCard.getDateText()}</Text>
       </View>
       <View style={styles.rightColumn}>
-        <Text style={styles.weightText}>{filmCard.getWeightText()}</Text>
+        <Text style={styles.weightText}>{weightText}</Text>
         {hasActivity ? (
           <Text style={styles.rightBigText}>{distanceText}</Text>
         ) : null}
@@ -176,6 +177,8 @@ const createStyles = (width: number) => {
   // 한쪽을 히어로로 세우지 않고 2×2 그리드로 나란히 읽히게 한다.
   // 폭 예산: 캡션 안쪽 260 − 우측 최대(`999.9 KM` = 95) − 간격 10 = 155.
   // `설악산 백패킹`(112)까지 들어가고, 더 긴 이름은 들어가는 단어까지만 남는다.
+  // `lb·oz`는 무게가 더 넓다(`15 LB 14 OZ` = 약 121) — 이름·날짜 열은 약 129로 줄지만
+  // 날짜(83)는 한 줄에 들어간다.
   const CAPTION_SIZE = 30;
   const weight = CAPTION_SIZE * scale;
   const date = CAPTION_SIZE * scale;

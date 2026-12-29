@@ -8,24 +8,17 @@ import app from '@/model/app/App';
 import GearImport from '@/model/gear-import/GearImport';
 import GearImportSaveError from '@/model/gear-import/GearImportSaveError';
 import GearImportPrimaryButtonView from './GearImportPrimaryButtonView';
+import { formatCompactTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   gearImport: GearImport;
   onSave: () => void;
 }
 
-const GRAMS_PER_KILOGRAM = 1000;
-
 const ERROR_MESSAGE_KEYS: Record<GearImportSaveError, string> = {
   [GearImportSaveError.Offline]: 'gearImport.saveError.offline',
   [GearImportSaveError.Gear]: 'gearImport.saveError.gear',
   [GearImportSaveError.Trip]: 'gearImport.saveError.trip',
-};
-
-const formatWeight = (grams: number): string => {
-  return grams >= GRAMS_PER_KILOGRAM
-    ? `${(grams / GRAMS_PER_KILOGRAM).toFixed(2)}kg`
-    : `${grams}g`;
 };
 
 // 하단 고정 — 선택 개수·합계 무게와 주 액션(GE-10).
@@ -62,7 +55,7 @@ const GearImportFooterView: FC<Props> = ({ gearImport, onSave }) => {
           {l10n.t('gearImport.selectedCount', { count })}
         </PretendardText>
         <AcgDisplayText style={styles.weight}>
-          {formatWeight(gearImport.getSelectedWeight())}
+          {formatCompactTotalWeight(gearImport.getSelectedWeight())}
         </AcgDisplayText>
       </View>
 

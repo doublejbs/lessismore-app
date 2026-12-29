@@ -9,6 +9,7 @@ import Animated, {
 import BagPacking from '@/model/bag-packing/BagPacking';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
+import { formatTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
   bagPacking: BagPacking;
@@ -18,8 +19,14 @@ const BagPackingHeaderView: FC<Props> = ({ bagPacking }) => {
   const packedCount = bagPacking.getPackedCount();
   const totalCount = bagPacking.getTotalCount();
   const percent = bagPacking.getProgressPercent();
-  const packedWeight = bagPacking.getPackedWeight();
-  const totalWeight = bagPacking.getTotalWeight();
+  const packedWeight = formatTotalWeight(
+    bagPacking.getPackedWeightGram(),
+    bagPacking.getPackedWeight()
+  );
+  const totalWeight = formatTotalWeight(
+    bagPacking.getTotalWeightGram(),
+    bagPacking.getTotalWeight()
+  );
   const progress = useSharedValue(percent);
 
   useEffect(() => {
@@ -52,7 +59,7 @@ const BagPackingHeaderView: FC<Props> = ({ bagPacking }) => {
         <Animated.View style={[styles.barFill, barStyle]} />
       </View>
       <AcgDisplayText style={styles.weightText}>
-        {`${packedWeight}kg / ${totalWeight}kg`}
+        {`${packedWeight} / ${totalWeight}`}
       </AcgDisplayText>
     </View>
   );

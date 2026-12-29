@@ -104,6 +104,10 @@
       "title": "言語",
       "rowLabel": "言語"
     },
+    "weightUnit": {
+      "title": "重量の単位",
+      "rowLabel": "重量の単位"
+    },
     "business": {
       "title": "事業者情報",
       "name": "商号",
@@ -553,7 +557,7 @@
     "productName": "製品名",
     "brand": "ブランド",
     "category": "カテゴリー",
-    "weight": "重量(g)",
+    "weight": "重量({{unit}})",
     "memo": "メモ",
     "memoPlaceholder": "状態・購入日・価格など自由に",
     "memoSaveFailed": "メモを保存できませんでした"
@@ -627,7 +631,7 @@
     "unrecorded": "未記録",
     "noBagUsage": "まだバックパックに入れていません",
     "usageInputHint": "使用したかどうかを記録できます",
-    "declutterWithWeight": "最近3回の旅行で未使用 — バックパックから外すと−{{weight}}g",
+    "declutterWithWeight": "最近3回の旅行で未使用 — バックパックから外すと−{{weight}}",
     "declutterWithoutWeight": "最近3回の旅行で未使用",
     "externalReviews": "YouTube・Googleのレビュー",
     "officialLinks": "公式リンク",
@@ -1268,10 +1272,10 @@
         "empty": "先に旅行を作成してください",
         "previewDate": "旅行日程: {{date}}",
         "previewDestination": "行き先: {{name}}",
-        "previewWeight": "総重量: {{weight}}kg",
+        "previewWeight": "総重量: {{weight}}",
         "previewCount": "{{count}}個のギア",
-        "previewGear": "{{company}} {{name}} · {{weight}}g",
-        "selected": "{{name}} · {{date}} · {{weight}}kg",
+        "previewGear": "{{company}} {{name}} · {{weight}}",
+        "selected": "{{name}} · {{date}} · {{weight}}",
         "previewVisibility": "公開情報: {{destination}} · {{weather}}",
         "previewDestinationIncluded": "行き先あり",
         "previewDestinationOmitted": "行き先なし",
@@ -1332,7 +1336,7 @@
       "pollOpen": "進行中",
       "pollClosed": "終了",
       "pollMeta": "選択肢{{count}}個 · {{votes}}人参加 · {{status}}",
-      "bagMeta": "{{name}} · {{weight}}kg · ギア{{count}}個",
+      "bagMeta": "{{name}} · {{weight}} · ギア{{count}}個",
       "writeButton": "投稿する",
       "justNow": "たった今",
       "minutesAgo": "{{count}}分前",
@@ -1360,7 +1364,6 @@
       "gearCount": "{{count}}個のギア",
       "snapshotSectionGearUnit": "個",
       "snapshotSectionSeparator": " · ",
-      "snapshotSectionWeightUnit": "g",
       "bagSnapshot": {
         "label": "使ったバックパック",
         "totalWeight": "総重量",
@@ -1541,7 +1544,6 @@
       "emptyGears": "まだギアが入っていません",
       "sectionSeparator": " · ",
       "sectionGearUnit": "個",
-      "sectionWeightUnit": "g",
       "syncedAt": "{{time}}時点",
       "syncedJustNow": "たった今",
       "syncedMinutesAgo_other": "{{count}}分前",
@@ -2011,7 +2013,7 @@
       "two": "2泊",
       "threePlus": "3泊以上"
     },
-    "weightLimit": "{{kg}}kg以下",
+    "weightLimit": "{{weight}}以下",
     "nights": {
       "day": "日帰り",
       "range_other": "{{count}}泊{{days}}日"

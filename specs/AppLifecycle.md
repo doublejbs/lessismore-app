@@ -74,7 +74,7 @@ app/(tabs)/_layout.tsx → 현재 탭 5개: 홈(index) · 탐색(search) · 지�
 
 - 모든 텍스트는 `PretendardText` 사용(weight: regular/medium/semibold/bold/extraBold, 기본색 #000000).
 - 전역 오버레이(로그인 모달, Alert, Toast)는 `Layout.tsx`가 모든 화면에 깔아준다.
-- 로컬 저장(`LocalStorageManager`, AsyncStorage 기반)은 JSON 직렬화 래퍼이며 키는 `selectedOrderType_{key}`(정렬 선택)와 `appLanguage`(인앱 언어 오버라이드: `'ko' | 'en' | 'ja'`, 키가 없으면 시스템 따르기)다. [Localization.md](Localization.md) L10N-1.
+- 로컬 저장(`LocalStorageManager`, AsyncStorage 기반)은 JSON 직렬화 래퍼이며 키는 `selectedOrderType_{key}`(정렬 선택), `appLanguage`(인앱 언어 오버라이드: `'ko' | 'en' | 'ja'`, 키가 없으면 시스템 따르기, [Localization.md](Localization.md) L10N-1), `weightUnit`(무게 단위: `'metric' | 'imperial'`, 키가 없으면 기기 지역으로 결정, [WeightUnit.md](WeightUnit.md) WU-1)이다.
   - `[제안]` `onboarding-first-trip_{uid}`(첫 여행 가이드 노출 기록 `{ status, at }`, [Onboarding.md](Onboarding.md) OB-1).
   - `[제안]` `notification-notice-topic`(공지 토픽 동기화의 마지막 성공 상태 `{ tokenId, topic }` — `topic`은 구독 중인 토픽, 공지 토글 OFF면 `null`. 동기화 중이거나 실패하면 키가 없다, [Notification.md](Notification.md) NT-5).
   - `[제안]` `storeReview.record`(앱 평가 요청 기록 `{ requestedBagIds, lastRequestedAt }`, APP-11).

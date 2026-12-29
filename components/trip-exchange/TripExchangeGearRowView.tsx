@@ -8,7 +8,7 @@ import { Acg, AcgRow, AcgType } from '@/constants/DesignTokens';
 import useCatalogGearNames from '@/hooks/useCatalogGearNames';
 import { getFineCategoryLabel } from '@/model/gear/GearCategoryGroups';
 import PublicTripGear from '@/model/trip-exchange/PublicTripGear';
-import { formatGearWeight } from '@/model/trip-exchange/TripExchangeFormat';
+import { formatGearWeight } from '@/model/weight/WeightText';
 import app from '@/model/app/App';
 
 interface Props {

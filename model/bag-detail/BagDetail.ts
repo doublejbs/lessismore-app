@@ -980,6 +980,11 @@ class BagDetail implements BagScheduleWriter {
     this.weight = value;
   }
 
+  // 총 무게(g). 파운드·온스는 반올림한 kg이 아니라 이 값에서 환산한다(WU-3).
+  public getWeightGram(): number {
+    return Number(this.weight) || 0;
+  }
+
   public getWeight() {
     return Math.round((Number(this.weight) / 1000) * 100) / 100;
   }
@@ -1144,6 +1149,10 @@ class BagDetail implements BagScheduleWriter {
 
   private setUsedWeight(value: number) {
     this.usedWeight = value;
+  }
+
+  public getUsedWeightGram(): number {
+    return this.usedWeight;
   }
 
   public getUsedWeight() {

@@ -106,7 +106,6 @@ const GroupMemberBagView: FC<Props> = ({ bag }) => {
                   getGearUnitText={count =>
                     l10n.t('group.member.sectionGearUnit', { count })
                   }
-                  weightUnitText={l10n.t('group.member.sectionWeightUnit')}
                   separatorText={l10n.t('group.member.sectionSeparator')}
                   emptyText={l10n.t('group.member.emptyGears')}
                   onSelectGear={gearId => router.push(`/gear-detail/${gearId}`)}

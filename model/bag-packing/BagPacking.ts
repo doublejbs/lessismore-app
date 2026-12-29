@@ -252,17 +252,25 @@ class BagPacking {
     return Math.round((this.getPackedCount() / total) * 100);
   }
 
-  // 챙긴 장비 무게 합(kg, 소수점 둘째 자리 반올림).
-  public getPackedWeight() {
-    const gram = this.gears.reduce(
+  // 챙긴 장비 무게 합(g). 파운드·온스는 반올림한 kg이 아니라 이 값에서 환산한다(WU-3).
+  public getPackedWeightGram(): number {
+    return this.gears.reduce(
       (acc, gear) =>
         this.packedIds.has(gear.getId())
           ? acc + Number(gear.getWeight() || 0)
           : acc,
       0
     );
+  }
 
-    return this.toKg(gram);
+  // 챙긴 장비 무게 합(kg, 소수점 둘째 자리 반올림).
+  public getPackedWeight() {
+    return this.toKg(this.getPackedWeightGram());
+  }
+
+  // 배낭 총 무게(g).
+  public getTotalWeightGram() {
+    return this.weight;
   }
 
   // 배낭 총 무게(kg, 소수점 둘째 자리 반올림).

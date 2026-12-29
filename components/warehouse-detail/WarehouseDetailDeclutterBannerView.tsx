@@ -6,6 +6,7 @@ import WarehouseDetail from '../../model/warehouse-detail/WarehouseDetail';
 import PretendardText from '../PretendardText';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
+import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
   warehouseDetail: WarehouseDetail;
@@ -23,7 +24,10 @@ const WarehouseDetailDeclutterBannerView: FC<Props> = ({ warehouseDetail }) => {
   const message =
     signal.weightG !== null
       ? app.getL10n().t('gearDetail.declutterWithWeight', {
-          weight: signal.weightG.toLocaleString(app.getL10n().language),
+          weight: formatGearWeight(
+            signal.weightG,
+            signal.weightG.toLocaleString(app.getL10n().language)
+          ),
         })
       : app.getL10n().t('gearDetail.declutterWithoutWeight');
 
