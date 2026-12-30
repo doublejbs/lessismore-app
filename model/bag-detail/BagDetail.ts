@@ -25,6 +25,10 @@ import {
   parseGearRoles,
   resolveGearRole,
 } from '@/model/gear-role/GearRoles';
+import {
+  getWeightBreakdown,
+  WeightBreakdown,
+} from '@/model/weight/WeightBreakdown';
 import GroupInvitePromptAction from '@/model/bag-detail/GroupInvitePromptAction';
 import { BagActivitySummary } from '@/model/bag/BagActivitySummary';
 import { setBagInfoEditContext } from '@/model/bag-detail/BagInfoEditHandoff';
@@ -1054,6 +1058,16 @@ class BagDetail implements BagScheduleWriter {
       this.gears.map(gear => ({
         id: gear.getId(),
         category: gear.getCategory(),
+        weight: gear.getWeight(),
+      }))
+    );
+  }
+
+  // 카테고리별 무게와 비중(WB-1).
+  public getWeightBreakdown(): WeightBreakdown {
+    return getWeightBreakdown(
+      this.gears.map(gear => ({
+        category: gear.getGroupCategory(),
         weight: gear.getWeight(),
       }))
     );

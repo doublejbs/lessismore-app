@@ -1,6 +1,7 @@
 import { DocumentData } from 'firebase/firestore';
 import { toDate } from '../community/CommunityData';
 import GearFilter from '../gear/GearFilter';
+import { getWeightBreakdown, WeightBreakdown } from '../weight/WeightBreakdown';
 import PublicTripGear from './PublicTripGear';
 import TripExchangeNightsBucket from './TripExchangeNightsBucket';
 import TripExchangeSeason from './TripExchangeSeason';
@@ -10,21 +11,6 @@ import {
   formatTripWeight,
   formatTripYearMonth,
 } from './TripExchangeFormat';
-
-// 카테고리별 무게 분해의 한 칸(TX-5) — 배낭 상세 요약(BagDetailSummaryView)과 같은 규칙.
-export interface PublicTripCategoryShare {
-  readonly category: string;
-  readonly percentage: number;
-}
-
-// 배낭 상세 요약과 같은 `핵심 장비` 묶음(배낭·텐트·침낭·매트).
-export const PUBLIC_TRIP_BASE_KEY = '__base__';
-const BASE_CATEGORIES: string[] = [
-  GearFilter.Backpack,
-  GearFilter.Tent,
-  GearFilter.SleepingBag,
-  GearFilter.Mat,
-];
 
 // 목록 행 구성 줄(TX-4)에서 먼저 고르는 핵심 장비 그룹과 그 순서 — 텐트·침낭·매트·배낭.
 const COMPOSITION_CORE_GROUPS: GearFilter[] = [
@@ -303,26 +289,13 @@ class PublicTrip {
   }
 
   // 카테고리별 무게 분해 — 보는 쪽이 장비 목록으로 계산한다(TX-1).
-  public getCategoryShares(): PublicTripCategoryShare[] {
-    const weights = new Map<string, number>();
-    let total = 0;
-
-    this.gears.forEach(gear => {
-      const category: string = gear.getGroupCategory();
-      const key = BASE_CATEGORIES.includes(category)
-        ? PUBLIC_TRIP_BASE_KEY
-        : category;
-
-      weights.set(key, (weights.get(key) ?? 0) + gear.getWeight());
-      total += gear.getWeight();
-    });
-
-    return Array.from(weights.entries())
-      .map(([category, weight]) => ({
-        category,
-        percentage: total > 0 ? (weight / total) * 100 : 0,
+  public getWeightBreakdown(): WeightBreakdown {
+    return getWeightBreakdown(
+      this.gears.map(gear => ({
+        category: gear.getGroupCategory(),
+        weight: gear.getWeight(),
       }))
-      .sort((left, right) => right.percentage - left.percentage);
+    );
   }
 }
 
