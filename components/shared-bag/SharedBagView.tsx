@@ -15,7 +15,8 @@ import { Acg, AcgType, Color } from '@/constants/DesignTokens';
 import SharedBag from '@/model/shared-bag/SharedBag';
 import Gear from '@/model/gear/Gear';
 import app from '@/model/app/App';
-import { formatGearWeight } from '@/model/weight/WeightText';
+import { isMultipleQuantity } from '@/model/gear-quantity/GearQuantities';
+import { getGearWeightParts } from '@/model/gear-quantity/GearQuantityText';
 
 interface Props {
   sharedBag: SharedBag;
@@ -115,7 +116,11 @@ const SharedBagView: FC<Props> = ({ sharedBag }) => {
           <View style={styles.divider} />
 
           {gears.map(gear => (
-            <GearRow key={gear.getId()} gear={gear} />
+            <GearRow
+              key={gear.getId()}
+              gear={gear}
+              quantity={sharedBag.getGearQuantity(gear)}
+            />
           ))}
         </ScrollView>
       )}
@@ -125,11 +130,12 @@ const SharedBagView: FC<Props> = ({ sharedBag }) => {
 
 interface GearRowProps {
   gear: Gear;
+  quantity: number;
 }
 
 // 읽기전용 장비 행 — 탭·편집·삭제·체크 없음.
 // 장비 썸네일은 표시하지 않는다(DataModel §1 장비 이미지 미제공 원칙).
-const GearRow: FC<GearRowProps> = observer(({ gear }) => {
+const GearRow: FC<GearRowProps> = observer(({ gear, quantity }) => {
   const company = gear.getDisplayCompany();
   const weight = gear.getWeight();
 
@@ -154,9 +160,11 @@ const GearRow: FC<GearRowProps> = observer(({ gear }) => {
         ) : null}
       </View>
 
-      {weight ? (
+      {weight || isMultipleQuantity(quantity) ? (
         <PretendardText style={styles.gearWeight} weight='medium'>
-          {formatGearWeight(weight)}
+          {getGearWeightParts(weight, quantity).join(
+            app.getL10n().t('common.metaSeparator')
+          )}
         </PretendardText>
       ) : null}
     </View>

@@ -79,7 +79,9 @@ class CatalogMatchFinder {
   // 한 묶음이라도 실패하면 나머지를 마친 뒤 던진다.
   public async find(items: readonly GearImportItem[]): Promise<void> {
     const targets = items.flatMap(item => {
-      const query = item.isMultiple ? null : buildCatalogQuery(item.name);
+      const query = item.isWeightMultiplied
+        ? null
+        : buildCatalogQuery(item.name);
 
       return query ? [{ item, query }] : [];
     });

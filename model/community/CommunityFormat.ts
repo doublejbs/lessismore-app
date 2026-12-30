@@ -1,3 +1,5 @@
+import { parseGearQuantity } from '@/model/gear-quantity/GearQuantities';
+import { getWeightSum } from '@/model/weight/WeightBreakdown';
 import {
   formatBagSnapshotDateRange,
   formatBagSnapshotRelativeTime,
@@ -56,7 +58,12 @@ export const getCommunityBagSnapshotGroups = (
       {
         filter,
         gears: group,
-        totalWeight: group.reduce((total, gear) => total + gear.weight, 0),
+        totalWeight: getWeightSum(
+          group.map(({ weight, quantity }) => ({
+            weight,
+            quantity: parseGearQuantity(quantity),
+          }))
+        ),
       },
     ];
   });

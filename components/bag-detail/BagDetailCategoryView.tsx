@@ -8,7 +8,6 @@ import BagDetail from '@/model/bag-detail/BagDetail';
 import PretendardText from '@/components/PretendardText';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { Acg, AcgType } from '@/constants/DesignTokens';
-import { getWeightSum } from '@/model/weight/WeightBreakdown';
 import { formatCategoryWeight } from '@/model/weight/WeightText';
 
 interface Props {
@@ -26,7 +25,7 @@ const BagDetailCategoryView: FC<Props> = ({
 }) => {
   const categoryRef = useRef<View>(null);
   const name = bagDetail.getCategoryName(category.getFilter());
-  const weightSum = getWeightSum(gears.map(gear => gear.getWeight()));
+  const weightSum = bagDetail.getGearsWeight(gears);
   // 무게를 모르는 카테고리는 이름만 둔다(WB-2).
   const subtotal = weightSum > 0 ? formatCategoryWeight(weightSum) : '';
 

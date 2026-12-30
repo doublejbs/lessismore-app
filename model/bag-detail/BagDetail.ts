@@ -17,7 +17,11 @@ import { getPhaseLabel, getTripPhase } from '@/model/bag/TripPhaseHelper';
 import TripPhase from '@/model/bag/TripPhase';
 import { resolveBagTotalWeight } from '@/model/bag/BagTotalWeight';
 import GearRole from '@/model/gear-role/GearRole';
-import { getLateGearRoleSaveCount } from '@/model/gear-role/GearRoleSaveSignal';
+import {
+  getLateBagSaveCount,
+  notifyLateBagSave,
+  readLatestBag,
+} from '@/model/store/BagSaveSignal';
 import {
   getGearRoleWeights,
   GearRoleMap,
@@ -26,7 +30,14 @@ import {
   resolveGearRole,
 } from '@/model/gear-role/GearRoles';
 import {
+  getGearQuantity,
+  GearQuantityMap,
+  parseGearQuantities,
+  WeighedGear,
+} from '@/model/gear-quantity/GearQuantities';
+import {
   getWeightBreakdown,
+  getWeightSum,
   WeightBreakdown,
 } from '@/model/weight/WeightBreakdown';
 import GroupInvitePromptAction from '@/model/bag-detail/GroupInvitePromptAction';
@@ -76,6 +87,8 @@ class BagDetail implements BagScheduleWriter {
   private gears: Gear[] = [];
   // 이 여행에서 정한 착용·소모품 구분(BW-1).
   private gearRoles: GearRoleMap = new Map();
+  // 이 여행에 담은 장비 수량(GQ-1).
+  private gearQuantities: GearQuantityMap = new Map();
   private toAddGears: Gear[] = [];
   private warehouseVisible = false;
   private searchVisible = false;
@@ -139,7 +152,7 @@ class BagDetail implements BagScheduleWriter {
   // 오프라인 상세 열람 측정(`offline_trip_open`)은 화면 한 번에 한 번만 남긴다 — 포커스마다 다시 그린다.
   private offlineOpenLogged = false;
   private disposeNetworkReaction: (() => void) | null = null;
-  private disposeGearRoleReaction: (() => void) | null = null;
+  private disposeSaveReaction: (() => void) | null = null;
 
   private constructor(
     private readonly router: ImperativeRouter,
@@ -165,7 +178,7 @@ class BagDetail implements BagScheduleWriter {
       | 'networkStatus'
       | 'offlineTripStore'
       | 'disposeNetworkReaction'
-      | 'disposeGearRoleReaction'
+      | 'disposeSaveReaction'
       | 'routeList'
       | 'routesLoading'
       | 'linkedGroupRequestId'
@@ -174,7 +187,7 @@ class BagDetail implements BagScheduleWriter {
       networkStatus: false,
       offlineTripStore: false,
       disposeNetworkReaction: false,
-      disposeGearRoleReaction: false,
+      disposeSaveReaction: false,
       routeList: false,
       routesLoading: false,
     });
@@ -200,16 +213,16 @@ class BagDetail implements BagScheduleWriter {
   }
 
   /**
-   * BW-3: 나누기 화면을 떠난 뒤에 저장이 끝나면 다시 읽는다. 이 여행의 저장에만 반응하고, 래퍼가 마운트
+   * BW-3·GQ-2: 나누기·담기 화면을 떠난 뒤에 저장이 끝나면 다시 읽는다. 이 여행의 저장에만 반응하고, 래퍼가 마운트
    * 동안 건다.
    */
-  public startGearRoleWatch(): void {
-    if (this.disposeGearRoleReaction) {
+  public startSaveWatch(): void {
+    if (this.disposeSaveReaction) {
       return;
     }
 
-    this.disposeGearRoleReaction = reaction(
-      () => getLateGearRoleSaveCount(this.id),
+    this.disposeSaveReaction = reaction(
+      () => getLateBagSaveCount(this.id),
       () => {
         void this.initialize();
       }
@@ -219,8 +232,8 @@ class BagDetail implements BagScheduleWriter {
   public dispose(): void {
     this.disposeNetworkReaction?.();
     this.disposeNetworkReaction = null;
-    this.disposeGearRoleReaction?.();
-    this.disposeGearRoleReaction = null;
+    this.disposeSaveReaction?.();
+    this.disposeSaveReaction = null;
   }
 
   public getOfflineTrip() {
@@ -405,6 +418,7 @@ class BagDetail implements BagScheduleWriter {
     this.setEditDate(bag.editDate);
     this.setGears(this.bagStore.toOwnedGearsFromData(snapshot.gears));
     this.setGearRoles(parseGearRoles(bag.gearRoles));
+    this.setGearQuantities(parseGearQuantities(bag.gearQuantities));
     this.setWarehouseEmpty(false);
     this.setStartDate(bag.startDate);
     this.setEndDate(bag.endDate);
@@ -451,7 +465,6 @@ class BagDetail implements BagScheduleWriter {
 
     void this.loadLinkedGroup(linkedGroups);
 
-    const lateSaveCount = getLateGearRoleSaveCount(this.id);
     const {
       name,
       weight,
@@ -466,16 +479,16 @@ class BagDetail implements BagScheduleWriter {
       activity,
       tripExchangeExcluded,
       gearRoles,
-    } = await this.bagStore.getBagWithAllFilter(this.id);
+      gearQuantities,
+    } = await readLatestBag(this.id, () =>
+      this.bagStore.getBagWithAllFilter(this.id)
+    );
     this.setName(name);
     this.setWeight(weight);
     this.setEditDate(editDate);
     this.setGears(gears);
-
-    // 읽는 동안 구분 저장이 끝났으면 이 값은 옛 값일 수 있다 — 그 저장이 부른 다시 읽기에 맡긴다(BW-3).
-    if (lateSaveCount === getLateGearRoleSaveCount(this.id)) {
-      this.setGearRoles(gearRoles);
-    }
+    this.setGearQuantities(gearQuantities);
+    this.setGearRoles(gearRoles);
 
     // 라벨이 초기화 뒤에 바뀌어 튀지 않도록 첫 렌더 전에 기다린다. 빈 배낭에서만 1건 읽는다.
     await this.loadWarehouseState();
@@ -1007,12 +1020,9 @@ class BagDetail implements BagScheduleWriter {
   }
 
   private calculateUsedWeight() {
-    const usedWeight = this.gears.reduce(
-      (acc: number, gear) =>
-        gear.hasUsed(this.id) ? acc + Number(gear.getWeight()) : acc,
-      0
-    );
-    this.setUsedWeight(usedWeight);
+    const usedGears = this.gears.filter(gear => gear.hasUsed(this.id));
+
+    this.setUsedWeight(getWeightSum(this.toWeighedGears(usedGears)));
   }
 
   private setName(value: string) {
@@ -1029,14 +1039,34 @@ class BagDetail implements BagScheduleWriter {
 
   // 총 무게(g). 저장값을 읽을 수 없으면 장비 합이다(BW-2). 파운드·온스는 반올림한 kg이 아니라 이 값에서 환산한다(WU-3).
   public getWeightGram(): number {
-    return resolveBagTotalWeight(
-      this.weight,
-      this.gears.map(gear => ({ id: gear.getId(), weight: gear.getWeight() }))
-    );
+    return resolveBagTotalWeight(this.weight, this.toWeighedGears(this.gears));
   }
 
   public getWeight() {
     return Math.round((this.getWeightGram() / 1000) * 100) / 100;
+  }
+
+  private setGearQuantities(value: GearQuantityMap) {
+    this.gearQuantities = value;
+  }
+
+  // 이 여행에 담은 수량. 정하지 않았으면 1이다(GQ-1).
+  public getGearQuantity(gear: Gear): number {
+    return getGearQuantity(this.gearQuantities, gear.getId());
+  }
+
+  // 무게 계산에 넘기는 모양. `weight`는 한 개 무게다.
+  private toWeighedGears(gears: Gear[]): (WeighedGear & { id: string })[] {
+    return gears.map(gear => ({
+      id: gear.getId(),
+      weight: gear.getWeight(),
+      quantity: this.getGearQuantity(gear),
+    }));
+  }
+
+  // 카테고리 소계(g).
+  public getGearsWeight(gears: Gear[]): number {
+    return getWeightSum(this.toWeighedGears(gears));
   }
 
   private setGearRoles(value: GearRoleMap) {
@@ -1059,6 +1089,7 @@ class BagDetail implements BagScheduleWriter {
         id: gear.getId(),
         category: gear.getCategory(),
         weight: gear.getWeight(),
+        quantity: this.getGearQuantity(gear),
       }))
     );
   }
@@ -1069,6 +1100,7 @@ class BagDetail implements BagScheduleWriter {
       this.gears.map(gear => ({
         category: gear.getGroupCategory(),
         weight: gear.getWeight(),
+        quantity: this.getGearQuantity(gear),
       }))
     );
   }
@@ -1108,11 +1140,7 @@ class BagDetail implements BagScheduleWriter {
   }
 
   private updateWeight() {
-    const totalWeight = this.gears.reduce(
-      (acc: number, gear) => acc + Number(gear.getWeight()),
-      0
-    );
-    this.setWeight(totalWeight.toString());
+    this.setWeight(this.getGearsWeight(this.gears).toString());
   }
 
   public hasGearWith(id: string) {
@@ -1212,8 +1240,11 @@ class BagDetail implements BagScheduleWriter {
           [gear],
           filteredGears
         );
-        this.setGears(filteredGears);
+        // 저장하는 동안 새로 읽은 장비를 되돌리지 않게 지금 목록에서 뺀다.
+        this.setGears(this.gears.filter(g => !g.isSame(gear)));
         this.updateWeight();
+        // 읽고 있던 옛 값이 뺀 장비를 되살리지 않고, 화면이 몰랐던 장비도 보이게 다시 읽는다.
+        notifyLateBagSave(this.id);
       },
     });
   }

@@ -144,7 +144,7 @@
 | `nameJapanese` | string? | 일본어 이름(2026-12-23). 브랜드 일본 공식 표기를 확인한 카탈로그 장비에만 있다. 언어별 표시 규칙은 [Localization.md](Localization.md) L10N-13. 담을 때 사용자 문서로 복사하고, 사용자가 이름을 고치면 비운다 |
 | `company` | string | 제조사 (캐논컬) |
 | `companyKorean` | string | 제조사 한글명 |
-| `weight` | string \| number | **그램(g) 단위**. 인터페이스 선언은 string이지만 `Gear.getData()`는 number(`+this.weight`)로 저장 — 실제 문서에는 양쪽 타입이 혼재할 수 있다. 합산 시 `parseInt`/`Number` 변환 |
+| `weight` | string \| number | **그램(g) 단위**. 인터페이스 선언은 string이지만 `Gear.getData()`는 number(`+this.weight`)로 저장 — 실제 문서에는 양쪽 타입이 혼재할 수 있다. 합산할 때는 `parseGearWeight` 하나로 읽는다 — 소수를 살리고, 쉼표·`g`가 섞인 문자열도 읽으며, 못 읽는 값과 음수는 0이다 |
 | `imageUrl` | string? | **문서 경로에 따라 의미가 다르다**(§1, 2026-07-29 개정). `users/{uid}/gears/{id}`: **사용자가 올린 본인 장비 사진**의 Storage 다운로드 URL — 읽고 쓴다(GD-13), 업로더 본인 화면에만 표시. `gear/{id}`(카탈로그): 크롤 이미지라 **읽지 않는다**(값은 보존). 사용자 문서에 값이 없으면 이미지 없음으로 취급하며, **카탈로그 값으로 폴백하지 않는다** |
 | `color` | string | 자유 입력 문자열 (영문/원문) |
 | `colorKorean` | string? | 색상 한글. **표시는 `colorKorean \|\| color`** (웹 크롤 파이프라인 기록, 옵셔널). `colorKorean`이 없어 원본값으로 떨어질 때는 **첫 글자만 대문자로 정규화해 표시한다** — 크롤 값이 `black`처럼 소문자 영문이라 그대로 노출하면 표시 품질이 떨어진다(2026-07-29 실측). 한글 매핑 확대는 미해결 |
@@ -216,9 +216,10 @@
 | 필드 | 타입 | 비고 |
 | --- | --- | --- |
 | `name` | string | 배낭 이름 |
-| `weight` | number | 총 무게(g). 담긴 장비 weight 합 (BD-스펙 참조) |
+| `weight` | number | 총 무게(g). 담긴 장비의 `weight × 수량` 합 ([GearQuantity.md](GearQuantity.md) GQ-1) |
 | `gears` | string[] | 담긴 장비 ID 배열 (`users/{uid}/gears` 참조) |
 | `gearRoles` | map | 장비별 구분 `{ [gearId]: 'carried' \| 'worn' \| 'consumable' }` ([BaseWeight.md](BaseWeight.md) BW-1). 옵셔널. 기본값(그룹 카테고리 `food`는 `consumable`, 그 외 `carried`)과 같은 값은 저장하지 않는다. 모르는 값과 `gears`에 없는 ID는 무시한다. 복사할 때 함께 옮긴다 `[제안]` |
+| `gearQuantities` | map | 장비별 수량 `{ [gearId]: number }` ([GearQuantity.md](GearQuantity.md) GQ-1). 옵셔널. 2~99의 정수만 저장한다. 그 밖의 값과 `gears`에 없는 ID는 무시하고 1로 읽는다. 복사할 때 함께 옮긴다 `[제안]` |
 | `startDate` | string | ISO 8601 문자열. 생성·복사가 항상 `toISOString()`으로 쓰지만, **레거시 문서에는 없을 수 있다** — 배낭 목록의 **날짜 정렬**에서 방향과 무관하게 뒤로 보낸다([Bag.md](Bag.md) BAG-6, DM-25) |
 | `endDate` | string | ISO 8601 문자열 |
 | `editDate` | string | ISO 8601 문자열, 수정 시 갱신 |
@@ -590,13 +591,15 @@
 | `gears` | string[] | 장비 ID 배열 (`users/{uid}/gears` 참조 — 카탈로그 `/gear` 아님) |
 | `weight` | number | 저장 시점 합계 무게(g) 캐시 |
 | `gearRoles` | map | 장비별 구분. DM-5 `gearRoles`와 같은 모양이고 여행에서 그대로 옮긴다. 옵셔널 ([BaseWeight.md](BaseWeight.md) BW-4) `[제안]` |
+| `gearQuantities` | map | 장비별 수량. DM-5 `gearQuantities`와 같은 모양이고 여행에서 그대로 옮긴다. 옵셔널 ([GearQuantity.md](GearQuantity.md) GQ-5) `[제안]` |
 | `createdAt` | string | 생성 시각 ISO 8601 |
 | `editDate` | string | 마지막 수정 시각 ISO 8601 |
 
 - **템플릿은 `gear.bags[]` ↔ `bag.gears[]` 양방향 불변식(DM-11) 대상이 아니다.** 템플릿 저장·수정·삭제와 장비 삭제 어느 쪽도 상대를 갱신하지 않는다 — 장비 삭제 후 템플릿에 남는 stale ID는 템플릿에서 배낭을 만드는 시점([BagTemplate.md](BagTemplate.md) BT-3)에 걸러진다(존재하는 장비만 담고 `weight` 재계산).
 - **수정 경로는 템플릿 상세(BT-4)의 두 가지뿐이며, 어느 쪽이든 템플릿 문서 하나만 갱신한다**:
   - **이름 수정**: `name` + `editDate`(수정 시점 ISO).
-  - **장비 편집 확정**: `gears`(담긴 장비 ID) + `weight`(담긴 장비 `weight` 합으로 재계산 — 캐시 갱신) + `editDate`. 담거나 뺀 장비의 `gearRoles` 값은 지운다. 장비 문서의 `bags`는 건드리지 않는다(위 불변식 항목). 문서가 1개라 트랜잭션·배치가 필요 없다.
+  - **장비 편집 확정**: `gears`(저장된 목록에 이번에 담거나 뺀 장비만 반영) + `weight`(담긴 장비의 `weight × 수량` 합으로 재계산 — 캐시 갱신) + `editDate`. 담거나 뺀 장비의 `gearRoles`·`gearQuantities` 값은 지운다. 장비 문서의 `bags`는 건드리지 않는다(위 불변식 항목). 문서는 1개지만 수량 저장과 겹칠 수 있어 저장된 값을 다시 읽는 트랜잭션으로 쓴다(GQ-2).
+  - **수량 저장**: 바뀐 장비의 `gearQuantities` 값 + `weight` + `editDate`(GQ-2).
 - **BT-3 생성은 템플릿의 `gears`를 중복 제거(Set)한 뒤 사용한다** — 배열에 같은 ID가 중복으로 남아 있어도 새 배낭의 `gears`에 한 번만 담기고, 같은 장비 문서에 배치 update가 중복으로 걸리거나 `weight`가 이중 합산되지 않는다(방어 처리 — BT-1 저장은 배낭의 `gears`를 그대로 복사하므로 원본에 중복이 있으면 템플릿에도 남는다).
 - `weight`는 저장·수정 시점 캐시라 이후 장비 무게 수정을 따라가지 않는다 — BT-3 생성 시 재계산되므로 목록·상세 표시용으로만 쓴다. BT-4 장비 편집 확정 시에도 재계산돼 캐시가 갱신된다.
 - **보안 규칙 확인 필요**: 규칙 파일이 이 레포에 없어(콘솔 관리) `users/{uid}/bagTemplates` 읽기/쓰기 허용 여부를 구현 전에 확인해야 한다 — [BagTemplate.md](BagTemplate.md) §8 미해결 질문.
@@ -755,7 +758,8 @@
 | `gears[].gearId` | string? | **카탈로그 장비(`/gear/{gearId}`)일 때만** 그 공개 카탈로그 ID(2026-09-05, CM-4 장비 상세 이동용). 사용자 정의 장비(`isCustom`)는 키를 넣지 않는다 — `users/{uid}/gears` 문서 ID는 절대 저장하지 않는다 |
 | `gears[].company` | string | `companyKorean || company` 표시값 |
 | `gears[].name` | string | `nameKorean || name` 표시값 |
-| `gears[].weight` | number | g |
+| `gears[].weight` | number | 한 개 무게(g) |
+| `gears[].quantity` | number? | 수량. 2 이상일 때만 넣는다. `totalWeight`는 수량을 곱한 값이다 ([GearQuantity.md](GearQuantity.md) GQ-7) |
 | `gears[].category` | string | DM-4 카테고리 키 |
 
 - `bagSnapshot`에는 원본 `bagId`, 사용자 정의 장비 ID, 좌표, 경로, 건강 활동, 메모,
@@ -870,7 +874,7 @@
 | `destinationName` | string? | 여행지 표시 이름 |
 | `totalWeight` | number | g |
 | `itemCount` | number | 장비 수 |
-| `gears` | array | `{ gearId?, company, name, weight, category }` — DM-28과 동일 |
+| `gears` | array | `{ gearId?, company, name, weight, category, quantity? }` — DM-28과 동일 |
 | `syncedAt` | timestamp | 마지막 동기화 시각. 화면에 노출해 신선도를 알린다 |
 
 - **담지 않는 것: 메모, 정확한 좌표, 이동 경로, 건강·활동 기록(DM-22), 개인 장비 `imageUrl`, 사용자 정의 장비 문서 ID.** DM-28의 제외 목록과 같다.
@@ -1179,12 +1183,13 @@ hit → `Gear` 변환 시 `useless: []`, `used: []`, `bags: []`, `createDate: Da
 | 연산 | 방식 | 함께 갱신되는 문서 |
 | --- | --- | --- |
 | 배낭 장비 저장 `BagStore.save` | `runTransaction` | `bag/{id}`(gears, weight) + 추가 장비의 `bags` + 제거 장비의 `bags`/`used`/`useless` |
+| 여행 장비 수량 저장 `BagStore.updateGearQuantities` | `runTransaction` | `bag/{id}`의 바뀐 `gearQuantities` 키 + `weight`. 같은 여행의 담기·빼기 저장과 순서대로 실행한다 ([GearQuantity.md](GearQuantity.md) GQ-2) |
 | 배낭에 장비 1개 추가 `BagStore.addGear` | `runTransaction` | `bag/{id}` + 장비 문서 |
 | 배낭 삭제 `BagStore.delete` | 배치 | 장비들의 `bags`/`used`/`useless` 정리 + `bag/{id}` 삭제 + `users/{uid}.bags`에서 제거 |
 | 배낭 복사 `BagStore.copy` | `writeBatch` | 새 `bag` 문서 생성 + 담긴 장비들의 `bags`에 새 ID 추가 + `users/{uid}.bags`에 추가 ([Bag.md](Bag.md) BAG-4) |
 | 장비 등록 `GearStore.register` | `writeBatch` | `users/{uid}/gears` + `gear-rank` 증가 |
-| 장비 삭제 `GearStore.remove` | `writeBatch` | 장비 문서 삭제 + 소속 배낭들의 `gears`/`weight` 갱신 + `gear-rank` 감소 |
-| 장비 무게 수정 | `GearStore.update` 후 `BagStore.updateBagsWeight` 배치 | 소속 배낭들의 `weight` |
+| 장비 삭제 `GearStore.remove` | `writeBatch` | 장비 문서 삭제 + 소속 배낭들의 `gears`/`weight` 갱신 + `gear-rank` 감소. 같은 여행의 다른 저장과 순서대로 실행한다 |
+| 장비 무게 수정 | `GearStore.update` 후 `BagStore.updateBagsWeight` `runTransaction` | 소속 배낭들의 `weight`(전부 반영되거나 전부 그대로). 같은 여행의 담기·빼기·수량 저장과 순서대로 실행한다 |
 | 댓글 생성/수정/삭제/좋아요 | `runTransaction` | 댓글 문서 + 요약 문서(카운트 + 별점 집계 `ratingSum`/`ratingCount`/`ratingAvg`) + 부모 `replyCount` / `likeCount` (별점 수정은 요약 델타 반영 위해 updateComment도 트랜잭션) |
 | 박지 유저 후기 생성/수정/삭제 | `runTransaction` | 후기 문서 + 요약 문서(`reviewCount`/`ratingSum`/`ratingAvg`) (DM-20) |
 | 커뮤니티 게시글 좋아요 | `runTransaction` | `community-post-likes` + 게시글 `likeCount` (DM-28) |
@@ -1193,7 +1198,7 @@ hit → `Gear` 변환 시 `useless: []`, `used: []`, `bags: []`, `createDate: Da
 | 커뮤니티 게시글 삭제·회원 탈퇴 | 재시도 가능한 서버 작업 — `lessismore` 레포 Cloud Functions (DM-28 참조) | 게시글·댓글·좋아요·투표 + Storage 사진 + 관련 카운트 (CM-9·CM-12) |
 | 회원 탈퇴 `Firebase.deleteUserData` | 청크 `writeBatch` | `gear-rank` 감소 + `bag` 문서들 + `users/{uid}/gears` 전체 + `comment-likes` + `users/{uid}` 삭제 ([Auth.md](Auth.md) AU-8) |
 
-**양방향 참조 불변식**: `gear.bags[]` ↔ `bag.gears[]`는 항상 쌍으로 갱신되어야 한다. `bag.weight`는 담긴 장비 `weight` 합과 일치해야 한다.
+**양방향 참조 불변식**: `gear.bags[]` ↔ `bag.gears[]`는 항상 쌍으로 갱신되어야 한다. `bag.weight`는 담긴 장비의 `weight × 수량` 합과 일치해야 한다.
 
 **문서 갱신은 모르는 필드를 지우지 않는다**: 장비 수정(`GearStore.update`)은 `Gear.getData()`가 만든 페이로드로 문서를 쓰는데, **전체 덮어쓰기(`setDoc` 무옵션)를 쓰면 페이로드에 없는 필드가 전부 사라진다.** 실제로 이 경로로 `imageUrl`이 유실될 뻔했다(§1). 크롤 파이프라인이 넣는 `specs`·`groupId`·`colorKorean`·`sizeKorean`처럼 앱이 모델에 담지 않는 필드도 같은 위험에 있다. **부분 갱신(`setDoc(..., { merge: true })` 또는 `updateDoc`)을 쓴다** — 모델이 아는 필드만 갱신하고 나머지는 건드리지 않는다.
 
@@ -1251,9 +1256,9 @@ hit → `Gear` 변환 시 `useless: []`, `used: []`, `bags: []`, `createDate: Da
 | `season` | string? | `spring`·`summer`·`autumn`·`winter` (3–5·6–8·9–11·12–2월). 시작일이 없으면 없음 |
 | `nights` | number? | 박 수(KST 날짜 차이, 당일 0). 날짜가 없으면 없음 |
 | `nightsBucket` | string? | 검색용 `day`·`1`·`2`·`3plus` (TX-4) |
-| `totalWeight` | number | 그램. `gears` 무게 합 |
+| `totalWeight` | number | 그램. `gears`의 `weight × quantity` 합 |
 | `gearCount` | number | |
-| `gears` | array | `{id, name, nameKorean, company, companyKorean, category, weight(number, g), isCustom}` — 원본 장비 문서의 표시 필드만. `memo`·`imageUrl`·`used`·`useless`·`bags`는 넣지 않는다 |
+| `gears` | array | `{id, name, nameKorean, company, companyKorean, category, weight(number, 한 개 g), isCustom, quantity?}` — `quantity`는 2 이상일 때만 넣는다([GearQuantity.md](GearQuantity.md) GQ-7). 원본 장비 문서의 표시 필드만. `memo`·`imageUrl`·`used`·`useless`·`bags`는 넣지 않는다 |
 | `gearIds` | string[] | `isCustom == false`인 장비 id만(중복 제거) — 웹 장비별 페이지 `/trips/gear/{gearId}`(TX-11) `array-contains` 쿼리용. 앱은 더 이상 쓰지 않는다(TX-10 폐기 2026-12-16). 필드·색인은 유지 |
 | `campSpotName` | string? | `bag.location.campSpotId`가 있을 때만 그 박지 이름(버전 1 범위 — 유지) |
 | `locationName` | string? | `bag.location.name`(등록 박지·직접 고른 위치 모두, 앞뒤 공백 제거·최대 60자)에서 끝의 번지 토큰(`산`·숫자·`12-1`·`58번지` 등)을 떼어 낸 이름 — 주소형 이름이 좌표 수준으로 정밀해지지 않게. **소유자 `termsVersion >= 2`일 때만.** 좌표는 넣지 않는다 |

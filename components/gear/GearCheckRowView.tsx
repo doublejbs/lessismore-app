@@ -17,6 +17,8 @@ interface Props {
   gear: Gear;
   selected: boolean;
   onPress: () => void;
+  // 여행에 담은 수량(GQ-3).
+  quantity?: number;
   // 메타 줄의 무게 바로 뒤에 붙일 조각.
   extraMeta?: string;
   // 없으면 행에 보이는 글자를 그대로 읽는다.
@@ -44,6 +46,7 @@ const GearCheckRowView: FC<Props> = ({
   selected,
   onPress,
   divided = false,
+  quantity = 1,
   extraMeta = '',
   accessibilityLabel,
 }) => {
@@ -78,7 +81,12 @@ const GearCheckRowView: FC<Props> = ({
           잠긴 것처럼 보여 경계가 흐려진다(2026-08-04 시뮬레이터 확인). */}
       <View style={[styles.row, divided && styles.divided]}>
         <Animated.View style={rowStyle}>
-          <GearView gear={gear} plain extraMeta={extraMeta} />
+          <GearView
+            gear={gear}
+            plain
+            quantity={quantity}
+            extraMeta={extraMeta}
+          />
         </Animated.View>
       </View>
       {/* 빈 원은 항상 보인다 — 선택 전에도 이 행이 고를 수 있는 항목임을 드러낸다.

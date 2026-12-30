@@ -40,12 +40,29 @@ import GearRole from '../gear-role/GearRole';
 import {
   GearRoleChange,
   GearRoleMap,
-  getStoredGearRoleIds,
   parseGearRoles,
   pickGearRoles,
   toGearRolesField,
   toStoredGearRoles,
 } from '../gear-role/GearRoles';
+import {
+  GearQuantityChange,
+  GearQuantityMap,
+  getGearQuantity,
+  parseGearQuantities,
+  toGearQuantitiesField,
+} from '../gear-quantity/GearQuantities';
+import { getWeightSum } from '../weight/WeightBreakdown';
+import BagGearField from './BagGearField';
+import { readStoredGears } from './BagGearReader';
+import {
+  getChangedBagWeight,
+  getStoredGearsWeight,
+  toClearGearFieldUpdates,
+  toGearQuantityUpdates,
+} from './BagGearUpdates';
+import { notifyLateBagSave } from './BagSaveSignal';
+import BagWriteQueue from './BagWriteQueue';
 
 // Firestore `in` 쿼리 값 상한(30개). 초과분은 청크로 나눠 조회한다(DM-25).
 const IN_QUERY_CHUNK_SIZE = 30;
@@ -59,23 +76,15 @@ const toGearRoleUpdates = (
   changes: readonly GearRoleChange[]
 ): (FieldPath | FieldValue | GearRole)[] => {
   return changes.flatMap(({ gearId, role }) => [
-    new FieldPath('gearRoles', gearId),
+    new FieldPath(BagGearField.Roles, gearId),
     role ?? deleteField(),
   ]);
 };
 
-// 저장된 값이 있는 장비만 지운다. 주인 없는 옛 여행은 `weight`·`gears`만 고칠 수 있어, 없는 키까지
-// 지우려 하면 저장 전체가 거부된다(BW-4).
-const toClearGearRoleUpdates = (gearRoles: unknown, gearIds: string[]) => {
-  return toGearRoleUpdates(
-    getStoredGearRoleIds(gearRoles, gearIds).map(gearId => ({
-      gearId,
-      role: null,
-    }))
-  );
-};
-
 class BagStore {
+  // 담기·빼기와 수량·무게 저장을 여행마다 순서대로 처리한다(GQ-2).
+  private readonly writeQueue = new BagWriteQueue(notifyLateBagSave);
+
   public constructor(private readonly firebase: Firebase) {}
 
   // order를 넘기지 않으면 기존 동작(최근 여행순)을 유지한다(BAG-6).
@@ -128,6 +137,7 @@ class BagStore {
         reviewShared,
         gears,
         userId,
+        gearQuantities,
       } = bag.data();
 
       // 링크 공유(shared) 또는 후기 첨부 공개(reviewShared) 둘 중 하나라도 true면 열람 허용(CS-8, DM-20).
@@ -146,6 +156,7 @@ class BagStore {
           gears: [],
           shared,
           reviewShared,
+          gearQuantities: parseGearQuantities(gearQuantities),
         };
       } else {
         const warehouseGears = await this.getBagGears(userId, gears, filters);
@@ -158,6 +169,7 @@ class BagStore {
           endDate,
           shared,
           reviewShared,
+          gearQuantities: parseGearQuantities(gearQuantities),
           gears: warehouseGears.length
             ? warehouseGears.map(gearData => {
                 const {
@@ -211,7 +223,10 @@ class BagStore {
     return await this.getBag(id, [GearFilter.All]);
   }
 
+  // `isLatest`가 false면 앞선 저장이 끝나기 전에 읽은 값이다.
   public async getBag(id: string, filters: GearFilter[]) {
+    const isLatest = await this.waitForGearSaves(id);
+
     const bagIDs = (
       await getDoc(doc(this.getStore(), 'users', this.firebase.getUserId()))
     ).data()?.['bags'];
@@ -235,6 +250,7 @@ class BagStore {
       activity,
       tripExchangeExcluded,
       gearRoles,
+      gearQuantities,
     } = (await getDoc(doc(this.getStore(), 'bag', id))).data() as {
       name: string;
       weight: string;
@@ -249,6 +265,7 @@ class BagStore {
       activity?: BagActivitySummary;
       tripExchangeExcluded?: boolean;
       gearRoles?: unknown;
+      gearQuantities?: unknown;
     };
 
     if (gears.length === 0) {
@@ -266,6 +283,8 @@ class BagStore {
         activity: activity ?? null,
         tripExchangeExcluded: tripExchangeExcluded === true,
         gearRoles: parseGearRoles(gearRoles),
+        gearQuantities: parseGearQuantities(gearQuantities),
+        isLatest,
       };
     } else {
       const warehouseGears = await this.getBagGears(
@@ -287,9 +306,27 @@ class BagStore {
         activity: activity ?? null,
         tripExchangeExcluded: tripExchangeExcluded === true,
         gearRoles: parseGearRoles(gearRoles),
+        gearQuantities: parseGearQuantities(gearQuantities),
         gears: this.toOwnedGears(warehouseGears),
+        isLatest,
       };
     }
+  }
+
+  /**
+   * 진행 중인 담기·빼기·수량 저장이 끝난 뒤에 읽게 한다 — 여행 상세로 돌아왔을 때 옛 값을 읽지 않는다(GQ-2).
+   * 너무 오래 걸려 기다리기를 그만뒀으면 false다.
+   */
+  public async waitForGearSaves(id: string): Promise<boolean> {
+    return this.writeQueue.waitForIdle(id);
+  }
+
+  /** 여러 여행의 장비 목록·무게를 함께 고치는 저장을 앞선 저장 뒤에 실행한다(GQ-5). */
+  public async runAfterGearSaves<T>(
+    ids: readonly string[],
+    task: () => Promise<T>
+  ): Promise<T> {
+    return this.writeQueue.run(ids, task);
   }
 
   /**
@@ -297,6 +334,8 @@ class BagStore {
    * 알럿 없이 `null` — 아래 본인 배낭 읽기들이 함께 쓴다.
    */
   private async readOwnedBagData(id: string): Promise<DocumentData | null> {
+    await this.waitForGearSaves(id);
+
     const [userSnapshot, bagSnapshot] = await Promise.all([
       getDoc(doc(this.getStore(), 'users', this.getUserID())),
       getDoc(doc(this.getStore(), 'bag', id)),
@@ -321,7 +360,11 @@ class BagStore {
    */
   public async getOwnedBagWithGears(
     id: string
-  ): Promise<{ bag: BagItem; gears: Gear[] } | null> {
+  ): Promise<{
+    bag: BagItem;
+    gears: Gear[];
+    gearQuantities: GearQuantityMap;
+  } | null> {
     const bagData = await this.readOwnedBagData(id);
 
     if (!bagData) {
@@ -336,6 +379,7 @@ class BagStore {
     return {
       bag: this.toBagItem(id, bagData),
       gears: this.toOwnedGears(gearDataList),
+      gearQuantities: parseGearQuantities(bagData.gearQuantities),
     };
   }
 
@@ -582,6 +626,8 @@ class BagStore {
     startDate: Dayjs,
     endDate: Dayjs
   ) {
+    await this.waitForGearSaves(id);
+
     const sourceRef = doc(this.getStore(), 'bag', id);
     const sourceSnap = await getDoc(sourceRef);
 
@@ -600,9 +646,13 @@ class BagStore {
       name,
       weight,
       gears,
-      // 장비 구분도 옮긴다(BW-4).
+      // 장비 구분과 수량도 옮긴다(BW-4, GQ-5).
       ...toGearRolesField(
         pickGearRoles(parseGearRoles(sourceData.gearRoles), gears)
+      ),
+      ...toGearQuantitiesField(
+        parseGearQuantities(sourceData.gearQuantities),
+        gears
       ),
       editDate: new Date().toISOString(),
       // 복사도 새로 만든 배낭이므로 생성 시각을 남긴다(BAG-6).
@@ -649,13 +699,15 @@ class BagStore {
    * - 배낭 문서·장비 `bags`·사용자 `bags`를 한 배치로 쓴다(BD-8 복사와 같은 쓰기 범위).
    * - 만든 뒤 새 여행 만들기(`add`)·복사(`copy`)와 같이 출발 알림을 예약한다.
    * - `gearRoles`는 LighterPack 불러오기(BW-5)만 넘긴다. 남의 여행 담기는 기본값으로 시작한다(BW-4).
+   * - `gearQuantities`는 둘 다 넘긴다(GQ-5·GQ-6).
    */
   public async createFromGears(
     name: string,
     gearIDs: string[],
     startDate: Dayjs,
     endDate: Dayjs,
-    gearRoles: GearRoleMap = new Map()
+    gearRoles: GearRoleMap = new Map(),
+    gearQuantities: GearQuantityMap = new Map()
   ) {
     const userId = this.getUserID();
     const uniqueGearIDs = Array.from(new Set(gearIDs));
@@ -672,6 +724,7 @@ class BagStore {
               id: uniqueGearIDs[index],
               ref: gearRefs[index],
               weight: parseGearWeight(snapshot.data().weight),
+              quantity: getGearQuantity(gearQuantities, uniqueGearIDs[index]),
               category: String(snapshot.data().category ?? ''),
             },
           ]
@@ -694,9 +747,13 @@ class BagStore {
 
     batch.set(bagRef, {
       name,
-      weight: existing.reduce((sum, gear) => sum + gear.weight, 0),
+      weight: getWeightSum(existing),
       gears: existing.map(gear => gear.id),
       ...toGearRolesField(toStoredGearRoles(gearRoles, existing)),
+      ...toGearQuantitiesField(
+        gearQuantities,
+        existing.map(gear => gear.id)
+      ),
       editDate: now,
       // 생성 시각(BAG-6 `최근 추가순`).
       createdAt: now,
@@ -788,7 +845,66 @@ class BagStore {
     });
   }
 
+  /**
+   * 바뀐 장비의 수량과 총 무게만 저장하고, 저장한 장비 ID를 돌려준다(GQ-2). 여행에 없는 장비는 건너뛴다.
+   * `allGears`는 화면이 아는 장비다 — 문서에만 있는 장비의 무게는 따로 읽는다.
+   */
+  public async updateGearQuantities(
+    id: string,
+    changes: readonly GearQuantityChange[],
+    allGears: readonly Gear[]
+  ): Promise<string[]> {
+    return this.writeQueue.run(id, async () => {
+      const bagRef = doc(this.getStore(), 'bag', id);
+
+      return runTransaction(this.getStore(), async transaction => {
+        const bagSnap = await transaction.get(bagRef);
+
+        if (!bagSnap.exists()) {
+          throw new Error('Bag document does not exist!');
+        }
+
+        const { gears, gearQuantities } = bagSnap.data();
+        const gearIDs = new Set<string>(gears ?? []);
+        const includedChanges = changes.filter(({ gearId }) =>
+          gearIDs.has(gearId)
+        );
+
+        if (includedChanges.length === 0) {
+          return [];
+        }
+
+        const storedGears = await readStoredGears(
+          transaction,
+          gearIDs,
+          allGears,
+          gearId => this.getGearRef(gearId)
+        );
+
+        transaction.update(
+          bagRef,
+          'weight',
+          getStoredGearsWeight(storedGears, gearQuantities, includedChanges),
+          ...toGearQuantityUpdates(gearQuantities, includedChanges)
+        );
+
+        return includedChanges.map(({ gearId }) => gearId);
+      });
+    });
+  }
+
   public async save(
+    id: string,
+    toAddGears: Gear[],
+    toRemoveGears: Gear[],
+    allGears: Gear[]
+  ) {
+    await this.writeQueue.run(id, () =>
+      this.saveGears(id, toAddGears, toRemoveGears, allGears)
+    );
+  }
+
+  private async saveGears(
     id: string,
     toAddGears: Gear[],
     toRemoveGears: Gear[],
@@ -831,10 +947,28 @@ class BagStore {
         const removeGearSnaps = await Promise.all(removeGearSnapPromises);
 
         // 2. 데이터 처리
-        const gears = bagSnap.data()?.gears || [];
+        const gears: string[] = bagSnap.data()?.gears || [];
         const gearsSet = new Set(gears);
         toAddGears.forEach(gear => gearsSet.add(gear.getId()));
         toRemoveGears.forEach(gear => gearsSet.delete(gear.getId()));
+
+        // 뺀 장비의 구분과 수량을 지운다. 새로 담는 장비에 남은 옛 값(창고에서 지웠다 다시 담은 장비)도
+        // 지워 기본값과 1개로 시작하게 한다(BW-4, GQ-5).
+        const { gearRoles, gearQuantities } = bagSnap.data();
+        const resetGearIds = [
+          ...toRemoveGears.map(gear => gear.getId()),
+          ...toAddGears
+            .map(gear => gear.getId())
+            .filter(gearId => !gears.includes(gearId)),
+        ];
+
+        // 화면이 모르는 장비의 무게까지 읽은 뒤에 쓴다.
+        const storedGears = await readStoredGears(
+          transaction,
+          gearsSet,
+          allGears,
+          gearId => this.getGearRef(gearId)
+        );
 
         // 3. 모든 쓰기 작업 수행
         // Update bag document
@@ -843,18 +977,21 @@ class BagStore {
           'gears',
           Array.from(gearsSet),
           'weight',
-          allGears.reduce(
-            (acc, gear) => acc + parseInt(gear.getWeight() || '0'),
-            0
+          getStoredGearsWeight(
+            storedGears,
+            gearQuantities,
+            resetGearIds.map(gearId => ({ gearId, quantity: 1 }))
           ),
-          // 뺀 장비의 구분을 지운다. 새로 담는 장비에 남은 옛 값(창고에서 지웠다 다시 담은 장비)도 지워
-          // 기본값으로 시작하게 한다(BW-4).
-          ...toClearGearRoleUpdates(bagSnap.data().gearRoles, [
-            ...toRemoveGears.map(gear => gear.getId()),
-            ...toAddGears
-              .map(gear => gear.getId())
-              .filter(gearId => !gears.includes(gearId)),
-          ])
+          ...toClearGearFieldUpdates(
+            BagGearField.Roles,
+            gearRoles,
+            resetGearIds
+          ),
+          ...toClearGearFieldUpdates(
+            BagGearField.Quantities,
+            gearQuantities,
+            resetGearIds
+          )
         );
 
         // Update toAddGears documents
@@ -943,6 +1080,10 @@ class BagStore {
   }
 
   public async addGear(bagId: string, gear: Gear) {
+    await this.writeQueue.run(bagId, () => this.addGearToBag(bagId, gear));
+  }
+
+  private async addGearToBag(bagId: string, gear: Gear) {
     const bagRef = doc(this.getStore(), 'bag', bagId);
     const gearRef = doc(
       this.getStore(),
@@ -965,18 +1106,36 @@ class BagStore {
           throw new Error('Gear document does not exist!');
         }
 
-        const { weight: currentWeight, gears, gearRoles } = bagSnap.data();
-        const gearWeight = parseInt(gear.getWeight() || '0');
+        const {
+          weight: currentWeight,
+          gears,
+          gearRoles,
+          gearQuantities,
+        } = bagSnap.data();
+        // 이미 담긴 장비면 목록도 무게도 그대로다.
         const isIncluded = (gears ?? []).includes(gear.getId());
+        const resetGearIds = isIncluded ? [] : [gear.getId()];
 
         transaction.update(
           bagRef,
           'gears',
           arrayUnion(gear.getId()),
           'weight',
-          (currentWeight || 0) + gearWeight,
-          // `save`와 같이 새로 담는 장비에 남은 옛 구분을 지운다(BW-4).
-          ...toClearGearRoleUpdates(gearRoles, isIncluded ? [] : [gear.getId()])
+          getChangedBagWeight(
+            currentWeight,
+            isIncluded ? 0 : parseGearWeight(gear.getWeight())
+          ),
+          // `save`와 같이 새로 담는 장비에 남은 옛 구분과 수량을 지운다(BW-4, GQ-5).
+          ...toClearGearFieldUpdates(
+            BagGearField.Roles,
+            gearRoles,
+            resetGearIds
+          ),
+          ...toClearGearFieldUpdates(
+            BagGearField.Quantities,
+            gearQuantities,
+            resetGearIds
+          )
         );
 
         transaction.update(gearRef, {
@@ -991,6 +1150,10 @@ class BagStore {
 
   private getStore() {
     return this.firebase.getStore();
+  }
+
+  private getGearRef(gearId: string) {
+    return doc(this.getStore(), 'users', this.getUserID(), 'gears', gearId);
   }
 
   private getUserID() {
@@ -1019,21 +1182,62 @@ class BagStore {
     );
   }
 
-  public async updateBagsWeight(bags: string[], weightDiff: number) {
-    const batch = writeBatch(this.getStore());
+  /**
+   * 창고에서 고친 한 개 무게의 차이를 담긴 여행의 총 무게에 `차이 × 수량`으로 반영한다(GE-5, GQ-5).
+   *
+   * 여행 전부를 트랜잭션 하나로 고친다 — 일부만 반영되면 다시 저장할 때 그 여행에 차이가 두 번 더해진다.
+   * 주인 없는 옛 여행도 고칠 수 있게 `weight`만 쓴다.
+   */
+  public async updateBagsWeight(
+    bags: string[],
+    gearId: string,
+    weightDiff: number
+  ) {
+    await this.runAfterGearSaves(bags, async () => {
+      // 없는 여행을 트랜잭션에서 읽으면 커밋이 규칙에 막힐 수 있어, 장비가 담긴 여행만 먼저 추린다.
+      const bagSnaps = await Promise.all(
+        Array.from(new Set(bags), bagId =>
+          getDoc(doc(this.getStore(), 'bag', bagId))
+        )
+      );
+      const bagRefs = bagSnaps
+        .filter(bagSnap => (bagSnap.data()?.gears ?? []).includes(gearId))
+        .map(bagSnap => bagSnap.ref);
 
-    for (const bagId of bags) {
-      const bagRef = doc(this.getStore(), 'bag', bagId);
-      const bagSnap = await getDoc(bagRef);
-
-      if (bagSnap.exists()) {
-        const currentWeight = bagSnap.data()?.weight || 0;
-        const newWeight = currentWeight + weightDiff;
-        batch.update(bagRef, { weight: newWeight });
+      if (bagRefs.length === 0) {
+        return;
       }
-    }
 
-    await batch.commit();
+      // 여행 ID → 직전 시도가 쓴 무게. 커밋된 뒤 응답만 끊겨 다시 시도해도 두 번 더하지 않는다.
+      const attemptedWeights = new Map<string, number>();
+
+      await runTransaction(this.getStore(), async transaction => {
+        const currentSnaps = await Promise.all(
+          bagRefs.map(bagRef => transaction.get(bagRef))
+        );
+
+        currentSnaps.forEach(bagSnap => {
+          const bagData = bagSnap.data();
+
+          if (!bagData || !(bagData.gears ?? []).includes(gearId)) {
+            return;
+          }
+
+          const quantity = getGearQuantity(
+            parseGearQuantities(bagData.gearQuantities),
+            gearId
+          );
+          const isApplied = attemptedWeights.get(bagSnap.id) === bagData.weight;
+          const weight = getChangedBagWeight(
+            bagData.weight,
+            isApplied ? 0 : weightDiff * quantity
+          );
+
+          attemptedWeights.set(bagSnap.id, weight);
+          transaction.update(bagSnap.ref, { weight });
+        });
+      });
+    });
   }
 
   public async updateShared(id: string, userId: string, shared: boolean) {

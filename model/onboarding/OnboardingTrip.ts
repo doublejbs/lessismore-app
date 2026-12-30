@@ -1,3 +1,4 @@
+import { parseGearWeight } from '@/model/gear/GearWeight';
 import dayjs, { Dayjs } from 'dayjs';
 import { makeAutoObservable, runInAction } from 'mobx';
 import app from '../app/App';
@@ -79,12 +80,6 @@ export interface OnboardingTripCreateResult {
 }
 
 const DRAFT_DATE_FORMAT = 'YYYY-MM-DD';
-
-const parseWeight = (gear: Gear): number => {
-  const weight = parseInt(gear.getWeight() || '0', 10);
-
-  return Number.isFinite(weight) ? weight : 0;
-};
 
 /**
  * 첫 여행 만들기 가이드 화면 도메인(OB-3~OB-9).
@@ -590,7 +585,7 @@ class OnboardingTrip {
 
   public getTotalWeightGram(): number {
     return this.getSelectedGears().reduce(
-      (sum, gear) => sum + parseWeight(gear),
+      (sum, gear) => sum + parseGearWeight(gear.getWeight()),
       0
     );
   }

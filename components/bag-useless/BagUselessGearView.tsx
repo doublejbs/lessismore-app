@@ -26,6 +26,7 @@ const BagUselessGearView: FC<Props> = ({
       gear={gear}
       selected={bagUseless.isSelected(gear)}
       divided={divided}
+      quantity={bagUseless.getGearQuantity(gear)}
       onPress={handlePress}
     />
   );

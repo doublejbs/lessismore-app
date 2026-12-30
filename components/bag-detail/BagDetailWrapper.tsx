@@ -10,10 +10,10 @@ const BagDetailWrapper: FC = () => {
   const [bagDetail] = useState(() => BagDetail.from(router, id ?? ''));
 
   // OF-3: 마운트 동안 연결 변화를 따라 서버 데이터 ↔ 저장본을 바꿔 그린다.
-  // BW-3: 나누기 화면을 떠난 뒤 끝난 저장도 이때 따라간다.
+  // BW-3·GQ-2: 나누기·담기 화면을 떠난 뒤 끝난 저장도 이때 따라간다.
   useEffect(() => {
     bagDetail.startNetworkWatch();
-    bagDetail.startGearRoleWatch();
+    bagDetail.startSaveWatch();
 
     return () => {
       bagDetail.dispose();

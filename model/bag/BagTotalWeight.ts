@@ -1,9 +1,8 @@
 import { parseGearWeight } from '@/model/gear/GearWeight';
-
-interface WeighedGear {
-  readonly id: string;
-  readonly weight: unknown;
-}
+import {
+  sumGearWeights,
+  WeighedGear,
+} from '@/model/gear-quantity/GearQuantities';
 
 // 0 이상으로 읽을 수 있는 값인지. 문자열은 숫자로 시작해야 한다(음수·`NaN`·빈 값 제외).
 const isReadableWeight = (value: unknown): boolean => {
@@ -18,16 +17,13 @@ const isReadableWeight = (value: unknown): boolean => {
  */
 export const resolveBagTotalWeight = (
   storedWeight: unknown,
-  gears: readonly WeighedGear[]
+  gears: readonly (WeighedGear & { readonly id: string })[]
 ): number => {
   if (isReadableWeight(storedWeight)) {
     return parseGearWeight(storedWeight);
   }
 
-  const uniqueGears = new Map(gears.map(({ id, weight }) => [id, weight]));
+  const uniqueGears = new Map(gears.map(gear => [gear.id, gear]));
 
-  return Array.from(uniqueGears.values()).reduce(
-    (sum: number, weight) => sum + parseGearWeight(weight),
-    0
-  );
+  return sumGearWeights(Array.from(uniqueGears.values()));
 };

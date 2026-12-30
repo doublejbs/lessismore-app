@@ -3,10 +3,11 @@ import { getGearDisplayName } from '@/model/gear/GearDisplayName';
 import { getAppLanguage } from '@/model/l10n/L10nRegistry';
 import { GearData } from '@/model/store/GearStore';
 import { GearImportItem } from './GearImportItem';
+import { toComparableWeight } from './GearImportWeight';
 
-// 표시 이름(대소문자·공백 무시)과 무게가 모두 같으면 같은 장비로 본다(GE-10).
+// 표시 이름(대소문자·공백 무시)과 정수로 반올림한 무게가 모두 같으면 같은 장비로 본다(GE-10).
 const toMatchKey = (name: string, weight: number): string => {
-  return `${name.toLowerCase().replace(/\s+/g, '')}\n${weight}`;
+  return `${name.toLowerCase().replace(/\s+/g, '')}\n${toComparableWeight(weight)}`;
 };
 
 /**

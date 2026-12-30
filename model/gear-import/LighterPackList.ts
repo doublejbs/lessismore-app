@@ -1,3 +1,7 @@
+import {
+  isMultipleQuantity,
+  MAX_GEAR_QUANTITY,
+} from '@/model/gear-quantity/GearQuantities';
 import { parseCsv } from './CsvParser';
 import { guessGearCategory } from './GearImportCategory';
 import { GearImportItem } from './GearImportItem';
@@ -34,6 +38,13 @@ const toGrams = (value: string, unit: string): number => {
   return Number.isFinite(grams) ? Math.max(grams, 0) : 0;
 };
 
+// 정수로 반올림한다. 수량을 곱할 무게는 오차가 커지지 않게 소수 둘째 자리까지 남긴다(GQ-6).
+const roundWeight = (grams: number, quantity: number): number => {
+  return isMultipleQuantity(quantity)
+    ? Math.round(grams * 100) / 100
+    : Math.round(grams);
+};
+
 /**
  * LighterPack CSV를 항목으로 바꾼다(GE-10). 열은 순서가 아니라 헤더 이름으로 찾고,
  * 이름이 빈 행은 건너뛴다. 헤더가 없으면 빈 배열이다.
@@ -60,16 +71,24 @@ export const parseLighterPackItems = (csv: string): GearImportItem[] => {
     const description = read('desc');
     const quantity = toQuantity(read('qty'));
     // 수량 0은 무게를 0으로 만들지 않는다 — 고르면 한 개를 가져온다.
-    const multiplier = quantity === 0 ? 1 : quantity;
+    const count = quantity === 0 ? 1 : quantity;
+    // 여행에 저장할 수 없는 수량은 무게에 곱하고 이름에 남긴다(GQ-6).
+    const isWeightMultiplied =
+      !Number.isInteger(count) || count > MAX_GEAR_QUANTITY;
+    const multiplier = isWeightMultiplied ? count : 1;
 
     return [
       {
         key: String(index),
-        name: multiplier === 1 ? name : `${name} ×${multiplier}`,
+        name: isWeightMultiplied ? `${name} ×${multiplier}` : name,
         sourceCategory,
         memo: description.slice(0, MAX_MEMO_LENGTH).trim(),
-        weight: Math.round(toGrams(read('weight'), read('unit')) * multiplier),
-        isMultiple: multiplier !== 1,
+        weight: roundWeight(
+          toGrams(read('weight'), read('unit')) * multiplier,
+          isWeightMultiplied ? 1 : count
+        ),
+        quantity: isWeightMultiplied ? 1 : count,
+        isWeightMultiplied,
         category: guessGearCategory(name, sourceCategory, description),
         worn: read('worn') !== '',
         consumable: read('consumable') !== '',

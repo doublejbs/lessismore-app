@@ -3,6 +3,10 @@ import { getGearDisplayCompany, getGearDisplayName } from '../gear/GearDisplayNa
 import { getGroupForCategory } from '../gear/GearCategoryGroups';
 import GearFilter from '../gear/GearFilter';
 import { parseGearWeight } from '../gear/GearWeight';
+import {
+  getGearTotalWeight,
+  parseGearQuantity,
+} from '../gear-quantity/GearQuantities';
 
 const toText = (value: unknown) => {
   return typeof value === 'string' ? value : '';
@@ -37,7 +41,8 @@ class PublicTripGear {
       parseGearWeight(record.weight),
       record.isCustom === true,
       // 서버 함수가 아직 싣지 않는 사본에는 없다 — 빈 문자열로 두고 영문 이름으로 떨어진다.
-      toText(record.nameJapanese)
+      toText(record.nameJapanese),
+      parseGearQuantity(record.quantity)
     );
   }
 
@@ -50,7 +55,8 @@ class PublicTripGear {
     private readonly category: string,
     private readonly weight: number,
     private readonly custom: boolean,
-    private readonly nameJapanese: string
+    private readonly nameJapanese: string,
+    private readonly quantity: number
   ) {}
 
   public getId() {
@@ -105,9 +111,18 @@ class PublicTripGear {
     return getGroupForCategory(this.category);
   }
 
-  // 그램.
+  // 한 개 무게(g).
   public getWeight() {
     return this.weight;
+  }
+
+  public getQuantity() {
+    return this.quantity;
+  }
+
+  // 수량을 곱한 무게(g, GQ-7).
+  public getTotalWeight() {
+    return getGearTotalWeight({ weight: this.weight, quantity: this.quantity });
   }
 
   public isCustom() {

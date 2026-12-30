@@ -17,8 +17,11 @@ export interface CommunityBagSnapshotGear {
   gearId?: string;
   company: string;
   name: string;
+  // 한 개 무게(g).
   weight: number;
   category: string;
+  // 2개 이상일 때만 있다(GQ-7).
+  quantity?: number;
 }
 
 export interface CommunityBagSnapshotWeatherDay {

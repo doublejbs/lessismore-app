@@ -20,12 +20,13 @@ const BagEditWeightTitleView: FC<Props> = ({
 }) => {
   const initialGrams = weightGrams || 0;
   const [displayWeight, setDisplayWeight] = useState<number>(initialGrams);
-  const previousWeightRef = useRef<number>(initialGrams);
+  // 지금 보이는 값. 애니메이션 도중 값이 바뀌어도 여기서 이어 간다.
+  const displayedWeightRef = useRef<number>(initialGrams);
   const animationRef = useRef<number | null>(null);
 
   useEffect(() => {
     const targetWeight = weightGrams || 0;
-    const startWeight = previousWeightRef.current;
+    const startWeight = displayedWeightRef.current;
     const difference = targetWeight - startWeight;
 
     if (difference === 0) {
@@ -35,6 +36,11 @@ const BagEditWeightTitleView: FC<Props> = ({
     const duration = 300;
     const startTime = Date.now();
 
+    const showWeight = (weight: number) => {
+      displayedWeightRef.current = weight;
+      setDisplayWeight(weight);
+    };
+
     const animate = () => {
       const currentTime = Date.now();
       const elapsed = currentTime - startTime;
@@ -43,13 +49,10 @@ const BagEditWeightTitleView: FC<Props> = ({
       const easeOutQuad = 1 - (1 - progress) * (1 - progress);
       const currentWeight = startWeight + difference * easeOutQuad;
 
-      setDisplayWeight(currentWeight);
+      showWeight(progress < 1 ? currentWeight : targetWeight);
 
       if (progress < 1) {
         animationRef.current = requestAnimationFrame(animate);
-      } else {
-        previousWeightRef.current = targetWeight;
-        setDisplayWeight(targetWeight);
       }
     };
 

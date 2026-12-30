@@ -150,7 +150,7 @@ class App {
     void this.subscriptionStore.initialize();
     const bagStore = new BagStore(this.firebase);
 
-    this.gearStore = new GearStore(this.firebase);
+    this.gearStore = new GearStore(this.firebase, bagStore);
     this.setBagStore(bagStore);
     this.bagTemplateStore = new BagTemplateStore(this.firebase, this.gearStore);
     this.searchStore = new SearchStore(this.firebase);

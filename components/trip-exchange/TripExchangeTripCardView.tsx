@@ -20,7 +20,10 @@ import TripExchangeBlurSurface from '@/model/trip-exchange/TripExchangeBlurSurfa
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import PublicTripGear from '@/model/trip-exchange/PublicTripGear';
 import { TRIP_EXCHANGE_COMPOSITION_LIMIT } from '@/model/trip-exchange/TripExchangeConstants';
-import { formatGearWeight } from '@/model/weight/WeightText';
+import {
+  formatQuantityWeight,
+  getGearWeightLabel,
+} from '@/model/gear-quantity/GearQuantityText';
 import {
   createTripContent,
   TRANSLATION_NAME_FIELD,
@@ -97,7 +100,7 @@ const TripExchangeTripCardView: FC<Props> = ({
       : [
           ...compositionGears.map(
             gear =>
-              `${getGearName(gear)} ${formatGearWeight(gear.getWeight())}`
+              `${getGearName(gear)} ${getGearWeightLabel(gear.getWeight(), gear.getQuantity())}`
           ),
           compositionMore,
         ]),
@@ -116,7 +119,10 @@ const TripExchangeTripCardView: FC<Props> = ({
                   {getGearName(gear)}
                 </PretendardText>
                 <AcgDisplayText style={styles.gearWeight}>
-                  {formatGearWeight(gear.getWeight())}
+                  {formatQuantityWeight(
+                    gear.getTotalWeight(),
+                    gear.getQuantity()
+                  )}
                 </AcgDisplayText>
               </View>
             ))}

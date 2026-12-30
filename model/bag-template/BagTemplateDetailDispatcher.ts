@@ -1,4 +1,3 @@
-import Gear from '@/model/gear/Gear';
 import BagTemplate from '@/model/bag/BagTemplate';
 import BagTemplateStore from '@/model/store/BagTemplateStore';
 import app from '@/model/app/App';
@@ -17,10 +16,6 @@ class BagTemplateDetailDispatcher {
 
   public async updateName(id: string, name: string) {
     await this.store.updateName(id, name);
-  }
-
-  public async updateGears(id: string, gears: Gear[]) {
-    await this.store.updateGears(id, gears);
   }
 
   public async getTemplate(id: string): Promise<BagTemplate | null> {

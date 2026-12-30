@@ -7,6 +7,7 @@ import { Acg, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 import { WeightBreakdownItem } from '@/model/weight/WeightBreakdown';
 import { getWeightBreakdownLabel } from '@/model/weight/WeightBreakdownLabel';
+import { formatQuantityWeight } from '@/model/gear-quantity/GearQuantityText';
 import { formatCategoryWeight } from '@/model/weight/WeightText';
 
 interface Props {
@@ -38,7 +39,11 @@ const WeightBreakdownRowView: FC<Props> = ({ item, color }) => {
   const parts = item.parts.map(part => ({
     category: part.category,
     label: getWeightBreakdownLabel(part.category),
-    weight: formatCategoryWeight(part.weight),
+    weight: formatQuantityWeight(
+      part.weight,
+      part.quantity,
+      formatCategoryWeight
+    ),
   }));
   // 줄은 구분점 뒤에서만 바뀐다 — 점이 다음 줄 맨 앞에 오지 않게 한다.
   const separator = app

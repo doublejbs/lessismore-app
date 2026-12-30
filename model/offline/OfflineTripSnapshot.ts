@@ -1,3 +1,4 @@
+import { GearQuantityData } from '@/model/gear-quantity/GearQuantities';
 import { BagLocation } from '@/model/bag-destination/BagLocation';
 import { BagPointData } from '@/model/bag-point/BagPointData';
 import { CampSpot } from '@/model/camp-site/CampSpotTypes';
@@ -45,6 +46,8 @@ export interface OfflineBagData extends OfflinePackingState {
   weather: WeatherSnapshot | null;
   // 착용·소모품 구분(BW-7). 정한 값이 없거나 이 필드가 생기기 전의 저장본이면 없다 — 기본값으로 읽는다.
   gearRoles?: GearRoleData;
+  // 장비 수량(GQ-7). 2개 이상인 장비가 없거나 이 필드가 생기기 전의 저장본이면 없다 — 1개로 읽는다.
+  gearQuantities?: GearQuantityData;
 }
 
 // 코스(DM-30) — `createdAt`만 ISO 문자열이다(Timestamp → ISO, §4).

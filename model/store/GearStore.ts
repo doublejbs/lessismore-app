@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  DocumentReference,
   getDoc,
   getDocs,
   getDocsFromServer,
@@ -29,6 +30,13 @@ import { moveUnweightedLast } from '../order/WeightOrder';
 import { applyManualGearOrder } from '../order/ManualGearOrder';
 import { toBrandKey } from './BrandKey';
 import { ReviewCache } from '../review/ReviewTypes';
+import { getChangedBagWeight } from './BagGearUpdates';
+import type BagStore from './BagStore';
+import {
+  getGearQuantity,
+  getGearTotalWeight,
+  parseGearQuantities,
+} from '../gear-quantity/GearQuantities';
 
 export interface GearData {
   id: string;
@@ -98,7 +106,10 @@ class GearStore {
     Promise<GearExternalLinks>
   >();
 
-  public constructor(private readonly firebase: Firebase) {}
+  public constructor(
+    private readonly firebase: Firebase,
+    private readonly bagStore: Pick<BagStore, 'runAfterGearSaves'>
+  ) {}
 
   public async getGear(id: string): Promise<Gear> {
     const userGear = await this.getUserGear(id);
@@ -780,74 +791,94 @@ class GearStore {
         return;
       }
 
-      const { bags, weight } = gearSnap.data() as GearData;
-      const batch = writeBatch(this.getStore());
+      const { bags } = gearSnap.data() as GearData;
 
-      for (const bagId of bags) {
-        const bagRef = doc(this.getStore(), 'bag', bagId);
-        const bagSnap = await getDoc(bagRef);
+      // 담긴 여행의 앞선 저장이 끝난 뒤에 지운다 — 서로의 총 무게를 덮지 않게(GQ-5).
+      await this.bagStore.runAfterGearSaves(bags ?? [], () =>
+        this.removeWithBags(gear, gearRef)
+      );
+    } catch (error) {
+      console.error('Error deleting gear:', error);
+    }
+  }
 
-        if (bagSnap.exists()) {
-          const bagData = bagSnap.data();
-          const newWeight = Math.max(0, (bagData.weight || 0) - +weight);
+  // 여행·집계와 장비 삭제. 앞선 저장이 `bags`를 바꿨을 수 있어 장비 문서를 다시 읽는다.
+  private async removeWithBags(gear: Gear, gearRef: DocumentReference) {
+    const gearSnap = await getDoc(gearRef);
 
-          batch.update(bagRef, {
-            weight: newWeight,
-            gears: arrayRemove(gear.getId()),
+    if (!gearSnap.exists()) {
+      return;
+    }
+
+    const { bags, weight } = gearSnap.data() as GearData;
+    const batch = writeBatch(this.getStore());
+
+    for (const bagId of bags ?? []) {
+      const bagRef = doc(this.getStore(), 'bag', bagId);
+      const bagSnap = await getDoc(bagRef);
+
+      if (bagSnap.exists()) {
+        const bagData = bagSnap.data();
+        // 여러 개 담은 여행이면 그만큼 뺀다. 남은 수량 값은 읽을 때 무시한다(GQ-5).
+        const gearWeight = getGearTotalWeight({
+          weight,
+          quantity: getGearQuantity(
+            parseGearQuantities(bagData.gearQuantities),
+            gear.getId()
+          ),
+        });
+
+        batch.update(bagRef, {
+          weight: getChangedBagWeight(bagData.weight, -gearWeight),
+          gears: arrayRemove(gear.getId()),
+        });
+      }
+    }
+
+    // isCustom이 false인 경우 gear-rank 업데이트
+    if (!gear.getIsCustom()) {
+      const gearRankRef = doc(this.getStore(), 'gear-rank', gear.getId());
+      const gearRankDoc = await getDoc(gearRankRef);
+
+      if (gearRankDoc.exists()) {
+        const currentCount = gearRankDoc.data().count || 0;
+
+        if (currentCount <= 1) {
+          // count가 1 이하면 문서 삭제
+          batch.delete(gearRankRef);
+        } else {
+          // count 감소
+          batch.update(gearRankRef, {
+            count: increment(-1),
+            updatedAt: new Date(),
           });
         }
       }
 
-      // isCustom이 false인 경우 gear-rank 업데이트
-      if (!gear.getIsCustom()) {
-        const gearRankRef = doc(this.getStore(), 'gear-rank', gear.getId());
-        const gearRankDoc = await getDoc(gearRankRef);
+      // brand-rank ownerCount 업데이트
+      const brandKey = toBrandKey(gear.getCompanyKorean(), gear.getCompany());
 
-        if (gearRankDoc.exists()) {
-          const currentCount = gearRankDoc.data().count || 0;
+      if (brandKey) {
+        const brandRankRef = doc(this.getStore(), 'brand-rank', brandKey);
+        const brandRankDoc = await getDoc(brandRankRef);
 
-          if (currentCount <= 1) {
-            // count가 1 이하면 문서 삭제
-            batch.delete(gearRankRef);
+        if (brandRankDoc.exists()) {
+          const currentOwnerCount = brandRankDoc.data().ownerCount || 0;
+
+          if (currentOwnerCount <= 1) {
+            batch.delete(brandRankRef);
           } else {
-            // count 감소
-            batch.update(gearRankRef, {
-              count: increment(-1),
+            batch.update(brandRankRef, {
+              ownerCount: increment(-1),
               updatedAt: new Date(),
             });
           }
         }
-
-        // brand-rank ownerCount 업데이트
-        const brandKey = toBrandKey(
-          gear.getCompanyKorean(),
-          gear.getCompany()
-        );
-
-        if (brandKey) {
-          const brandRankRef = doc(this.getStore(), 'brand-rank', brandKey);
-          const brandRankDoc = await getDoc(brandRankRef);
-
-          if (brandRankDoc.exists()) {
-            const currentOwnerCount = brandRankDoc.data().ownerCount || 0;
-
-            if (currentOwnerCount <= 1) {
-              batch.delete(brandRankRef);
-            } else {
-              batch.update(brandRankRef, {
-                ownerCount: increment(-1),
-                updatedAt: new Date(),
-              });
-            }
-          }
-        }
       }
-
-      await batch.commit();
-      await deleteDoc(gearRef);
-    } catch (error) {
-      console.error('Error deleting gear:', error);
     }
+
+    await batch.commit();
+    await deleteDoc(gearRef);
   }
 
   public async getExternalLinks(id: string): Promise<GearExternalLinks> {

@@ -1,5 +1,6 @@
 import { FC, useCallback } from 'react';
 import {
+  AppState,
   View,
   TouchableOpacity,
   StyleSheet,
@@ -16,7 +17,7 @@ import BagEditWarehouseFiltersView from './BagEditWarehouseFiltersView';
 import BagEdit from '../../model/bag-edit/BagEdit';
 import app from '../../model/app/App';
 import BagEditHeaderView from './BagEditHeaderView';
-import BagEditWeightTitleView from './BagEditWeightTitleView';
+import BagEditWeightView from './BagEditWeightView';
 import Layout from '../Layout';
 import { Stack, useFocusEffect } from 'expo-router';
 import { Acg, AcgType, Color, Radius, Spacing } from '@/constants/DesignTokens';
@@ -35,7 +36,6 @@ const IOS_HEADER_BAR_HEIGHT = 44;
 
 const BagEditView: FC<Props> = ({ bagEdit }) => {
   const insets = useSafeAreaInsets();
-  const weightGrams = bagEdit.getWeightGram();
 
   const handlePressBack = () => {
     bagEdit.back();
@@ -53,7 +53,22 @@ const BagEditView: FC<Props> = ({ bagEdit }) => {
   useFocusEffect(
     useCallback(() => {
       bagEdit.initialize();
-    }, [])
+
+      const stopWatch = bagEdit.watchLateSaves();
+
+      // 모아 둔 수량은 앱이 뒤로 갈 때와 화면을 떠날 때 바로 저장한다(GQ-2).
+      const subscription = AppState.addEventListener('change', state => {
+        if (state !== 'active') {
+          bagEdit.flushQuantities();
+        }
+      });
+
+      return () => {
+        stopWatch();
+        subscription.remove();
+        bagEdit.flushQuantities();
+      };
+    }, [bagEdit])
   );
 
   // LG-2 C: iOS 네이티브 헤더 — 무게 카운트업 타이틀을 headerTitle 커스텀 컴포넌트로 이식하고
@@ -64,7 +79,7 @@ const BagEditView: FC<Props> = ({ bagEdit }) => {
         headerShown: IS_IOS,
         headerTransparent: true,
         headerTitle: () => (
-          <BagEditWeightTitleView weightGrams={weightGrams} fontSize={17} />
+          <BagEditWeightView bagEdit={bagEdit} fontSize={17} />
         ),
         headerBackButtonDisplayMode: 'minimal',
         headerRight: () => (
@@ -103,7 +118,7 @@ const BagEditView: FC<Props> = ({ bagEdit }) => {
         ) : (
           <View style={{ paddingHorizontal: Spacing.screenH }}>
             <BagEditHeaderView
-              weightGrams={weightGrams}
+              bagEdit={bagEdit}
               onPressBack={handlePressBack}
               onPressAddGear={handlePressAddGear}
             />

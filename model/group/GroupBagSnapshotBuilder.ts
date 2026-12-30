@@ -1,5 +1,6 @@
 import BagItem from '@/model/bag/BagItem';
 import Gear from '@/model/gear/Gear';
+import { GearQuantityMap } from '@/model/gear-quantity/GearQuantities';
 import CommunityBagSnapshotBuilder from '@/model/community/CommunityBagSnapshotBuilder';
 import { CommunityBagSnapshotGear } from '@/model/community/CommunityData';
 import {
@@ -32,9 +33,15 @@ class GroupBagSnapshotBuilder {
   public static build(
     bagId: string,
     bag: BagItem,
-    gears: Gear[]
+    gears: Gear[],
+    gearQuantities: GearQuantityMap
   ): GroupBagSnapshotContent {
-    return new GroupBagSnapshotBuilder().build(bagId, bag, gears);
+    return new GroupBagSnapshotBuilder().build(
+      bagId,
+      bag,
+      gears,
+      gearQuantities
+    );
   }
 
   public static fromFirestore(
@@ -47,9 +54,10 @@ class GroupBagSnapshotBuilder {
   public build(
     bagId: string,
     bag: BagItem,
-    gears: Gear[]
+    gears: Gear[],
+    gearQuantities: GearQuantityMap
   ): GroupBagSnapshotContent {
-    const base = CommunityBagSnapshotBuilder.build(bag, gears);
+    const base = CommunityBagSnapshotBuilder.build(bag, gears, gearQuantities);
     const snapshot: GroupBagSnapshotContent = {
       bagId,
       // 길이·개수 상한은 보안 규칙 isValidBagSnapshot 과 같은 값이다. 넘으면 거절이 아니라
@@ -133,6 +141,7 @@ class GroupBagSnapshotBuilder {
       name: gear.name,
       weight: gear.weight,
       category: gear.category,
+      ...(gear.quantity ? { quantity: gear.quantity } : {}),
     };
   }
 }

@@ -180,6 +180,7 @@ class GearEdit extends AbstractGearEdit {
     if (this.initialWeight !== updatedGear.getWeight()) {
       await this.dispatcher.updateBagWeight(
         this.gear?.getBags() ?? [],
+        updatedGear.getId(),
         this.initialWeight,
         updatedGear.getWeight()
       );

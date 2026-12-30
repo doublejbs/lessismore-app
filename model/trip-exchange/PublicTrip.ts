@@ -264,8 +264,8 @@ class PublicTrip {
           return left.rank - right.rank;
         }
 
-        if (left.gear.getWeight() !== right.gear.getWeight()) {
-          return right.gear.getWeight() - left.gear.getWeight();
+        if (left.gear.getTotalWeight() !== right.gear.getTotalWeight()) {
+          return right.gear.getTotalWeight() - left.gear.getTotalWeight();
         }
 
         return left.index - right.index;
@@ -294,6 +294,7 @@ class PublicTrip {
       this.gears.map(gear => ({
         category: gear.getGroupCategory(),
         weight: gear.getWeight(),
+        quantity: gear.getQuantity(),
       }))
     );
   }

@@ -1,6 +1,10 @@
 import { ImperativeRouter } from 'expo-router';
 import { makeAutoObservable, observable, runInAction } from 'mobx';
 import Gear from '@/model/gear/Gear';
+import {
+  getGearQuantity,
+  GearQuantityMap,
+} from '@/model/gear-quantity/GearQuantities';
 import GearRole from './GearRole';
 import GearRoleEditDispatcher from './GearRoleEditDispatcher';
 import {
@@ -23,6 +27,7 @@ class GearRoleEdit {
   private gears: Gear[] = [];
   private totalWeight = 0;
   private savedRoles: GearRoleMap = new Map();
+  private gearQuantities: GearQuantityMap = new Map();
   private readonly roles = observable.map<string, GearRole>();
   // 지금 켜고 끄는 구분(위쪽 칩).
   private activeRole = GearRole.Worn;
@@ -45,6 +50,7 @@ class GearRoleEdit {
       | 'dispatcher'
       | 'gears'
       | 'savedRoles'
+      | 'gearQuantities'
       | 'roles'
       | 'mounted'
       | 'closing'
@@ -53,6 +59,7 @@ class GearRoleEdit {
       dispatcher: false,
       gears: observable.ref,
       savedRoles: false,
+      gearQuantities: observable.ref,
       roles: false,
       mounted: false,
       closing: false,
@@ -64,14 +71,14 @@ class GearRoleEdit {
     this.loadFailed = false;
 
     try {
-      const { gears, weight, gearRoles } = await this.dispatcher.get(
-        this.bagId
-      );
+      const { gears, weight, gearRoles, gearQuantities } =
+        await this.dispatcher.get(this.bagId);
 
       runInAction(() => {
         this.gears = gears;
         this.totalWeight = weight;
         this.savedRoles = gearRoles;
+        this.gearQuantities = gearQuantities;
         this.roles.replace(Array.from(gearRoles));
         this.initialized = true;
       });
@@ -115,6 +122,10 @@ class GearRoleEdit {
     return resolveGearRole(this.roles, this.toTarget(gear));
   }
 
+  public getQuantity(gear: Gear): number {
+    return getGearQuantity(this.gearQuantities, gear.getId());
+  }
+
   public isSelected(gear: Gear) {
     return this.getRole(gear) === this.activeRole;
   }
@@ -139,6 +150,7 @@ class GearRoleEdit {
       this.gears.map(gear => ({
         ...this.toTarget(gear),
         weight: gear.getWeight(),
+        quantity: this.getQuantity(gear),
       }))
     ).base;
   }

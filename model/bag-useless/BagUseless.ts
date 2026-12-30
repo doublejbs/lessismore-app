@@ -2,6 +2,11 @@ import { makeAutoObservable } from 'mobx';
 import BagStore from '@/model/store/BagStore';
 import GearStore from '@/model/store/GearStore';
 import Gear from '@/model/gear/Gear';
+import {
+  getGearQuantity,
+  GearQuantityMap,
+} from '@/model/gear-quantity/GearQuantities';
+import { getWeightSum } from '@/model/weight/WeightBreakdown';
 import GearFilter from '@/model/gear/GearFilter';
 import { ImperativeRouter } from 'expo-router';
 import app from '@/model/app/App';
@@ -12,6 +17,8 @@ class BagUseless {
   }
 
   private gears: Gear[] = [];
+  // 이 여행에 담은 장비 수량(GQ-3).
+  private gearQuantities: GearQuantityMap = new Map();
   private selectedGears: Gear[] = [];
   private uselessGears: Gear[] = [];
   private initialized = false;
@@ -43,8 +50,11 @@ class BagUseless {
   }
 
   private async fetchGears() {
-    const { gears } = await this.bagStore.getBag(this.id, [GearFilter.All]);
+    const { gears, gearQuantities } = await this.bagStore.getBag(this.id, [
+      GearFilter.All,
+    ]);
     this.setGears(gears);
+    this.setGearQuantities(gearQuantities);
 
     return gears;
   }
@@ -55,6 +65,33 @@ class BagUseless {
 
   private setGears(value: Gear[]) {
     this.gears = value;
+  }
+
+  private setGearQuantities(value: GearQuantityMap) {
+    this.gearQuantities = value;
+  }
+
+  public getGearQuantity(gear: Gear): number {
+    return getGearQuantity(this.gearQuantities, gear.getId());
+  }
+
+  // 담은 장비 무게 합(g).
+  public getTotalWeightGram(): number {
+    return this.sumWeight(this.gears);
+  }
+
+  // 사용한 장비 무게 합(g).
+  public getSelectedWeightGram(): number {
+    return this.sumWeight(this.gears.filter(gear => this.isSelected(gear)));
+  }
+
+  private sumWeight(gears: Gear[]): number {
+    return getWeightSum(
+      gears.map(gear => ({
+        weight: gear.getWeight(),
+        quantity: this.getGearQuantity(gear),
+      }))
+    );
   }
 
   private setSelectedGears(value: Gear[]) {

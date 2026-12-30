@@ -1,20 +1,34 @@
 import BagItem from '@/model/bag/BagItem';
 import Gear from '@/model/gear/Gear';
 import {
+  getGearQuantity,
+  GearQuantityMap,
+  parseGearQuantity,
+  toGearQuantityField,
+} from '@/model/gear-quantity/GearQuantities';
+import {
   CommunityBagSnapshot,
   CommunityBagSnapshotGear,
 } from './CommunityData';
 
 class CommunityBagSnapshotBuilder {
-  public static build(bag: BagItem, gears: Gear[]): CommunityBagSnapshot {
-    return new CommunityBagSnapshotBuilder().build(bag, gears);
+  public static build(
+    bag: BagItem,
+    gears: Gear[],
+    gearQuantities: GearQuantityMap
+  ): CommunityBagSnapshot {
+    return new CommunityBagSnapshotBuilder().build(bag, gears, gearQuantities);
   }
 
   public static fromFirestore(value: unknown): CommunityBagSnapshot | null {
     return new CommunityBagSnapshotBuilder().fromFirestore(value);
   }
 
-  public build(bag: BagItem, gears: Gear[]): CommunityBagSnapshot {
+  public build(
+    bag: BagItem,
+    gears: Gear[],
+    gearQuantities: GearQuantityMap
+  ): CommunityBagSnapshot {
     const snapshot: CommunityBagSnapshot = {
       name: bag.getName(),
       totalWeight: bag.getWeightGram(),
@@ -25,6 +39,7 @@ class CommunityBagSnapshotBuilder {
         name: gear.getDisplayName(),
         weight: Number(gear.getWeight()) || 0,
         category: gear.getCategory(),
+        ...toGearQuantityField(getGearQuantity(gearQuantities, gear.getId())),
       })),
     };
     const startDate = this.getDate(bag.getStartDateValue(), bag.getStartDate());
@@ -91,12 +106,13 @@ class CommunityBagSnapshotBuilder {
         }
 
         const gear = item as CommunityBagSnapshotGear;
-        const { gearId, ...gearData } = gear;
+        const { gearId, quantity, ...gearData } = gear;
 
         return [
           {
             ...gearData,
             ...(typeof gearId === 'string' ? { gearId } : {}),
+            ...toGearQuantityField(parseGearQuantity(quantity)),
           },
         ];
       }),

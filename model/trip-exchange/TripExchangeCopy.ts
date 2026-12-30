@@ -3,6 +3,7 @@ import { getUpcomingWeekend } from '@/model/bag/QuickBagDefaults';
 import Gear, { toGearExtra } from '@/model/gear/Gear';
 import BagStore from '@/model/store/BagStore';
 import { parseGearWeight } from '@/model/gear/GearWeight';
+import { addGearQuantity } from '@/model/gear-quantity/GearQuantities';
 import GearStore, { GearData } from '@/model/store/GearStore';
 import PublicTrip from './PublicTrip';
 import PublicTripGear, { toCustomMatchKey } from './PublicTripGear';
@@ -53,6 +54,12 @@ class TripExchangeCopy {
       ownedIds
     );
     const gearIds: string[] = [];
+    // 원본에서 다른 장비였어도 내 창고의 같은 장비로 이어지면 수량을 더한다 — 총 무게가 본 것과 같게(GQ-5).
+    const gearQuantities = new Map<string, number>();
+    const include = (gearId: string, gear: PublicTripGear) => {
+      gearIds.push(gearId);
+      addGearQuantity(gearQuantities, gearId, gear.getQuantity());
+    };
     const toRegister: Gear[] = [];
 
     trip.getGears().forEach(gear => {
@@ -64,7 +71,7 @@ class TripExchangeCopy {
           ownedIds.add(gear.getId());
         }
 
-        gearIds.push(gear.getId());
+        include(gear.getId(), gear);
 
         return;
       }
@@ -73,7 +80,7 @@ class TripExchangeCopy {
       const existingId = customIndex.get(matchKey);
 
       if (existingId) {
-        gearIds.push(existingId);
+        include(existingId, gear);
 
         return;
       }
@@ -82,7 +89,7 @@ class TripExchangeCopy {
 
       customIndex.set(matchKey, created.getId());
       toRegister.push(created);
-      gearIds.push(created.getId());
+      include(created.getId(), gear);
     });
 
     if (toRegister.length > 0) {
@@ -100,7 +107,9 @@ class TripExchangeCopy {
         trip.getName(),
         gearIds,
         startDate,
-        endDate
+        endDate,
+        undefined,
+        gearQuantities
       );
     const included = new Set(includedIds);
 

@@ -9,6 +9,7 @@ import FilmCardRatio from '@/model/bag-film-card/FilmCardRatio';
 import PhotoPickTarget from '@/model/bag-film-card/PhotoPickTarget';
 import { PackingListItem } from '@/model/bag-film-card/PackingListItem';
 import Gear from '@/model/gear/Gear';
+import { withGearQuantity } from '@/model/gear-quantity/GearQuantityText';
 import ToastManager from '@/model/toast/ToastManager';
 import {
   formatGearWeight,
@@ -272,9 +273,13 @@ class BagFilmCard {
 
         return {
           brand,
-          name: BagFilmCard.toLabelName(gear),
+          // 무게를 곱한 값이라 여러 개면 이름 뒤에 `×3`을 붙인다(GQ-3).
+          name: withGearQuantity(
+            BagFilmCard.toLabelName(gear),
+            this.bagDetail.getGearQuantity(gear)
+          ),
           // 패킹리스트 본문의 무게 표기는 소문자다(BS-8 데이터 표 — `1840g`).
-          weightText: formatGearWeight(BagFilmCard.toGramWeight(gear)),
+          weightText: formatGearWeight(this.toGramWeight(gear)),
           hasKoreanBrand: KOREAN_PATTERN.test(brand),
         };
       });
@@ -310,7 +315,7 @@ class BagFilmCard {
   private getGearsByWeightDesc() {
     return [...this.bagDetail.getGears()].sort(
       (left, right) =>
-        BagFilmCard.toGramWeight(right) - BagFilmCard.toGramWeight(left)
+        this.toGramWeight(right) - this.toGramWeight(left)
     );
   }
 
@@ -335,12 +340,9 @@ class BagFilmCard {
     return name.length > 0 ? name : gear.getDisplayName().trim();
   }
 
-  // `Gear.getWeight()`는 그램 단위 **문자열**이라 숫자로 쓰려면 캐스팅해야 한다(BS-8).
-  // 무게가 비어 있는 장비가 정렬 순서를 흐트러뜨리지 않도록 NaN은 0으로 눕힌다.
-  private static toGramWeight(gear: Gear) {
-    const weight = Number(gear.getWeight());
-
-    return Number.isFinite(weight) ? weight : 0;
+  // 수량을 곱한 무게(g). 무게가 비어 있는 장비는 0이라 정렬 순서를 흐트러뜨리지 않는다(BS-8).
+  private toGramWeight(gear: Gear) {
+    return this.bagDetail.getGearsWeight([gear]);
   }
 
   /**
