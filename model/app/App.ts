@@ -60,6 +60,7 @@ class App {
   // 콘텐츠 번역 보기(TR-3) — 카드와 상세가 같은 번역 상태를 본다. 세션 동안 메모리뿐이다.
   private readonly contentTranslationStore = ContentTranslationStore.new({
     service: ContentTranslationService.new(this.firebase, this.networkStatus),
+    networkStatus: this.networkStatus,
     l10n: this.l10n,
     getToastManager: () => this.toastManager,
     getAnalyticsManager: () => this.analyticsManager,

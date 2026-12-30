@@ -18,6 +18,7 @@ import {
   AcgType,
   Spacing,
 } from '@/constants/DesignTokens';
+import useAutoTranslateVisibleTrips from '@/hooks/useAutoTranslateVisibleTrips';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import PublicTripPager from '@/model/trip-exchange/PublicTripPager';
 import TripExchangeDetailSource from '@/model/trip-exchange/TripExchangeDetailSource';
@@ -67,6 +68,8 @@ const PublicTripListView: FC<Props> = ({
   const l10n = app.getL10n();
   const trips = pager.getTrips();
   const isLoading = pager.isLoading() || !pager.isLoaded();
+  const { viewabilityConfig, onViewableItemsChanged } =
+    useAutoTranslateVisibleTrips(trips);
 
   const handlePressTrip = (trip: PublicTrip) => {
     router.push({
@@ -190,6 +193,8 @@ const PublicTripListView: FC<Props> = ({
       ListHeaderComponentStyle={header ? styles.header : undefined}
       ListEmptyComponent={renderEmpty()}
       ListFooterComponent={renderFooter()}
+      viewabilityConfig={viewabilityConfig}
+      onViewableItemsChanged={onViewableItemsChanged}
       onEndReached={handleEndReached}
       onEndReachedThreshold={0.5}
       showsVerticalScrollIndicator={false}

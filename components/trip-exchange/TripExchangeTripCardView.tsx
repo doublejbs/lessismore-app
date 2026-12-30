@@ -16,6 +16,7 @@ import TranslationToggleView, {
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import useCatalogGearNames from '@/hooks/useCatalogGearNames';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
 import TripExchangeBlurSurface from '@/model/trip-exchange/TripExchangeBlurSurface';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import PublicTripGear from '@/model/trip-exchange/PublicTripGear';
@@ -24,6 +25,7 @@ import {
   formatQuantityWeight,
   getGearWeightLabel,
 } from '@/model/gear-quantity/GearQuantityText';
+import ContentTranslationStatus from '@/model/translation/ContentTranslationStatus';
 import {
   createTripContent,
   TRANSLATION_NAME_FIELD,
@@ -51,7 +53,8 @@ const LEGEND_LIMIT = 3;
  * 공유 여행 목록 아이템 = 상세 미리 보기 카드(TX-4). 홈(HM-18)·미리 보기(TX-12)·전체 목록·장비별
  * 여행(TX-10) 공용. 위 → 아래: 이름 + 메타 → 총 무게 + 카테고리 막대 → 주요 장비 3줄 → `외 N개` + 셰브론.
  * 연회색 면 + 모서리 12, 그림자 없음(HM-8). 카드 본체가 버튼 하나이고 라벨은 쉼표로 이어 한 번에 읽는다.
- * `번역 보기`(TR-3)는 본체의 형제로 카드 맨 아래에 둔다. 누를 수 없는 미리 보기 카드(TX-12)에는 두지 않는다.
+ * `번역 보기`(TR-3)는 본체의 형제로 카드 맨 아래에 둔다. 누를 수 없는 미리 보기 카드(TX-12)에는 두지 않는다 —
+ * 해외판의 첫 카드만 자동 번역을 보이고 메타 줄 끝에 `AI 번역`을 붙인다(TR-7).
  */
 const TripExchangeTripCardView: FC<Props> = ({
   trip,
@@ -63,12 +66,21 @@ const TripExchangeTripCardView: FC<Props> = ({
   const blurTargetRef = useRef<View>(null);
   const translatable = createTripContent(trip);
   const translationStore = app.getContentTranslationStore();
-  // 미리 보기 카드는 되돌릴 버튼이 없으므로 늘 원문이다.
-  const name = onPress
+  // 자동 번역을 보이는 미리 보기 첫 카드(TR-7). 나머지 누를 수 없는 카드는 되돌릴 버튼이 없으므로 늘 원문이다.
+  const isAutoTranslatedPreview =
+    !onPress && gearsLocked && isOverseasEdition();
+  const name = onPress || isAutoTranslatedPreview
     ? translationStore.getText(translatable, TRANSLATION_NAME_FIELD)
     : trip.getName();
   const hasToggle = !!onPress && translationStore.isOffered(translatable);
+  const aiMark =
+    isAutoTranslatedPreview &&
+    translationStore.getStatus(translatable) ===
+      ContentTranslationStatus.Translated
+      ? l10n.t('translation.aiMark')
+      : '';
   const metaParts = trip.getListMetaParts();
+  const metaSeparator = l10n.t('common.metaSeparator');
   const compositionGears = trip.getCompositionGears(
     TRIP_EXCHANGE_COMPOSITION_LIMIT
   );
@@ -94,6 +106,7 @@ const TripExchangeTripCardView: FC<Props> = ({
     name,
     trip.getWeightLabel(),
     ...metaParts,
+    aiMark,
     // 흐린 장비 줄은 읽지 않는다(TX-12 — 흐린 내용은 스크린 리더에서도 숨긴다).
     ...(gearsLocked
       ? []
@@ -158,10 +171,23 @@ const TripExchangeTripCardView: FC<Props> = ({
           <PretendardText style={styles.name} weight='medium' numberOfLines={2}>
             {name}
           </PretendardText>
-          {metaParts.length > 0 ? (
-            <PretendardText style={styles.meta} numberOfLines={1}>
-              {metaParts.join(l10n.t('common.metaSeparator'))}
-            </PretendardText>
+          {metaParts.length > 0 || aiMark ? (
+            <View style={aiMark ? styles.metaRow : undefined}>
+              {metaParts.length > 0 ? (
+                <PretendardText
+                  style={[styles.meta, !!aiMark && styles.metaText]}
+                  numberOfLines={1}
+                >
+                  {metaParts.join(metaSeparator)}
+                </PretendardText>
+              ) : null}
+              {/* 메타가 길어 잘려도 표시는 남게 따로 둔다. */}
+              {aiMark ? (
+                <PretendardText style={styles.meta}>
+                  {metaParts.length > 0 ? `${metaSeparator}${aiMark}` : aiMark}
+                </PretendardText>
+              ) : null}
+            </View>
           ) : null}
         </View>
         <View style={styles.weightBlock}>
@@ -227,6 +253,12 @@ const styles = StyleSheet.create({
   meta: {
     ...AcgType.rowSubtitle,
     color: Acg.textMuted,
+  },
+  metaRow: {
+    flexDirection: 'row',
+  },
+  metaText: {
+    flexShrink: 1,
   },
   weightBlock: {
     gap: 10,

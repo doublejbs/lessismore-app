@@ -20,6 +20,7 @@ import {
   Spacing,
 } from '@/constants/DesignTokens';
 import { getFloatingActionBottom } from '@/constants/FloatingAction';
+import useAutoTranslateTrips from '@/hooks/useAutoTranslateTrips';
 import TripExchangeBlurSurface from '@/model/trip-exchange/TripExchangeBlurSurface';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import { TRIP_EXCHANGE_PREVIEW_BLURRED_SIZE } from '@/model/trip-exchange/TripExchangeConstants';
@@ -60,6 +61,9 @@ const TripExchangePreviewView: FC<Props> = ({
   const blurTargetRef = useRef<View>(null);
   // 하단 고정 잠금 카드가 마지막 내용을 가리지 않게 스크롤 끝에 카드 높이만큼 여백을 둔다.
   const [lockCardHeight, setLockCardHeight] = useState(0);
+
+  // 또렷한 첫 카드만 번역한다(TR-7) — 흐린 카드는 읽을 수 없다.
+  useAutoTranslateTrips(trips.slice(0, 1));
 
   useEffect(() => {
     void preview.load();
