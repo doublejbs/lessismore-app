@@ -5,10 +5,10 @@ export interface CatalogBrand {
   readonly companies: readonly string[];
   // 소문자·숫자만 남긴 이름들(한글·가나는 그대로).
   readonly aliases: readonly string[];
-  // 검색어로 쓸 표기(SR-14). 없으면 `key`를 따옴표로 묶어 찾는다. 여러 낱말이면 띄어 쓴 이름을 묶는다.
+  // 검색어로 쓸 표기(SR-14·SR-15). 없으면 `key`를 따옴표로 묶어 찾는다. 여러 낱말이면 띄어 쓴 이름을 묶는다.
   // 따옴표가 없는 값은 표기가 갈려, 묶으면 빠지는 제품이 있는 브랜드다.
   readonly searchText?: string;
-  // 표기가 둘이라 이름으로는 한쪽만 걸리는 브랜드(SR-14). `companies`로 거르고 이름은 선택어로 둔다.
+  // 표기가 둘이라 이름으로는 한쪽만 걸리는 브랜드(SR-14·SR-15). `companies`로 거르고 이름은 선택어로 둔다.
   readonly isSearchedByCompany?: boolean;
 }
 
@@ -28,6 +28,7 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
     aliases: [
       'hmg',
       'hyperlitemountaingear',
+      'hyperlitegear',
       'hyperlite',
       '하이퍼라이트마운틴기어',
       '하이퍼라이트',
@@ -219,7 +220,11 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
     companies: ['yamatomichi', '山と道'],
     aliases: ['yamatomichi', '야마토미치', '山と道'],
   },
-  { key: 'ula', companies: ['ula'], aliases: ['ulaequipment', 'ula'] },
+  {
+    key: 'ula',
+    companies: ['ula'],
+    aliases: ['ulaequipment', 'ula', 'ultralightadventureequipment'],
+  },
   {
     key: 'cnocoutdoors',
     companies: ['Cnoc Outdoors'],
@@ -307,7 +312,7 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
 ];
 
 /**
- * 검색어를 바꿀 때만 더 쓰는 브랜드(SR-14). 카탈로그에 없거나, 표 없이도 `company`로 견줄 수 있어
+ * 검색어를 바꿀 때만 더 쓰는 브랜드(SR-14·SR-15). 카탈로그에 없거나, 표 없이도 `company`로 견줄 수 있어
  * 가져오기(GE-10)는 보지 않는다 — 위 표에 넣으면 그 브랜드 항목의 자동 연결이 달라진다.
  */
 const SEARCH_ONLY_BRANDS: readonly CatalogBrand[] = [
@@ -457,9 +462,21 @@ const SEARCH_ONLY_BRANDS: readonly CatalogBrand[] = [
     companies: [],
     aliases: ['kovea', 'コベア'],
   },
+  {
+    key: 'enlightenedequipment',
+    companies: [],
+    aliases: ['enlightenedequipment', 'ee'],
+    searchText: '"enlightened equipment"',
+  },
+  {
+    key: 'sixmoondesigns',
+    companies: [],
+    aliases: ['sixmoondesigns', 'smd'],
+    searchText: '"six moon designs"',
+  },
 ];
 
-// 검색어에서 찾는 브랜드 전부(SR-14).
+// 검색어에서 찾는 브랜드 전부(SR-14·SR-15).
 export const SEARCH_BRANDS: readonly CatalogBrand[] = [
   ...CATALOG_BRANDS,
   ...SEARCH_ONLY_BRANDS,
