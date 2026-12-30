@@ -52,6 +52,18 @@ export const formatCompactTotalWeight = (grams: number): string => {
     : `${grams}g`;
 };
 
+/**
+ * 카테고리 무게(WB-3) → `1.2kg` / `450.5g`. 끝자리 0은 적지 않는다.
+ * g로 반올림해 1000이 되면 kg로 적는다.
+ */
+export const formatCategoryWeight = (grams: number): string => {
+  const roundedGrams = Math.round(grams * 100) / 100;
+
+  return isImperialWeight() || roundedGrams >= GRAMS_PER_KILOGRAM
+    ? formatRoundedTotalWeight(grams)
+    : `${roundedGrams}g`;
+};
+
 /** 공유 이미지의 대문자 합계 → `7.2 KG` / `15 LB 14 OZ`. */
 export const formatUppercaseTotalWeight = (
   grams: number,

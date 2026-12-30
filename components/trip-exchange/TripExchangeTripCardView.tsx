@@ -163,7 +163,7 @@ const TripExchangeTripCardView: FC<Props> = ({
             {trip.getWeightLabel()}
           </AcgDisplayText>
           <TripExchangeCategoryBarView
-            shares={trip.getCategoryShares()}
+            items={trip.getWeightBreakdown().items}
             legendLimit={LEGEND_LIMIT}
           />
         </View>

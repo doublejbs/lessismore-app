@@ -46,6 +46,7 @@
 | [Localization.md](Localization.md) | `L10N` | 다국어(i18n) — ko·en·ja UI 문구, 언어 설정, 일본어 폰트 전략 `[기획]` |
 | [BaseWeight.md](BaseWeight.md) | `BW` | 기본 무게 — 여행마다 착용·소모품을 나눠 총 무게에서 뺀 값 표시 `[제안]` |
 | [WeightUnit.md](WeightUnit.md) | `WU` | 무게 단위 — `kg·g` / `lb·oz` 표시와 입력, 기기 지역으로 기본값 결정 `[제안]` |
+| [WeightBreakdown.md](WeightBreakdown.md) | `WB` | 무게 구성표 — 카테고리별 무게·비중, 핵심 장비 구성, 장비 목록 소계 `[제안]` |
 
 신규 도메인 스펙은 [Template.md](Template.md)를 복사해서 시작한다.
 

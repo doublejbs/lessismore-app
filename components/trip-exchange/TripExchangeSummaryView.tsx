@@ -3,16 +3,16 @@ import { StyleSheet, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
+import WeightBreakdownView from '@/components/weight-breakdown/WeightBreakdownView';
 import { Acg, AcgType } from '@/constants/DesignTokens';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
 import app from '@/model/app/App';
-import TripExchangeCategoryBarView from './TripExchangeCategoryBarView';
 
 interface Props {
   trip: PublicTrip;
 }
 
-// 여행 상세 요약(TX-5) — 총 무게 + 카테고리별 무게 분해. 배낭 상세 요약과 같은 문법이다.
+// 여행 상세 요약(TX-5) — 총 무게 + 무게 구성표(WB-1). 배낭 상세 요약과 같은 문법이다.
 const TripExchangeSummaryView: FC<Props> = ({ trip }) => {
   return (
     <View style={styles.wrap}>
@@ -22,7 +22,7 @@ const TripExchangeSummaryView: FC<Props> = ({ trip }) => {
         </PretendardText>
         <AcgDisplayText style={styles.value}>{trip.getWeightLabel()}</AcgDisplayText>
       </View>
-      <TripExchangeCategoryBarView shares={trip.getCategoryShares()} />
+      <WeightBreakdownView breakdown={trip.getWeightBreakdown()} />
     </View>
   );
 };
