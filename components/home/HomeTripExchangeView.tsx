@@ -13,6 +13,7 @@ import PretendardText from '@/components/PretendardText';
 import AcgSectionHeaderView from '@/components/acg/AcgSectionHeaderView';
 import TripExchangeTripCardView from '@/components/trip-exchange/TripExchangeTripCardView';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
+import useAutoTranslateTrips from '@/hooks/useAutoTranslateTrips';
 import BagViewSegment from '@/model/bag/BagViewSegment';
 import { setPendingBagViewSegment } from '@/model/bag/BagViewSegmentHandoff';
 import PublicTrip from '@/model/trip-exchange/PublicTrip';
@@ -49,6 +50,8 @@ const HomeTripExchangeView: FC<Props> = ({ preview }) => {
   const isVisible = trips.length > 0;
   // 섹션 노출은 화면 수명 동안 한 번만 남긴다 — 포커스·차단 변경으로 다시 그려질 때마다 세지 않는다.
   const viewLoggedRef = useRef(false);
+
+  useAutoTranslateTrips(trips);
 
   useEffect(() => {
     if (!isVisible || viewLoggedRef.current) {
