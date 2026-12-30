@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import BagTemplateDetail from '@/model/bag-template/BagTemplateDetail';
 import BagTemplateDetailView from './BagTemplateDetailView';
@@ -9,6 +9,15 @@ const BagTemplateDetailWrapper = () => {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [detail] = useState(() => BagTemplateDetail.from(router, id ?? ''));
+
+  // 편집 화면을 떠난 뒤 끝난 저장을 마운트 동안 따라간다(GQ-2).
+  useEffect(() => {
+    detail.startSaveWatch();
+
+    return () => {
+      detail.dispose();
+    };
+  }, [detail]);
 
   return <BagTemplateDetailView detail={detail} />;
 };

@@ -3,12 +3,16 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
-import AcgDisplayText from '@/components/acg/AcgDisplayText';
+import GearWeightPartsView from '@/components/gear-quantity/GearWeightPartsView';
 import { Acg, AcgRow, AcgType } from '@/constants/DesignTokens';
 import useCatalogGearNames from '@/hooks/useCatalogGearNames';
 import { getFineCategoryLabel } from '@/model/gear/GearCategoryGroups';
 import PublicTripGear from '@/model/trip-exchange/PublicTripGear';
-import { formatGearWeight } from '@/model/weight/WeightText';
+import { isMultipleQuantity } from '@/model/gear-quantity/GearQuantities';
+import {
+  getGearWeightLabel,
+  getGearWeightParts,
+} from '@/model/gear-quantity/GearQuantityText';
 import app from '@/model/app/App';
 
 interface Props {
@@ -30,7 +34,8 @@ const TripExchangeGearRowView: FC<Props> = ({ gear, divided, onPress }) => {
     gear.getDisplayCompany()
   );
   const category = getFineCategoryLabel(gear.getCategory());
-  const weightLabel = formatGearWeight(gear.getWeight());
+  const quantity = gear.getQuantity();
+  const weightLabel = getGearWeightLabel(gear.getWeight(), quantity);
   const isPressable = !gear.isCustom();
   const metaTail = category
     ? `${app.getL10n().t('common.metaSeparator')}${category}`
@@ -51,8 +56,14 @@ const TripExchangeGearRowView: FC<Props> = ({ gear, divided, onPress }) => {
         <PretendardText style={styles.name} weight='medium' numberOfLines={2}>
           {name}
         </PretendardText>
-        <PretendardText style={styles.meta} numberOfLines={1}>
-          <AcgDisplayText style={styles.meta}>{weightLabel}</AcgDisplayText>
+        <PretendardText
+          style={styles.meta}
+          numberOfLines={isMultipleQuantity(quantity) ? 2 : 1}
+        >
+          <GearWeightPartsView
+            parts={getGearWeightParts(gear.getWeight(), quantity)}
+            style={styles.meta}
+          />
           {metaTail}
         </PretendardText>
       </View>

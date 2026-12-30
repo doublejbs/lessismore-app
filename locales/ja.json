@@ -412,7 +412,8 @@
     "searchGear": "ギアを検索",
     "clearSearch": "検索語を消去",
     "remove": "外す",
-    "add": "入れる"
+    "add": "入れる",
+    "saveFailed": "ギアを保存できませんでした。もう一度お試しください。"
   },
   "bagDestination": {
     "overseas": {
@@ -515,11 +516,21 @@
     "title": "着用・消耗品",
     "baseWeight": "ベースウェイト",
     "worn": "着用",
+    "wornOne": "着用1個",
     "consumable": "消耗品",
     "consumables": "消耗品",
     "split": "着用・消耗品を分ける",
     "loadFailed": "ギアを読み込めませんでした",
     "saveFailed": "保存できませんでした。もう一度お試しください。"
+  },
+  "gearQuantity": {
+    "label": "数量",
+    "button": "{{quantity}}個",
+    "quantity": "数量{{quantity}}個",
+    "gearQuantity": "{{name}} 数量{{quantity}}個",
+    "decrease": "数量を減らす",
+    "increase": "数量を増やす",
+    "saveFailed": "数量を保存できませんでした。もう一度お試しください。"
   },
   "bagTrip": {
     "ongoing": "旅行中",
@@ -587,7 +598,8 @@
     "trip": {
       "toggle": "このリストで旅行も作成",
       "name": "旅行名",
-      "dateHint": "日程は次の週末の1泊で作成します。あとから変更できます。"
+      "dateHint": "日程は次の週末の1泊で作成します。あとから変更できます。",
+      "quantityHint": "数量は旅行を作成するときだけ保存されます"
     },
     "selectAll": "すべて選択",
     "deselectAll": "すべて解除",

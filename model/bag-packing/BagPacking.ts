@@ -2,8 +2,15 @@ import dayjs from 'dayjs';
 import { makeAutoObservable } from 'mobx';
 import { ImperativeRouter } from 'expo-router';
 import app from '@/model/app/App';
+import { resolveBagTotalWeight } from '@/model/bag/BagTotalWeight';
 import BagStore from '@/model/store/BagStore';
 import Gear from '@/model/gear/Gear';
+import {
+  getGearQuantity,
+  GearQuantityMap,
+  parseGearQuantities,
+} from '@/model/gear-quantity/GearQuantities';
+import { getWeightSum } from '@/model/weight/WeightBreakdown';
 import BagDetailFilterManager from '@/model/bag-detail/BagDetailFilterManager';
 import AnalyticsManager from '@/model/analytics/AnalyticsManager';
 import NetworkStatus from '@/model/offline/NetworkStatus';
@@ -29,6 +36,8 @@ class BagPacking {
   private name = '';
   private weight = 0;
   private gears: Gear[] = [];
+  // 이 여행에 담은 장비 수량(GQ-3).
+  private gearQuantities: GearQuantityMap = new Map();
   private packedIds = new Set<string>();
   private startDate = dayjs();
   private packingStartedAt: string | undefined;
@@ -67,18 +76,33 @@ class BagPacking {
       return;
     }
 
-    const { name, weight, gears, startDate } =
+    const { name, weight, gears, startDate, gearQuantities } =
       await this.bagStore.getBagWithAllFilter(this.id);
     const { packedGears, packingStartedAt, packingCompletedAt } =
       await this.bagStore.getPackingState(this.id);
 
     this.setName(name);
-    this.setWeight(Number(weight));
     this.setGears(gears);
+    this.setGearQuantities(gearQuantities);
+    this.setStoredWeight(weight);
     this.setStartDate(startDate);
     this.setPackedIds(new Set(packedGears));
     this.setPackingStartedAt(packingStartedAt);
     this.setPackingCompletedAt(packingCompletedAt);
+  }
+
+  // 저장값을 읽을 수 없으면 담긴 장비의 합이다 — 여행 상세와 같다(BW-2).
+  private setStoredWeight(value: unknown) {
+    this.setWeight(
+      resolveBagTotalWeight(
+        value,
+        this.gears.map(gear => ({
+          id: gear.getId(),
+          weight: gear.getWeight(),
+          quantity: this.getGearQuantity(gear),
+        }))
+      )
+    );
   }
 
   private async loadSnapshot() {
@@ -95,8 +119,9 @@ class BagPacking {
     const { bag } = snapshot;
 
     this.setName(bag.name);
-    this.setWeight(Number(bag.weight));
     this.setGears(this.bagStore.toOwnedGearsFromData(snapshot.gears));
+    this.setGearQuantities(parseGearQuantities(bag.gearQuantities));
+    this.setStoredWeight(bag.weight);
     this.setStartDate(bag.startDate);
     this.setPackedIds(new Set(bag.packedGears));
     this.setPackingStartedAt(bag.packingStartedAt);
@@ -252,14 +277,23 @@ class BagPacking {
     return Math.round((this.getPackedCount() / total) * 100);
   }
 
+  private setGearQuantities(value: GearQuantityMap) {
+    this.gearQuantities = value;
+  }
+
+  public getGearQuantity(gear: Gear): number {
+    return getGearQuantity(this.gearQuantities, gear.getId());
+  }
+
   // 챙긴 장비 무게 합(g). 파운드·온스는 반올림한 kg이 아니라 이 값에서 환산한다(WU-3).
   public getPackedWeightGram(): number {
-    return this.gears.reduce(
-      (acc, gear) =>
-        this.packedIds.has(gear.getId())
-          ? acc + Number(gear.getWeight() || 0)
-          : acc,
-      0
+    return getWeightSum(
+      this.gears
+        .filter(gear => this.packedIds.has(gear.getId()))
+        .map(gear => ({
+          weight: gear.getWeight(),
+          quantity: this.getGearQuantity(gear),
+        }))
     );
   }
 

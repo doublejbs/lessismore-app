@@ -1,5 +1,8 @@
 import GearFilter from '@/model/gear/GearFilter';
-import { parseGearWeight } from '@/model/gear/GearWeight';
+import {
+  sumGearWeights,
+  WeighedGear,
+} from '@/model/gear-quantity/GearQuantities';
 
 /** `핵심 장비` 묶음의 키. `GearFilter` 값과 겹치지 않는다. */
 export const CORE_GEAR_KEY = '__base__';
@@ -14,16 +17,17 @@ const CORE_GEAR_FILTERS: readonly GearFilter[] = [
 
 export type WeightBreakdownCategory = GearFilter | typeof CORE_GEAR_KEY;
 
-export interface WeightBreakdownGear {
+export interface WeightBreakdownGear extends WeighedGear {
   /** 1차 그룹(DM-4). */
   readonly category: GearFilter;
-  readonly weight: unknown;
 }
 
 /** 핵심 장비 구성 한 조각. 무게는 그램이다. */
 export interface WeightBreakdownPart {
   readonly category: GearFilter;
   readonly weight: number;
+  /** 여러 종류가 담긴 조각은 어느 장비의 수량인지 알 수 없어 1이다(GQ-3). */
+  readonly quantity: number;
 }
 
 export interface WeightBreakdownItem {
@@ -42,21 +46,14 @@ export interface WeightBreakdown {
   readonly items: readonly WeightBreakdownItem[];
 }
 
-const sumWeights = (weights: readonly unknown[]): number => {
-  return weights.reduce<number>(
-    (sum, weight) => sum + parseGearWeight(weight),
-    0
-  );
-};
-
 // 소수 무게를 더하고 남는 오차가 `450.00000000000006g`로 보이지 않게 한다(BW-2와 같은 자릿수).
 const roundGrams = (grams: number): number => {
   return Math.round(grams * 100) / 100;
 };
 
 /** 표시할 그램 합. 숫자로 읽을 수 없는 값과 음수는 0으로 센다. */
-export const getWeightSum = (weights: readonly unknown[]): number => {
-  return roundGrams(sumWeights(weights));
+export const getWeightSum = (gears: readonly WeighedGear[]): number => {
+  return roundGrams(sumGearWeights(gears));
 };
 
 const getCategoryKey = (category: GearFilter): WeightBreakdownCategory => {
@@ -67,13 +64,19 @@ const getCoreParts = (
   gears: readonly WeightBreakdownGear[]
 ): WeightBreakdownPart[] => {
   return CORE_GEAR_FILTERS.flatMap(category => {
-    const weights = gears
-      .filter(gear => gear.category === category)
-      .map(({ weight }) => weight);
+    const partGears = gears.filter(gear => gear.category === category);
 
-    return weights.length > 0
-      ? [{ category, weight: getWeightSum(weights) }]
-      : [];
+    if (partGears.length === 0) {
+      return [];
+    }
+
+    return [
+      {
+        category,
+        weight: getWeightSum(partGears),
+        quantity: partGears.length === 1 ? partGears[0].quantity : 1,
+      },
+    ];
   });
 };
 
@@ -81,19 +84,22 @@ const getCoreParts = (
 export const getWeightBreakdown = (
   gears: readonly WeightBreakdownGear[]
 ): WeightBreakdown => {
-  const weightsByCategory = new Map<WeightBreakdownCategory, unknown[]>();
+  const gearsByCategory = new Map<
+    WeightBreakdownCategory,
+    WeightBreakdownGear[]
+  >();
 
-  gears.forEach(({ category, weight }) => {
-    const key = getCategoryKey(category);
+  gears.forEach(gear => {
+    const key = getCategoryKey(gear.category);
 
-    weightsByCategory.set(key, [...(weightsByCategory.get(key) ?? []), weight]);
+    gearsByCategory.set(key, [...(gearsByCategory.get(key) ?? []), gear]);
   });
 
-  const total = sumWeights(gears.map(({ weight }) => weight));
-  const items = Array.from(weightsByCategory, ([category, weights]) => ({
+  const total = sumGearWeights(gears);
+  const items = Array.from(gearsByCategory, ([category, categoryGears]) => ({
     category,
-    weight: getWeightSum(weights),
-    percentage: total > 0 ? (sumWeights(weights) / total) * 100 : 0,
+    weight: getWeightSum(categoryGears),
+    percentage: total > 0 ? (sumGearWeights(categoryGears) / total) * 100 : 0,
     parts: category === CORE_GEAR_KEY ? getCoreParts(gears) : [],
   })).sort((left, right) => right.percentage - left.percentage);
 

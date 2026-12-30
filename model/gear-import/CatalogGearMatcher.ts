@@ -12,6 +12,7 @@ import {
   tokenizeCatalogText,
 } from './CatalogText';
 import CatalogTokenKind from './CatalogTokenKind';
+import { toComparableWeight } from './GearImportWeight';
 
 /** 견줄 카탈로그 장비 — 검색 결과와 창고의 카탈로그 장비가 같은 모양이다. */
 export interface CatalogProduct {
@@ -951,7 +952,8 @@ export const matchCatalogGear = <T extends CatalogProduct>(
   const owned = candidates.find(evaluation => {
     return (
       weight > 0 &&
-      ownedWeights.get(evaluation.product.id) === weight &&
+      toComparableWeight(ownedWeights.get(evaluation.product.id) ?? 0) ===
+        toComparableWeight(weight) &&
       !hasModelConflict(evaluation, linked !== null)
     );
   });

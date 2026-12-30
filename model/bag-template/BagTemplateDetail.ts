@@ -1,12 +1,20 @@
-import { makeAutoObservable } from 'mobx';
+import { makeAutoObservable, reaction } from 'mobx';
 import { ImperativeRouter } from 'expo-router';
 import Gear from '@/model/gear/Gear';
+import {
+  getGearQuantity,
+  GearQuantityMap,
+} from '@/model/gear-quantity/GearQuantities';
 import WarehouseFilter from '@/model/warehouse/WarehouseFilter';
 import BagDetailFilterManager from '@/model/bag-detail/BagDetailFilterManager';
 import BagTemplateDetailDispatcher from '@/model/bag-template/BagTemplateDetailDispatcher';
 import {
   setBagTemplateNameEditContext,
 } from '@/model/bag-template/BagTemplateNameEditHandoff';
+import {
+  getLateBagSaveCount,
+  readLatestBag,
+} from '@/model/store/BagSaveSignal';
 import app from '@/model/app/App';
 
 class BagTemplateDetail {
@@ -25,6 +33,8 @@ class BagTemplateDetail {
   private name = '';
   private weight = 0;
   private gears: Gear[] = [];
+  private gearQuantities: GearQuantityMap = new Map();
+  private disposeSaveReaction: (() => void) | null = null;
 
   private constructor(
     private readonly router: ImperativeRouter,
@@ -32,7 +42,28 @@ class BagTemplateDetail {
     private readonly dispatcher: BagTemplateDetailDispatcher,
     private readonly filterManager: BagDetailFilterManager
   ) {
-    makeAutoObservable(this);
+    makeAutoObservable<BagTemplateDetail, 'disposeSaveReaction'>(this, {
+      disposeSaveReaction: false,
+    });
+  }
+
+  /** 편집 화면을 떠난 뒤에 저장이 끝나면 다시 읽는다(GQ-2). 래퍼가 마운트 동안 건다. */
+  public startSaveWatch(): void {
+    if (this.disposeSaveReaction) {
+      return;
+    }
+
+    this.disposeSaveReaction = reaction(
+      () => getLateBagSaveCount(this.id),
+      () => {
+        void this.initialize();
+      }
+    );
+  }
+
+  public dispose(): void {
+    this.disposeSaveReaction?.();
+    this.disposeSaveReaction = null;
   }
 
   public async initialize() {
@@ -43,7 +74,9 @@ class BagTemplateDetail {
     this.loading = true;
 
     try {
-      const data = await this.dispatcher.get(this.id);
+      const data = await readLatestBag(this.id, () =>
+        this.dispatcher.get(this.id)
+      );
 
       if (!data) {
         this.missing = true;
@@ -56,6 +89,7 @@ class BagTemplateDetail {
       this.name = data.template.getName();
       this.weight = data.template.getWeightGram();
       this.gears = data.gears;
+      this.gearQuantities = data.template.getGearQuantities();
       this.filterManager.selectFirstFilter();
       this.initialized = true;
     } catch (error) {
@@ -93,6 +127,11 @@ class BagTemplateDetail {
 
   public getGearsByCategory() {
     return this.filterManager.groupGearsByCategory(this.gears);
+  }
+
+  // 템플릿에 담은 수량(GQ-5).
+  public getGearQuantity(gear: Gear): number {
+    return getGearQuantity(this.gearQuantities, gear.getId());
   }
 
   public getGears() {

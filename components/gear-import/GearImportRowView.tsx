@@ -3,14 +3,18 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import { Ionicons } from '@expo/vector-icons';
 import PretendardText from '@/components/PretendardText';
-import AcgDisplayText from '@/components/acg/AcgDisplayText';
+import GearWeightPartsView from '@/components/gear-quantity/GearWeightPartsView';
 import { Acg, AcgRow, AcgType, Color } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 import { getGearFilterName } from '@/model/gear/GearFilterName';
 import { getCandidateLabel } from '@/model/gear-import/CatalogCandidate';
 import GearImport from '@/model/gear-import/GearImport';
 import { GearImportItem } from '@/model/gear-import/GearImportItem';
-import { formatGearWeight } from '@/model/weight/WeightText';
+import { isMultipleQuantity } from '@/model/gear-quantity/GearQuantities';
+import {
+  getGearWeightLabel,
+  getGearWeightParts,
+} from '@/model/gear-quantity/GearQuantityText';
 
 interface Props {
   gearImport: GearImport;
@@ -42,10 +46,13 @@ const GearImportRowView: FC<Props> = ({
         name: getCandidateLabel(linked),
       })
     : l10n.t('gearImport.catalog.similar');
-  const weight = formatGearWeight(gearImport.getWeight(item));
+  const weight = gearImport.getWeight(item);
+  const isMultiple = isMultipleQuantity(item.quantity);
   const meta = [
     getGearFilterName(item.category),
-    item.worn ? l10n.t('gearImport.worn') : '',
+    item.worn
+      ? l10n.t(isMultiple ? 'gearRole.wornOne' : 'gearImport.worn')
+      : '',
     item.consumable ? l10n.t('gearImport.consumable') : '',
     gearImport.isExisting(item) ? l10n.t('gearImport.existing') : '',
   ].filter(Boolean);
@@ -57,7 +64,11 @@ const GearImportRowView: FC<Props> = ({
         onPress={() => gearImport.toggle(item)}
         activeOpacity={0.7}
         accessibilityRole='checkbox'
-        accessibilityLabel={[item.name, weight, ...meta].join(', ')}
+        accessibilityLabel={[
+          item.name,
+          getGearWeightLabel(weight, item.quantity),
+          ...meta,
+        ].join(', ')}
         accessibilityState={{
           checked: isSelected,
           disabled: isLocked,
@@ -67,8 +78,14 @@ const GearImportRowView: FC<Props> = ({
           <PretendardText style={styles.name} weight='medium' numberOfLines={2}>
             {item.name}
           </PretendardText>
-          <PretendardText style={styles.meta} numberOfLines={1}>
-            <AcgDisplayText style={styles.meta}>{weight}</AcgDisplayText>
+          <PretendardText
+            style={styles.meta}
+            numberOfLines={isMultiple ? 2 : 1}
+          >
+            <GearWeightPartsView
+              parts={getGearWeightParts(weight, item.quantity)}
+              style={styles.meta}
+            />
             {meta.map(part => ` · ${part}`).join('')}
           </PretendardText>
         </View>

@@ -94,14 +94,10 @@ const BagUselessView: FC<Props> = ({ bagUseless }) => {
     return null;
   }
 
-  const totalGrams = gears.reduce(
-    (acc, gear) => acc + Number(gear.getWeight()),
-    0
-  );
-  const selectedGrams = gears
-    .filter(gear => bagUseless.isSelected(gear))
-    .reduce((acc, gear) => acc + Number(gear.getWeight()), 0);
-  const weightText = [selectedGrams, totalGrams]
+  const weightText = [
+    bagUseless.getSelectedWeightGram(),
+    bagUseless.getTotalWeightGram(),
+  ]
     .map(grams => formatTotalWeight(grams, toKg(grams)))
     .join(' / ');
 

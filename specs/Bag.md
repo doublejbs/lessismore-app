@@ -161,6 +161,7 @@ app/(tabs)/bag.tsx → BagView
   - `shared`: `false`, `editDate`: 복사 시점, `userId`: 현재 uid
   - `memo`: 복사하지 않는다 (여행 1회에 종속된 기록이므로)
   - `gearRoles`: 복사한다 — 담긴 장비의 착용·소모품 구분([BaseWeight.md](BaseWeight.md) BW-4 `[제안]`)
+  - `gearQuantities`: 복사한다 — 담긴 장비의 수량([GearQuantity.md](GearQuantity.md) GQ-5 `[제안]`)
   - `packedGears` / `packingStartedAt` / `packingCompletedAt`: 복사하지 않는다 — 패킹은 여행 1회에 종속 (`memo`와 동일 원칙, [Packing.md](Packing.md) PK-4)
 - 배치로 함께 갱신한다 ([DataModel.md](DataModel.md) DM-11): 새 `bag` 문서 생성 + 담긴 각 장비의 `bags`에 새 배낭 ID 추가 + `users/{uid}.bags`에 추가.
   장비의 `used`/`useless`에는 추가하지 않는다 — **사용 여부 기록은 복사되지 않는다.**

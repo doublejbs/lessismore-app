@@ -265,10 +265,12 @@ class CommunityWrite {
   }
 
   public async selectBag(bag: BagItem): Promise<void> {
-    const gears = await this.dispatcher.getBagGears(bag);
+    const { gears, gearQuantities } = await this.dispatcher.getBagGears(bag);
 
     this.setSelectedBag(bag);
-    this.setBagSnapshot(CommunityBagSnapshotBuilder.build(bag, gears));
+    this.setBagSnapshot(
+      CommunityBagSnapshotBuilder.build(bag, gears, gearQuantities)
+    );
     this.setBagChanged(true);
     this.clearFieldError(CommunityWriteField.Bag);
     this.markDirty();

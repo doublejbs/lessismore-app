@@ -5,9 +5,13 @@ import { observer } from 'mobx-react-lite';
 import Gear from '@/model/gear/Gear';
 import BagTemplateDetail from '@/model/bag-template/BagTemplateDetail';
 import PretendardText from '@/components/PretendardText';
-import AcgDisplayText from '@/components/acg/AcgDisplayText';
+import GearWeightPartsView from '@/components/gear-quantity/GearWeightPartsView';
 import { Acg, AcgRow, AcgType } from '@/constants/DesignTokens';
-import { formatGearWeight } from '@/model/weight/WeightText';
+import { isMultipleQuantity } from '@/model/gear-quantity/GearQuantities';
+import {
+  getGearWeightLabel,
+  getGearWeightParts,
+} from '@/model/gear-quantity/GearQuantityText';
 
 interface Props {
   gear: Gear;
@@ -22,7 +26,7 @@ const BagTemplateGearView: FC<Props> = ({ gear, detail, divided = false }) => (
       onPress={() => detail.goToGear(gear)}
       activeOpacity={0.7}
       accessibilityRole='button'
-      accessibilityLabel={`${gear.getDisplayName()}, ${formatGearWeight(gear.getWeight())}`}
+      accessibilityLabel={`${gear.getDisplayName()}, ${getGearWeightLabel(gear.getWeight(), detail.getGearQuantity(gear))}`}
     >
       <View style={styles.textWrap}>
         {gear.getDisplayCompany() ? (
@@ -33,10 +37,19 @@ const BagTemplateGearView: FC<Props> = ({ gear, detail, divided = false }) => (
         <PretendardText style={styles.name} weight='medium' numberOfLines={2}>
           {gear.getDisplayName()}
         </PretendardText>
-        <PretendardText style={styles.meta} numberOfLines={1}>
-          <AcgDisplayText style={styles.metaNumber}>
-            {formatGearWeight(gear.getWeight())}
-          </AcgDisplayText>
+        <PretendardText
+          style={styles.meta}
+          numberOfLines={
+            isMultipleQuantity(detail.getGearQuantity(gear)) ? 2 : 1
+          }
+        >
+          <GearWeightPartsView
+            parts={getGearWeightParts(
+              gear.getWeight(),
+              detail.getGearQuantity(gear)
+            )}
+            style={styles.metaNumber}
+          />
           {gear.getDisplayColor() ? ` · ${gear.getDisplayColor()}` : ''}
         </PretendardText>
       </View>

@@ -52,6 +52,12 @@ const GearImportReviewHeaderView: FC<Props> = ({ gearImport }) => {
         </View>
       ) : null}
 
+      {gearImport.shouldShowQuantityHint() ? (
+        <PretendardText style={styles.hint}>
+          {l10n.t('gearImport.trip.quantityHint')}
+        </PretendardText>
+      ) : null}
+
       <TouchableOpacity
         style={[styles.selectAll, isLocked && styles.disabled]}
         onPress={() => gearImport.toggleAll()}

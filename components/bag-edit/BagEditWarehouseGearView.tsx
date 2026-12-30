@@ -1,6 +1,7 @@
 import { FC, useEffect } from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { computed } from 'mobx';
 import { observer } from 'mobx-react-lite';
 import Animated, {
   interpolate,
@@ -12,6 +13,8 @@ import Gear from '../../model/gear/Gear';
 import BagEdit from '../../model/bag-edit/BagEdit';
 import app from '../../model/app/App';
 import GearView from '../warehouse/GearView';
+import BagEditQuantityButtonView from './BagEditQuantityButtonView';
+import BagEditQuantityStepperView from './BagEditQuantityStepperView';
 import { Acg } from '@/constants/DesignTokens';
 
 interface Props {
@@ -29,7 +32,10 @@ const SPRING_CONFIG = {
 // 선택 UX를 패킹/사용여부 화면과 통일: 원형 체크 배지(선택 시 채워지며 팝).
 // 단 편집은 창고 전체를 훑는 맥락이라 행 dim은 쓰지 않고, 미선택엔 빈 원으로 담기 어포던스를 남긴다.
 const BagEditWarehouseGearView: FC<Props> = ({ gear, bagEdit }) => {
-  const isSelected = bagEdit.hasGear(gear);
+  // 다른 행을 담거나 펼쳐도 이 행은 다시 그리지 않게 결과만 구독한다.
+  const isSelected = computed(() => bagEdit.hasGear(gear)).get();
+  const isExpanded = computed(() => bagEdit.isQuantityExpanded(gear)).get();
+  const quantity = isSelected ? bagEdit.getGearQuantity(gear) : 1;
   const progress = useSharedValue(isSelected ? 1 : 0);
 
   useEffect(() => {
@@ -46,29 +52,61 @@ const BagEditWarehouseGearView: FC<Props> = ({ gear, bagEdit }) => {
     bagEdit.toggleGear(gear);
   };
 
+  const handlePressQuantity = () => {
+    bagEdit.toggleQuantityExpanded(gear);
+  };
+
+  const handleChangeQuantity = (difference: number) => {
+    bagEdit.changeGearQuantity(gear, difference);
+  };
+
   return (
-    <GearView gear={gear} onPress={handlePress}>
-      <TouchableOpacity
-        style={styles.badge}
-        onPress={handlePress}
-        hitSlop={8}
-        accessibilityRole='button'
-        accessibilityLabel={`${gear.getDisplayName()} ${
-          isSelected
-            ? app.getL10n().t('bagEdit.remove')
-            : app.getL10n().t('bagEdit.add')
-        }`}
-      >
-        <View style={styles.hollowCircle} />
-        <Animated.View style={[styles.checkCircle, checkStyle]}>
-          <Ionicons name='checkmark' size={16} color={Acg.paper} />
-        </Animated.View>
-      </TouchableOpacity>
-    </GearView>
+    <View>
+      {/* 행 안에 버튼을 넣으면 스크린 리더가 버튼을 따로 읽지 못해 나란히 둔다. */}
+      <View style={styles.row}>
+        <GearView gear={gear} quantity={quantity} onPress={handlePress} />
+        {isSelected && (
+          <BagEditQuantityButtonView
+            name={gear.getDisplayName()}
+            quantity={quantity}
+            expanded={isExpanded}
+            onPress={handlePressQuantity}
+          />
+        )}
+        <TouchableOpacity
+          style={styles.badge}
+          onPress={handlePress}
+          hitSlop={8}
+          accessibilityRole='button'
+          accessibilityLabel={`${gear.getDisplayName()} ${
+            isSelected
+              ? app.getL10n().t('bagEdit.remove')
+              : app.getL10n().t('bagEdit.add')
+          }`}
+        >
+          <View style={styles.hollowCircle} />
+          <Animated.View style={[styles.checkCircle, checkStyle]}>
+            <Ionicons name='checkmark' size={16} color={Acg.paper} />
+          </Animated.View>
+        </TouchableOpacity>
+      </View>
+      {isSelected && isExpanded && (
+        <BagEditQuantityStepperView
+          name={gear.getDisplayName()}
+          quantity={quantity}
+          onChange={handleChangeQuantity}
+        />
+      )}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   badge: {
     width: 28,
     height: 28,

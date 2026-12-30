@@ -42,8 +42,11 @@ export interface GroupBagSnapshotGear {
   gearId?: string;
   company: string;
   name: string;
+  // 한 개 무게(g).
   weight: number;
   category: string;
+  // 2개 이상일 때만 있다(GQ-7).
+  quantity?: number;
 }
 
 // 스냅샷의 "내용" — Firestore에 쓰기 전 빌더가 만드는 모양(syncedAt은 서버 시각이라 쓰기 시점에 붙인다).

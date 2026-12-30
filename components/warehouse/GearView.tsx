@@ -14,9 +14,10 @@ import GearThumbnailView, {
 } from '@/components/gear/GearThumbnailView';
 import Gear from '@/model/gear/Gear';
 import { Acg, AcgRow, AcgType } from '@/constants/DesignTokens';
-import AcgDisplayText from '@/components/acg/AcgDisplayText';
+import GearWeightPartsView from '@/components/gear-quantity/GearWeightPartsView';
 import app from '@/model/app/App';
-import { formatGearWeight } from '@/model/weight/WeightText';
+import { isMultipleQuantity } from '@/model/gear-quantity/GearQuantities';
+import { getGearWeightParts } from '@/model/gear-quantity/GearQuantityText';
 
 interface Props {
   gear: Gear;
@@ -27,6 +28,8 @@ interface Props {
   plain?: boolean;
   // 위 행과 가르는 헤어라인. 목록 첫 행에는 그리지 않는다(섹션 제목 밑줄처럼 읽힌다).
   divided?: boolean;
+  // 여행에 담은 수량. 2개 이상이면 `180g · 60g × 3`으로 적는다(GQ-3).
+  quantity?: number;
   // 메타 줄의 무게 바로 뒤에 붙일 조각(나누기 화면의 착용·소모품, BW-3).
   extraMeta?: string;
   // WH-9 접근성 이동 액션(`위로 이동`·`아래로 이동`) — 누를 수 있는 행 요소에 그대로 단다.
@@ -47,11 +50,15 @@ const GearView: FC<Props> = ({
   onPress,
   plain = false,
   divided = false,
+  quantity = 1,
   extraMeta = '',
   accessibilityActions,
   onAccessibilityAction,
 }) => {
   const weight = gear.getWeight();
+  const isMultiple = isMultipleQuantity(quantity);
+  const weightParts =
+    weight || isMultiple ? getGearWeightParts(weight, quantity) : [];
   const meta = [
     extraMeta,
     gear.getDisplayCompany(),
@@ -79,19 +86,18 @@ const GearView: FC<Props> = ({
         {/* 값을 한 줄에 `·`로 묶는다(레퍼런스). 무게가 없으면 그 조각을 붙이지 않고,
             조각이 하나도 없으면 줄 자체를 렌더하지 않는다 — 빈 줄은 죽은 공백이다.
             숫자만 중첩 Text로 콘덴스드다. */}
-        {weight || meta.length > 0 ? (
-          // 큰 글자에서 구분 이름이 잘리지 않게 그 조각이 있을 때만 두 줄까지 쓴다(BW-2).
+        {weightParts.length > 0 || meta.length > 0 ? (
+          // 큰 글자에서 구분 이름과 수량이 잘리지 않게 그 조각이 있을 때만 두 줄까지 쓴다(BW-2).
           <PretendardText
             style={styles.meta}
-            numberOfLines={extraMeta ? 2 : 1}
+            numberOfLines={extraMeta || isMultiple ? 2 : 1}
           >
-            {weight ? (
-              <AcgDisplayText style={styles.metaNumber}>
-                {formatGearWeight(weight)}
-              </AcgDisplayText>
-            ) : null}
+            <GearWeightPartsView
+              parts={weightParts}
+              style={styles.metaNumber}
+            />
             {meta.map((part, index) =>
-              index === 0 && !weight ? part : ` · ${part}`
+              index === 0 && weightParts.length === 0 ? part : ` · ${part}`
             )}
           </PretendardText>
         ) : null}

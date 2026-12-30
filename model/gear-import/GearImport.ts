@@ -2,7 +2,12 @@ import { makeAutoObservable, observable } from 'mobx';
 import Gear from '@/model/gear/Gear';
 import { parseGearWeight } from '@/model/gear/GearWeight';
 import { GearRoleMap } from '@/model/gear-role/GearRoles';
+import {
+  GearQuantityMap,
+  isMultipleQuantity,
+} from '@/model/gear-quantity/GearQuantities';
 import { GearData } from '@/model/store/GearStore';
+import { getWeightSum } from '@/model/weight/WeightBreakdown';
 import { CatalogCandidate, toLinkedGear } from './CatalogCandidate';
 import { CatalogMatch } from './CatalogGearMatcher';
 import CatalogMatchFinder from './CatalogMatchFinder';
@@ -10,6 +15,7 @@ import GearImportDispatcher from './GearImportDispatcher';
 import { GearImportItem } from './GearImportItem';
 import GearImportLoadError from './GearImportLoadError';
 import GearImportLoadResult from './GearImportLoadResult';
+import { getImportedGearQuantities } from './GearImportQuantities';
 import { getImportedGearRoles } from './GearImportRoles';
 import GearImportSaveError from './GearImportSaveError';
 import GearImportStep from './GearImportStep';
@@ -43,6 +49,7 @@ interface GearImportList {
   readonly items: readonly GearImportItem[];
   readonly name: string;
   readonly existingGearIds: Map<string, string>;
+  readonly warehouseWeights: ReadonlyMap<string, number>;
   readonly matches: Map<string, CatalogMatch<CatalogCandidate>>;
 }
 
@@ -59,6 +66,14 @@ class TripSaveError extends Error {}
 
 // 시간 안에 끝나지 않아 결과를 모르는 쓰기가 남았음을 `save`에 알린다.
 class PendingWriteError extends Error {}
+
+const toWarehouseWeights = (
+  warehouse: readonly GearData[]
+): Map<string, number> => {
+  return new Map(
+    warehouse.map(({ id, weight }) => [id, parseGearWeight(weight)])
+  );
+};
 
 const generateGearId = (): string => {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -96,6 +111,8 @@ class GearImport {
   private selectedKeys = new Set<string>();
   // 항목 key → 창고에 이미 있는 장비 id.
   private existingGearIds = new Map<string, string>();
+  // 창고 장비 id → 무게(g). 창고 장비를 쓰는 항목은 이 무게로 담긴다.
+  private warehouseWeights: ReadonlyMap<string, number> = new Map();
   // 항목 key → 카탈로그 후보. 연결을 바꿔도 그대로 둔다.
   private candidates = new Map<string, readonly CatalogCandidate[]>();
   // 항목 key → 연결한 카탈로그 장비.
@@ -121,6 +138,8 @@ class GearImport {
   private savedGearIds: string[] = [];
   // `savedGearIds`와 함께 정해지는 장비별 착용·소모품 구분(BW-5).
   private savedGearRoles: GearRoleMap = new Map();
+  // 같은 때 정해지는 장비별 수량(GQ-6).
+  private savedGearQuantities: GearQuantityMap = new Map();
 
   private constructor(private readonly dispatcher: GearImportDispatcher) {
     makeAutoObservable<
@@ -129,6 +148,7 @@ class GearImport {
       | 'loadId'
       | 'candidates'
       | 'links'
+      | 'warehouseWeights'
       | 'items'
       | 'sections'
       | 'createdGearIds'
@@ -138,11 +158,13 @@ class GearImport {
       | 'pendingTrip'
       | 'savedGearIds'
       | 'savedGearRoles'
+      | 'savedGearQuantities'
     >(this, {
       dispatcher: false,
       loadId: false,
       candidates: observable.ref,
       links: observable.shallow,
+      warehouseWeights: observable.ref,
       items: observable.ref,
       sections: observable.ref,
       createdGearIds: false,
@@ -152,6 +174,7 @@ class GearImport {
       pendingTrip: observable.ref,
       savedGearIds: false,
       savedGearRoles: false,
+      savedGearQuantities: false,
     });
   }
 
@@ -249,6 +272,7 @@ class GearImport {
       return {
         items,
         name: parseLighterPackListName(contentDisposition),
+        warehouseWeights: toWarehouseWeights(warehouse),
         ...(await this.findGears(items, warehouse)),
       };
     } catch (error) {
@@ -326,10 +350,17 @@ class GearImport {
     this.loadError = result === GearImportLoadResult.Success ? null : result;
   }
 
-  private showList({ items, name, existingGearIds, matches }: GearImportList) {
+  private showList({
+    items,
+    name,
+    existingGearIds,
+    warehouseWeights,
+    matches,
+  }: GearImportList) {
     this.items = items;
     this.sections = toSections(items);
     this.existingGearIds = existingGearIds;
+    this.warehouseWeights = warehouseWeights;
     this.candidates = new Map(
       Array.from(matches, ([key, match]) => [key, match.candidates])
     );
@@ -401,9 +432,15 @@ class GearImport {
     }
   }
 
-  // 저장할 무게. LighterPack에 무게가 없으면 연결한 제품의 무게다.
+  // 여행에 담길 한 개 무게. 창고 장비를 쓰면 창고 무게고, 새로 담으면 LighterPack 무게다 — 없으면 연결한
+  // 제품의 무게다. 연결을 고르는 판정은 이 값이 아니라 `item.weight`로 한다.
   public getWeight(item: GearImportItem): number {
-    return item.weight || (this.links.get(item.key)?.weight ?? 0);
+    const linked = this.links.get(item.key);
+    const gearId = this.existingGearIds.get(item.key) ?? linked?.id;
+    const warehouseWeight =
+      gearId === undefined ? undefined : this.warehouseWeights.get(gearId);
+
+    return warehouseWeight ?? (item.weight || (linked?.weight ?? 0));
   }
 
   public toggle(item: GearImportItem) {
@@ -435,9 +472,19 @@ class GearImport {
   }
 
   public getSelectedWeight() {
-    return this.getSelectedItems().reduce(
-      (sum, item) => sum + this.getWeight(item),
-      0
+    return getWeightSum(
+      this.getSelectedItems().map(item => ({
+        weight: this.getWeight(item),
+        quantity: item.quantity,
+      }))
+    );
+  }
+
+  // 수량은 여행에만 저장된다 — 여행을 만들지 않으면 사라질 수량이 있는지(GQ-6).
+  public shouldShowQuantityHint() {
+    return (
+      !this.tripEnabled &&
+      this.items.some(({ quantity }) => isMultipleQuantity(quantity))
     );
   }
 
@@ -567,6 +614,7 @@ class GearImport {
       this.dispatcher.getWarehouseGears(),
       WAREHOUSE_TIMEOUT_MS
     );
+    this.applyWarehouseWeights(warehouse);
     this.applyAttemptedGears(new Set(warehouse.map(({ id }) => id)));
 
     const gearIds = this.findSavedGears(selected, warehouse);
@@ -601,8 +649,13 @@ class GearImport {
     this.applySavedGears(gearIds);
     this.savedGearIds = selected.flatMap(item => gearIds.get(item.key) ?? []);
     this.savedGearRoles = getImportedGearRoles(selected, gearIds);
+    this.savedGearQuantities = getImportedGearQuantities(selected, gearIds);
 
     return this.savedGearIds;
+  }
+
+  private applyWarehouseWeights(warehouse: readonly GearData[]) {
+    this.warehouseWeights = toWarehouseWeights(warehouse);
   }
 
   // 같은 제품을 다른 항목으로 옮겨 연결했으면 앞선 시도는 잊는다 — 두 항목이 한 장비로 굳지 않게.
@@ -693,7 +746,8 @@ class GearImport {
       this.dispatcher.createTrip(
         this.tripName.trim() || DEFAULT_TRIP_NAME,
         gearIds,
-        this.savedGearRoles
+        this.savedGearRoles,
+        this.savedGearQuantities
       );
 
     try {

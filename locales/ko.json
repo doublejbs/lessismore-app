@@ -412,7 +412,8 @@
     "searchGear": "장비 검색",
     "clearSearch": "검색어 지우기",
     "remove": "빼기",
-    "add": "담기"
+    "add": "담기",
+    "saveFailed": "장비를 저장하지 못했어요. 다시 시도해주세요."
   },
   "bagDestination": {
     "overseas": {
@@ -515,11 +516,21 @@
     "title": "착용·소모품",
     "baseWeight": "기본 무게",
     "worn": "착용",
+    "wornOne": "착용 1개",
     "consumable": "소모품",
     "consumables": "소모품",
     "split": "착용·소모품 나누기",
     "loadFailed": "장비를 불러오지 못했어요",
     "saveFailed": "저장하지 못했어요. 다시 시도해주세요."
+  },
+  "gearQuantity": {
+    "label": "수량",
+    "button": "{{quantity}}개",
+    "quantity": "수량 {{quantity}}개",
+    "gearQuantity": "{{name}} 수량 {{quantity}}개",
+    "decrease": "수량 줄이기",
+    "increase": "수량 늘리기",
+    "saveFailed": "수량을 저장하지 못했어요. 다시 시도해주세요."
   },
   "bagTrip": {
     "ongoing": "여행 중",
@@ -587,7 +598,8 @@
     "trip": {
       "toggle": "이 목록으로 여행도 만들기",
       "name": "여행 이름",
-      "dateHint": "날짜는 다가오는 주말 1박으로 만들어요. 나중에 바꿀 수 있어요."
+      "dateHint": "날짜는 다가오는 주말 1박으로 만들어요. 나중에 바꿀 수 있어요.",
+      "quantityHint": "수량은 여행을 만들 때만 저장돼요"
     },
     "selectAll": "전체 선택",
     "deselectAll": "전체 해제",

@@ -45,8 +45,8 @@ export const formatBagSnapshotTotalWeight = (grams: number): string => {
   return formatTotalWeight(grams, (grams / 1000).toFixed(1));
 };
 
-export const formatBagSnapshotGearWeight = (grams: number): string => {
-  return formatGearWeight(grams, toGroupedGrams(grams));
+export const formatBagSnapshotGearWeight = (grams: number | string): string => {
+  return formatGearWeight(grams, toGroupedGrams(Number(grams)));
 };
 
 // 카테고리 구간 합계 — 숫자와 단위의 서체가 달라 조각으로 넘긴다.

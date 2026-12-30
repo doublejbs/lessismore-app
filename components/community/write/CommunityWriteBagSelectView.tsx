@@ -8,7 +8,8 @@ import type BagItem from '@/model/bag/BagItem';
 import CommunityWrite from '@/model/community-write/CommunityWrite';
 import app from '@/model/app/App';
 import { formatBagSnapshotTotalWeight } from '@/model/bag-snapshot/BagSnapshotFormat';
-import { formatGearWeight } from '@/model/weight/WeightText';
+import { parseGearQuantity } from '@/model/gear-quantity/GearQuantities';
+import { getGearWeightParts } from '@/model/gear-quantity/GearQuantityText';
 
 interface Props {
   write: CommunityWrite;
@@ -173,7 +174,10 @@ const CommunityWriteBagSelectView = ({
               {l10n.t('community.write.bag.previewGear', {
                 company: gear.company,
                 name: gear.name,
-                weight: formatGearWeight(gear.weight),
+                weight: getGearWeightParts(
+                  gear.weight,
+                  parseGearQuantity(gear.quantity)
+                ).join(l10n.t('common.metaSeparator')),
               })}
             </PretendardText>
           ))}

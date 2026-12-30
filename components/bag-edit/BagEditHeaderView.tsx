@@ -2,12 +2,13 @@ import { FC } from 'react';
 import { observer } from 'mobx-react-lite';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import BagEditWeightTitleView from './BagEditWeightTitleView';
+import BagEdit from '@/model/bag-edit/BagEdit';
+import BagEditWeightView from './BagEditWeightView';
 import { Color } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 
 interface Props {
-  weightGrams: number;
+  bagEdit: BagEdit;
   onPressBack: () => void;
   onPressAddGear: () => void;
 }
@@ -15,7 +16,7 @@ interface Props {
 // Android/Web 전용 커스텀 헤더 — iOS는 네이티브 스택 헤더(LG-1)를 쓴다.
 // 무게 카운트업 타이틀은 BagEditWeightTitleView로 분리해 iOS headerTitle과 공유한다.
 const BagEditHeaderView: FC<Props> = ({
-  weightGrams,
+  bagEdit,
   onPressBack,
   onPressAddGear,
 }) => {
@@ -36,8 +37,8 @@ const BagEditHeaderView: FC<Props> = ({
             />
           </Svg>
         </TouchableOpacity>
-        <BagEditWeightTitleView
-          weightGrams={weightGrams}
+        <BagEditWeightView
+          bagEdit={bagEdit}
           fontSize={28}
           style={styles.weightText}
         />

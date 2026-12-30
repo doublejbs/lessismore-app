@@ -2,6 +2,7 @@ import { GearData } from '@/model/store/GearStore';
 import { toWarehouseProduct } from './CatalogCandidate';
 import { isSameCatalogGear } from './CatalogGearMatcher';
 import { GearImportItem } from './GearImportItem';
+import { toComparableWeight } from './GearImportWeight';
 
 /**
  * 앞서 카탈로그에 연결해 저장한 장비를 검색 없이 찾는다(GE-10).
@@ -19,14 +20,15 @@ export const matchLinkedWarehouseGears = (
     .map(toWarehouseProduct);
 
   items.forEach(item => {
-    if (item.isMultiple || item.weight <= 0) {
+    if (item.isWeightMultiplied || item.weight <= 0) {
       return;
     }
 
     const product = products.find(candidate => {
       return (
         !used.has(candidate.id) &&
-        candidate.weight === item.weight &&
+        toComparableWeight(candidate.weight) ===
+          toComparableWeight(item.weight) &&
         isSameCatalogGear(item.name, item.weight, candidate)
       );
     });

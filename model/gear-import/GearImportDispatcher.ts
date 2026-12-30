@@ -2,6 +2,7 @@ import app from '@/model/app/App';
 import { getUpcomingWeekend } from '@/model/bag/QuickBagDefaults';
 import BagDetail from '@/model/bag-detail/BagDetail';
 import { GearRoleMap } from '@/model/gear-role/GearRoles';
+import { GearQuantityMap } from '@/model/gear-quantity/GearQuantities';
 import Order from '@/model/order/Order';
 import { CatalogSearchResult } from '@/model/search/SearchStore';
 import { GearData, GearWithMemo, OnGearsSaved } from '@/model/store/GearStore';
@@ -107,12 +108,20 @@ class GearImportDispatcher {
   public async createTrip(
     name: string,
     gearIds: string[],
-    gearRoles: GearRoleMap
+    gearRoles: GearRoleMap,
+    gearQuantities: GearQuantityMap
   ): Promise<string> {
     const { startDate, endDate } = getUpcomingWeekend();
     const { bagId } = await app
       .getBagStore()!
-      .createFromGears(name, gearIds, startDate, endDate, gearRoles);
+      .createFromGears(
+        name,
+        gearIds,
+        startDate,
+        endDate,
+        gearRoles,
+        gearQuantities
+      );
 
     return bagId;
   }

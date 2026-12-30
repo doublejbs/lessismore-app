@@ -3,6 +3,11 @@ import dayjs from 'dayjs';
 import app from '@/model/app/App';
 import BagStore from '@/model/store/BagStore';
 import Gear from '@/model/gear/Gear';
+import {
+  getGearQuantity,
+  GearQuantityMap,
+  MIN_GEAR_QUANTITY,
+} from '@/model/gear-quantity/GearQuantities';
 import GearFilter from '@/model/gear/GearFilter';
 import { formatCompactTotalWeight } from '@/model/weight/WeightText';
 
@@ -14,6 +19,7 @@ interface SharedBagData {
   endDate: string;
   weight: number;
   gears: Gear[];
+  gearQuantities: GearQuantityMap;
 }
 
 class SharedBag {
@@ -42,6 +48,7 @@ class SharedBag {
             endDate: result.endDate,
             weight: result.weight,
             gears: result.gears,
+            gearQuantities: result.gearQuantities,
           };
         } else {
           this.notShared = true;
@@ -73,6 +80,13 @@ class SharedBag {
 
   public getGears(): Gear[] {
     return this.bag?.gears ?? [];
+  }
+
+  // 이 여행에 담은 수량(GQ-7).
+  public getGearQuantity(gear: Gear): number {
+    return this.bag
+      ? getGearQuantity(this.bag.gearQuantities, gear.getId())
+      : MIN_GEAR_QUANTITY;
   }
 
   public getDateRange(): string {

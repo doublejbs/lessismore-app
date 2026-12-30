@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
+import GearWeightPartsView from '@/components/gear-quantity/GearWeightPartsView';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgRow, AcgType } from '@/constants/DesignTokens';
 import useCatalogGearNames from '@/hooks/useCatalogGearNames';
@@ -13,6 +14,14 @@ import {
 import { CommunityBagSnapshotGear } from '@/model/community/CommunityData';
 import { getCommunityBagSnapshotGroups } from '@/model/community/CommunityFormat';
 import { getGearFilterName } from '@/model/gear/GearFilterName';
+import {
+  isMultipleQuantity,
+  parseGearQuantity,
+} from '@/model/gear-quantity/GearQuantities';
+import {
+  getGearWeightLabel,
+  getGearWeightParts,
+} from '@/model/gear-quantity/GearQuantityText';
 
 interface Props {
   gears: CommunityBagSnapshotGear[];
@@ -85,6 +94,7 @@ const BagSnapshotGearListView: FC<Props> = ({
             </View>
             {group.gears.map((gear, gearIndex) => {
               const gearId = gear.gearId;
+              const quantity = parseGearQuantity(gear.quantity);
               const name = catalogNames.getDisplayName(gearId, gear.name);
               const company = catalogNames.getDisplayCompany(
                 gearId,
@@ -103,10 +113,18 @@ const BagSnapshotGearListView: FC<Props> = ({
                   >
                     {name}
                   </PretendardText>
-                  <PretendardText style={styles.gearMeta} numberOfLines={1}>
-                    <AcgDisplayText style={styles.gearMetaNumber}>
-                      {formatBagSnapshotGearWeight(gear.weight)}
-                    </AcgDisplayText>
+                  <PretendardText
+                    style={styles.gearMeta}
+                    numberOfLines={isMultipleQuantity(quantity) ? 2 : 1}
+                  >
+                    <GearWeightPartsView
+                      parts={getGearWeightParts(
+                        gear.weight,
+                        quantity,
+                        formatBagSnapshotGearWeight
+                      )}
+                      style={styles.gearMetaNumber}
+                    />
                     {company ? `${separatorText}${company}` : ''}
                   </PretendardText>
                 </View>
@@ -127,7 +145,11 @@ const BagSnapshotGearListView: FC<Props> = ({
                   onPress={() => onSelectGear(gearId)}
                   activeOpacity={0.7}
                   accessibilityRole='button'
-                  accessibilityLabel={name}
+                  accessibilityLabel={
+                    isMultipleQuantity(quantity)
+                      ? `${name}, ${getGearWeightLabel(gear.weight, quantity, formatBagSnapshotGearWeight)}`
+                      : name
+                  }
                 >
                   {content}
                   <Ionicons

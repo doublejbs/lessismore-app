@@ -67,7 +67,11 @@ const BagPackingGearRowView: FC<Props> = ({
           잠긴 것처럼 보여 경계가 흐려진다(2026-08-04 시뮬레이터 확인). */}
       <View style={[styles.row, divided && styles.divided]}>
         <Animated.View style={rowStyle}>
-          <GearView gear={gear} plain />
+          <GearView
+            gear={gear}
+            plain
+            quantity={bagPacking.getGearQuantity(gear)}
+          />
         </Animated.View>
       </View>
       {/* 빈 원은 항상 보인다 — 챙기기 전에도 이 행이 고를 수 있는 항목임을 드러낸다.

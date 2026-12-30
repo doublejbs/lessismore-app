@@ -64,7 +64,7 @@ app/bag/[id]/packing.tsx → BagPackingWrapper → BagPackingView
   - 개수: `{챙긴 수} / {전체 수}`
   - 진행 바(퍼센트에 비례, 스프링 트래킹)와 퍼센트 텍스트
   - **챙긴 무게**: `{챙긴 장비 무게 합}kg / {배낭 총 무게}kg` (kg, 소수점 둘째 자리 반올림 — BD-5 `usedWeight` 표기 규칙과 동일)
-- 무게 합산은 기존 규칙(DM-3 `weight` g 단위, `parseInt`/`Number` 변환 후 합산)을 따른다.
+- 무게 합산은 기존 규칙(DM-3 `weight` g 단위, `parseGearWeight`로 읽어 합산)을 따르고 수량을 곱한다. 개수와 체크는 종류 단위다([GearQuantity.md](GearQuantity.md) GQ-3).
 
 ### PK-4 패킹 상태 저장·복원
 

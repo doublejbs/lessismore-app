@@ -1,4 +1,5 @@
 import Gear from '@/model/gear/Gear';
+import { parseGearWeight } from '@/model/gear/GearWeight';
 import app from '@/model/app/App';
 import GearStore from '@/model/store/GearStore';
 import BagStore from '@/model/store/BagStore';
@@ -28,12 +29,13 @@ class GearEditDispatcher {
 
   public async updateBagWeight(
     bags: string[],
+    gearId: string,
     previousWeight: string,
     newWeight: string
   ) {
     if (bags.length) {
-      const weightDiff = Number(newWeight) - Number(previousWeight);
-      await this.bagStore.updateBagsWeight(bags, weightDiff);
+      const weightDiff = parseGearWeight(newWeight) - parseGearWeight(previousWeight);
+      await this.bagStore.updateBagsWeight(bags, gearId, weightDiff);
     }
   }
 

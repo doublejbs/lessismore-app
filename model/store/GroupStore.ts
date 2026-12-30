@@ -1024,7 +1024,12 @@ class GroupStore {
       throw new GroupError(GroupValidationError.BagNotFound);
     }
 
-    return GroupBagSnapshotBuilder.build(bagId, owned.bag, owned.gears);
+    return GroupBagSnapshotBuilder.build(
+      bagId,
+      owned.bag,
+      owned.gears,
+      owned.gearQuantities
+    );
   }
 
   // 한 사용자가 동시에 속할 수 있는 그룹은 20개까지다(GRP-2).

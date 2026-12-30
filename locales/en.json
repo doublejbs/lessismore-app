@@ -421,7 +421,8 @@
     "searchGear": "Search gear",
     "clearSearch": "Clear search",
     "remove": "Remove",
-    "add": "Add"
+    "add": "Add",
+    "saveFailed": "Couldn't save your gear changes. Please try again."
   },
   "bagDestination": {
     "overseas": {
@@ -525,11 +526,21 @@
     "title": "Worn & consumable",
     "baseWeight": "Base weight",
     "worn": "Worn",
+    "wornOne": "1 worn",
     "consumable": "Consumable",
     "consumables": "Consumables",
     "split": "Mark worn & consumable gear",
     "loadFailed": "Couldn't load your gear",
     "saveFailed": "Couldn't save. Please try again."
+  },
+  "gearQuantity": {
+    "label": "Quantity",
+    "button": "×{{quantity}}",
+    "quantity": "quantity {{quantity}}",
+    "gearQuantity": "{{name}}, quantity {{quantity}}",
+    "decrease": "Decrease quantity",
+    "increase": "Increase quantity",
+    "saveFailed": "Couldn't save the quantity. Please try again."
   },
   "bagTrip": {
     "ongoing": "Traveling",
@@ -598,7 +609,8 @@
     "trip": {
       "toggle": "Also create a trip from this list",
       "name": "Trip name",
-      "dateHint": "We'll set it to one night this coming weekend. You can change the dates later."
+      "dateHint": "We'll set it to one night this coming weekend. You can change the dates later.",
+      "quantityHint": "Quantities are only saved when you create a trip"
     },
     "selectAll": "Select all",
     "deselectAll": "Deselect all",

@@ -8,6 +8,10 @@ import {
   pickGearRoles,
   toGearRolesField,
 } from '@/model/gear-role/GearRoles';
+import {
+  parseGearQuantities,
+  toGearQuantitiesField,
+} from '@/model/gear-quantity/GearQuantities';
 import type Firebase from '@/model/firebase/Firebase';
 import {
   measureRouteBounds,
@@ -166,6 +170,7 @@ const toOfflineBagData = (data: DocumentData): OfflineBagData => {
     endDate: toStringOrEmpty(plain.endDate),
     gears,
     ...toGearRolesField(pickGearRoles(parseGearRoles(plain.gearRoles), gears)),
+    ...toGearQuantitiesField(parseGearQuantities(plain.gearQuantities), gears),
     memo: toStringOrEmpty(plain.memo),
     location: (plain.location as BagLocation | undefined) ?? null,
     weather: (plain.weather as WeatherSnapshot | undefined) ?? null,

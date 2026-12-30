@@ -1,6 +1,7 @@
 import app from '@/model/app/App';
 import BagItem from '@/model/bag/BagItem';
 import type Gear from '@/model/gear/Gear';
+import type { GearQuantityMap } from '@/model/gear-quantity/GearQuantities';
 import CommunityPost from '@/model/community/CommunityPost';
 import {
   CommunityPostCreateInput,
@@ -38,10 +39,10 @@ class CommunityWriteDispatcher {
     return await this.bagStore.getList();
   }
 
-  public async getBagGears(bag: BagItem): Promise<Gear[]> {
-    const result = await this.bagStore.getBagWithAllFilter(bag.getID());
-
-    return result?.gears ?? [];
+  public async getBagGears(
+    bag: BagItem
+  ): Promise<{ gears: Gear[]; gearQuantities: GearQuantityMap }> {
+    return await this.bagStore.getBagWithAllFilter(bag.getID());
   }
 
   public async createPost(
