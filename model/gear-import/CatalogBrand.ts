@@ -5,6 +5,11 @@ export interface CatalogBrand {
   readonly companies: readonly string[];
   // 소문자·숫자만 남긴 이름들(한글·가나는 그대로).
   readonly aliases: readonly string[];
+  // 검색어로 쓸 표기(SR-14). 없으면 `key`를 따옴표로 묶어 찾는다. 여러 낱말이면 띄어 쓴 이름을 묶는다.
+  // 따옴표가 없는 값은 표기가 갈려, 묶으면 빠지는 제품이 있는 브랜드다.
+  readonly searchText?: string;
+  // 표기가 둘이라 이름으로는 한쪽만 걸리는 브랜드(SR-14). `companies`로 거르고 이름은 선택어로 둔다.
+  readonly isSearchedByCompany?: boolean;
 }
 
 // 카탈로그에 여러 표기로 들어 있거나, LighterPack에서 줄여·다른 문자로 적는 브랜드만 둔다.
@@ -14,6 +19,8 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
     key: 'thermarest',
     companies: ['thermarest', 'Therm-a-Rest'],
     aliases: ['thermarest', '써머레스트', 'サーマレスト'],
+    searchText: 'therm-a-rest thermarest',
+    isSearchedByCompany: true,
   },
   {
     key: 'hmg',
@@ -32,11 +39,12 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
     key: 'bigagnes',
     companies: ['big-agnes', 'Big Agnes'],
     aliases: ['bigagnes', 'ba', '빅아그네스', 'ビッグアグネス'],
+    searchText: '"big agnes"',
   },
   {
     key: 'msr',
     companies: ['msr'],
-    aliases: ['msr', 'mountainsafetyresearch', '엠에스알'],
+    aliases: ['msr', 'mountainsafetyresearch', '엠에스알', 'エムエスアール'],
   },
   {
     key: 'gossamergear',
@@ -49,6 +57,7 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
       '고싸머',
       'ゴッサマーギア',
     ],
+    searchText: '"gossamer gear"',
   },
   {
     key: 'zpacks',
@@ -60,6 +69,7 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
       '제트팩스',
       'ゼットパック',
       'ジーパックス',
+      'ズィーパックス',
     ],
   },
   {
@@ -73,21 +83,30 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
       'ダーストンギア',
       'ダーストン',
     ],
+    searchText: '"durston gear"',
   },
   {
     key: 'nemo',
     companies: ['nemo'],
-    aliases: ['nemoequipment', 'nemo', '니모', 'ニーモ'],
+    aliases: ['nemoequipment', 'nemo', '니모', 'ニーモ', 'ニモ'],
   },
   {
     key: 'seatosummit',
     companies: ['sea-to-summit', 'Sea to Summit'],
     aliases: ['seatosummit', 's2s', 'sts', '씨투써밋', 'シートゥサミット'],
+    searchText: '"sea to summit"',
   },
   {
     key: 'blackdiamond',
     companies: ['black-diamond', 'Black Diamond'],
-    aliases: ['blackdiamond', 'bd', '블랙다이아몬드', 'ブラックダイヤモンド'],
+    aliases: [
+      'blackdiamond',
+      'bd',
+      '블랙다이아몬드',
+      'ブラックダイヤモンド',
+      'ブラックダイアモンド',
+    ],
+    searchText: '"black diamond"',
   },
   {
     key: 'westernmountaineering',
@@ -103,11 +122,14 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
       'ウエスタンマウンテニアリング',
       'ウェスタンマウンテニアリング',
     ],
+    // 카탈로그에 `Westen`으로도 적혀 있어 두 낱말로는 묶어 찾을 수 없다.
+    searchText: 'western',
   },
   {
     key: 'featheredfriends',
     companies: ['Feathered Friends'],
-    aliases: ['featheredfriends', 'ff', '페더드프렌즈'],
+    aliases: ['featheredfriends', 'ff', '페더드프렌즈', 'フェザードフレンズ'],
+    searchText: '"feathered friends"',
   },
   {
     key: 'mountainhardwear',
@@ -119,11 +141,12 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
       '마운틴하드웨어',
       'マウンテンハードウェア',
     ],
+    searchText: '"mountain hardwear"',
   },
   {
     key: 'arcteryx',
     companies: ['arcteryx', "Arc'teryx"],
-    aliases: ['arcteryx', '아크테릭스', 'アークテリクス'],
+    aliases: ['arcteryx', '아크테릭스', 'アークテリクス', 'アークテリックス'],
   },
   {
     key: 'montbell',
@@ -134,11 +157,14 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
     key: 'snowpeak',
     companies: ['snowpeak', 'Snow Peak'],
     aliases: ['snowpeak', '스노우피크', 'スノーピーク'],
+    // `Snow Peak`과 `snowpeak`이 섞여 있어, 묶거나 붙이면 한쪽이 빠진다.
+    searchText: 'snow peak',
   },
   {
     key: 'gsioutdoors',
     companies: ['gsi-outdoors', 'GSI OUTDOORS'],
-    aliases: ['gsioutdoors', 'gsi', '지에스아이'],
+    aliases: ['gsioutdoors', 'gsi', '지에스아이', 'ジーエスアイ'],
+    searchText: 'gsi',
   },
   {
     key: 'evernew',
@@ -186,6 +212,7 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
     key: 'paagoworks',
     companies: ['PAAGO WORKS'],
     aliases: ['paagoworks', 'paago', '파고웍스', 'パーゴワークス'],
+    searchText: '"paago works"',
   },
   {
     key: 'yamatomichi',
@@ -196,17 +223,26 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
   {
     key: 'cnocoutdoors',
     companies: ['Cnoc Outdoors'],
-    aliases: ['cnocoutdoors', 'cnoc', '크녹아웃도어', '크녹'],
+    aliases: ['cnocoutdoors', 'cnoc', '크녹아웃도어', '크녹', 'クノック'],
+    searchText: 'cnoc',
   },
   {
     key: '3fulgear',
     companies: ['3f-ul-gear', '3F UL Gear'],
     aliases: ['3fulgear', '3ful', '3f'],
+    searchText: '"3f ul gear"',
   },
   {
     key: 'sierradesigns',
     companies: ['sierra-designs', 'Sierra Designs'],
-    aliases: ['sierradesigns', '시에라디자인', 'シエラデザインズ'],
+    aliases: [
+      'sierradesigns',
+      '시에라디자인',
+      'シエラデザインズ',
+      'シエラデザイン',
+      'シェラデザイン',
+    ],
+    searchText: '"sierra designs"',
   },
   {
     key: 'thenorthface',
@@ -217,12 +253,15 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
       'tnf',
       '노스페이스',
       'ノースフェイス',
+      'ザノースフェイス',
     ],
+    searchText: '"north face"',
   },
   {
     key: 'outdoorresearch',
     companies: ['Outdoor Research'],
     aliases: ['outdoorresearch', '아웃도어리서치', 'アウトドアリサーチ'],
+    searchText: '"outdoor research"',
   },
   {
     key: 'naturehike',
@@ -243,7 +282,7 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
   {
     key: 'osprey',
     companies: ['osprey'],
-    aliases: ['osprey', '오스프리', 'オスプレー'],
+    aliases: ['osprey', '오스프리', 'オスプレー', 'オスプレイ'],
   },
   {
     key: 'altra',
@@ -265,6 +304,165 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
     companies: ['cumulus'],
     aliases: ['cumulus', '큐뮬러스', 'キュムラス'],
   },
+];
+
+/**
+ * 검색어를 바꿀 때만 더 쓰는 브랜드(SR-14). 카탈로그에 없거나, 표 없이도 `company`로 견줄 수 있어
+ * 가져오기(GE-10)는 보지 않는다 — 위 표에 넣으면 그 브랜드 항목의 자동 연결이 달라진다.
+ */
+const SEARCH_ONLY_BRANDS: readonly CatalogBrand[] = [
+  {
+    key: 'isuka',
+    companies: [],
+    aliases: ['isuka', 'イスカ'],
+  },
+  {
+    key: 'nanga',
+    companies: [],
+    aliases: ['nanga', 'ナンガ'],
+  },
+  {
+    key: 'araitent',
+    companies: [],
+    aliases: ['araitent', 'アライテント', 'アライ'],
+    searchText: '"arai tent"',
+  },
+  {
+    key: 'finetrack',
+    companies: [],
+    aliases: ['finetrack', 'ファイントラック'],
+  },
+  {
+    key: 'primus',
+    companies: [],
+    aliases: ['primus', 'プリムス'],
+  },
+  {
+    key: 'mammut',
+    companies: [],
+    aliases: ['mammut', 'マムート'],
+  },
+  {
+    key: 'karrimor',
+    companies: [],
+    aliases: ['karrimor', 'カリマー'],
+  },
+  {
+    key: 'gregory',
+    companies: [],
+    aliases: ['gregory', 'グレゴリー'],
+  },
+  {
+    key: 'mysteryranch',
+    companies: [],
+    aliases: ['mysteryranch', 'ミステリーランチ'],
+    searchText: '"mystery ranch"',
+  },
+  {
+    key: 'deuter',
+    companies: [],
+    aliases: ['deuter', 'ドイター'],
+  },
+  {
+    key: 'uniflame',
+    companies: [],
+    aliases: ['uniflame', 'ユニフレーム'],
+  },
+  {
+    key: 'puromonte',
+    companies: [],
+    aliases: ['puromonte', 'プロモンテ'],
+  },
+  {
+    key: 'granitegear',
+    companies: [],
+    aliases: ['granitegear', 'グラナイトギア'],
+    searchText: '"granite gear"',
+  },
+  {
+    key: 'leki',
+    companies: [],
+    aliases: ['leki', 'レキ'],
+  },
+  {
+    key: 'katadyn',
+    companies: [],
+    aliases: ['katadyn', 'カタダイン'],
+  },
+  {
+    key: 'sawyer',
+    companies: [],
+    aliases: ['sawyer', 'ソーヤー'],
+  },
+  {
+    key: 'garmin',
+    companies: [],
+    aliases: ['garmin', 'ガーミン'],
+  },
+  {
+    key: 'goalzero',
+    companies: [],
+    aliases: ['goalzero', 'ゴールゼロ'],
+    searchText: '"goal zero"',
+  },
+  {
+    key: 'nalgene',
+    companies: [],
+    aliases: ['nalgene', 'ナルゲン'],
+  },
+  {
+    key: 'opinel',
+    companies: [],
+    aliases: ['opinel', 'オピネル'],
+  },
+  {
+    key: 'victorinox',
+    companies: [],
+    aliases: ['victorinox', 'ビクトリノックス'],
+  },
+  {
+    key: 'salomon',
+    companies: [],
+    aliases: ['salomon', 'サロモン'],
+  },
+  {
+    key: 'hoka',
+    companies: [],
+    aliases: ['hoka', 'ホカオネオネ', 'ホカ'],
+  },
+  {
+    key: 'lasportiva',
+    companies: [],
+    aliases: ['lasportiva', 'スポルティバ', 'ラスポルティバ'],
+    searchText: '"la sportiva"',
+  },
+  {
+    key: 'fjallraven',
+    companies: [],
+    aliases: ['fjallraven', 'フェールラーベン'],
+  },
+  {
+    key: 'haglofs',
+    companies: [],
+    aliases: ['haglofs', 'ホグロフス'],
+  },
+  {
+    key: 'tetonbros',
+    companies: [],
+    aliases: ['tetonbros', 'ティートンブロス'],
+    searchText: '"teton bros"',
+  },
+  {
+    key: 'kovea',
+    companies: [],
+    aliases: ['kovea', 'コベア'],
+  },
+];
+
+// 검색어에서 찾는 브랜드 전부(SR-14).
+export const SEARCH_BRANDS: readonly CatalogBrand[] = [
+  ...CATALOG_BRANDS,
+  ...SEARCH_ONLY_BRANDS,
 ];
 
 const BRANDS_BY_ALIAS = new Map(

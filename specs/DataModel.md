@@ -1155,7 +1155,7 @@
 | API 키 | 클라이언트 코드에 포함된 search-only 공개 키 (`model/search/SearchStore.ts`) |
 | 페이지 크기 | `hitsPerPage: 100` |
 | 동기화 | Firestore `/gear` 쓰기 → Firebase 익스텐션이 자동 동기화 |
-| 검색 속성 | `searchableAttributes`에 `nameKorean` 포함 — `name`이 비어도 한글 검색 동작 (인덱스 설정은 Algolia 대시보드 관리라 코드로는 검증 불가, CLAUDE.md 기록 기준) |
+| 검색 속성 | `searchableAttributes`에 `nameKorean` 포함 — `name`이 비어도 한글 검색 동작 (인덱스 설정은 Algolia 대시보드 관리라 코드로는 검증 불가, CLAUDE.md 기록 기준). `nameJapanese`는 없다 — 일본어 검색어는 앱이 영문으로 바꿔 함께 찾는다([Search.md](Search.md) SR-14) |
 
 검색 hit에서 사용하는 필드: `objectID`, `name`, `nameKorean`, `nameJapanese`, `company`, `companyKorean`, `weight`, `color`, `category`.
 (`imageUrl`은 장비 이미지 미제공 원칙(§1)으로 hit에서 더 이상 읽지 않는다 — 인덱스에 남아 있어도 무시.)

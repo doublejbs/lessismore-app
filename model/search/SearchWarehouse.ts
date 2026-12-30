@@ -218,9 +218,12 @@ class SearchWarehouse {
     this.setLoading(false);
   }
 
+  // 일본어 검색은 두 검색을 이어 붙여, 앞 페이지에 나온 장비가 다음 페이지에 또 올 수 있다(SR-14).
   @action
   private appendResult(value: Gear[]) {
-    this.result.push(...value);
+    const ids = new Set(this.result.map(gear => gear.getId()));
+
+    this.result.push(...value.filter(gear => !ids.has(gear.getId())));
   }
 
   @action

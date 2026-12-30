@@ -14,6 +14,10 @@ import Firebase from '../firebase/Firebase';
 import GearType from '../gear/GearType';
 import BrowseSort from './BrowseSort';
 import { CatalogQuery } from '../gear-import/CatalogGearMatcher';
+import {
+  JapaneseSearchQuery,
+  toJapaneseSearchQuery,
+} from './JapaneseSearchQuery';
 import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY } from './AlgoliaConfig';
 
 const BROWSE_INDEX_NAME = 'useless-gear-search';
@@ -147,26 +151,105 @@ class SearchStore {
     filters?: { category?: string; brands?: string[] }
   ): Promise<{ gears: Gear[]; hasMore: boolean }> {
     const keyword = value.trim();
+    const request = {
+      indexName: 'useless-gear-search',
+      query: keyword,
+      page: index,
+      hitsPerPage: 100,
+      facetFilters: this.buildFacetFilters(filters?.category, filters?.brands),
+    };
+    const japaneseQuery = toJapaneseSearchQuery(keyword);
     const { results } = await this.searchClient.search<GearType>({
-      requests: [
-        {
-          indexName: 'useless-gear-search',
-          query: keyword,
-          page: index,
-          hitsPerPage: 100,
-          facetFilters: this.buildFacetFilters(
-            filters?.category,
-            filters?.brands
-          ),
-        },
-      ],
+      requests: japaneseQuery
+        ? [
+            request,
+            {
+              ...request,
+              ...this.buildJapaneseSearchParams(
+                japaneseQuery,
+                request.facetFilters
+              ),
+            },
+          ]
+        : [request],
     });
-    const { hits, page, nbPages } = results[0] as SearchResponse<GearType>;
+    const responses = results as SearchResponse<GearType>[];
 
     return {
-      gears: await this.convertWithMyGears(this.mapHitsToGearType(hits)),
-      hasMore: (page ?? 0) + 1 < (nbPages ?? 0),
+      gears: await this.convertWithMyGears(
+        this.mapHitsToGearType(this.mergeHits(responses))
+      ),
+      hasMore: responses.some(({ page, nbPages }) => {
+        return (page ?? 0) + 1 < (nbPages ?? 0);
+      }),
     };
+  }
+
+  // 영문으로 바꾼 검색어의 요청 값(SR-14). 사용자가 친 말이 아니므로 검색 통계에 남기지 않는다.
+  private buildJapaneseSearchParams(
+    {
+      text,
+      optionalWords,
+      isExact,
+      canDropWords,
+      companies,
+    }: JapaneseSearchQuery,
+    facetFilters: string[][]
+  ) {
+    return {
+      query: text,
+      optionalWords: [...optionalWords],
+      facetFilters:
+        companies.length > 0
+          ? [...facetFilters, companies.map(company => `company:${company}`)]
+          : facetFilters,
+      analytics: false,
+      clickAnalytics: false,
+      // 표에서 고른 온전한 말이라 이어질 글자나 오타를 짐작하지 않는다(`cot`이 `cotton`에,
+      // `altra`가 `ultra`에 걸린다). 긴 말은 카탈로그의 다른 표기(`western`의 `Westen`)를 찾게 둔다.
+      ...(isExact
+        ? {
+            queryType: 'prefixNone' as const,
+            minWordSizefor1Typo: 7,
+            minWordSizefor2Typos: 9,
+            // `shorts`는 옷이고 `short`는 길이다.
+            ignorePlurals: /\bshorts\b/.test(text) ? false : ['en' as const],
+          }
+        : {}),
+      // 브랜드는 따옴표로 묶여 온다.
+      ...(text.includes('"')
+        ? {
+            advancedSyntax: true,
+            advancedSyntaxFeatures: ['exactPhrase' as const],
+          }
+        : {}),
+      // 이름에 종류가 없는 브랜드(`Osprey Exos 38`)는 `backpack`까지 맞는 장비가 없다.
+      // 0건이면 뒤의 말부터 빼서 맨 앞의 브랜드 장비를 보인다.
+      ...(canDropWords ? { removeWordsIfNoResults: 'lastWords' as const } : {}),
+    };
+  }
+
+  // 앞선 검색의 결과를 앞에 두고 같은 장비는 한 번만 남긴다.
+  private mergeHits(
+    responses: readonly SearchResponse<GearType>[]
+  ): Hit<GearType>[] {
+    const [first, ...rest] = responses;
+
+    if (rest.length === 0) {
+      return first.hits;
+    }
+
+    const hits = new Map<string, Hit<GearType>>();
+
+    responses
+      .flatMap(response => response.hits)
+      .forEach(hit => {
+        if (!hits.has(hit.objectID)) {
+          hits.set(hit.objectID, hit);
+        }
+      });
+
+    return Array.from(hits.values());
   }
 
   public async browse(params: {
