@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 상태 | as-built + SR-11 `[제안]`(2026-10-08 검색 결과 없음 → 직접 추가) + SR-12 `[제안]`(2026-11-24 결과 화면 우측 하단 직접 추가 플로팅 버튼) + SR-13 `[제안]`(2026-12-29 다른 화면 위에 열린 탐색 화면의 뒤로 버튼) (SR-7~9는 2026-07-07 구현 기준. SR-6 탐색 홈은 피드([Feed.md](Feed.md))가 대체해 폐기) |
+| 상태 | as-built + SR-11 `[제안]`(2026-10-08 검색 결과 없음 → 직접 추가) + SR-12 `[제안]`(2026-11-24 결과 화면 우측 하단 직접 추가 플로팅 버튼) + SR-13 `[제안]`(2026-12-29 다른 화면 위에 열린 탐색 화면의 뒤로 버튼) + SR-15 `[제안]`(2026-12-30 카탈로그와 다르게 적은 브랜드 이름) (SR-7~9는 2026-07-07 구현 기준. SR-6 탐색 홈은 피드([Feed.md](Feed.md))가 대체해 폐기) |
 | ID 프리픽스 | `SR` |
 | 주요 코드 | `app/(tabs)/search.tsx`, `app/search/`, `app/browse/`, `app/brand-directory/`, `app/popular-ranking/`, `app/not-login-search/`, `components/search/`, `components/search-page/`, `components/browse/`, `components/feed/PopularRankingWrapper.tsx`, `model/search/`, `model/browse/` |
 | 관련 스펙 | [DataModel.md](DataModel.md), [GearDetail.md](GearDetail.md), [Bag.md](Bag.md), [Auth.md](Auth.md) |
@@ -269,6 +269,25 @@
 - 앱 언어와 무관하다. 검색창 글자, `search` 이벤트, `없는 장비 추가`(SR-11·12)에 넘기는 이름은 사용자가 쓴 그대로다.
 - 창고 안 검색과 배낭 편집의 창고 검색은 대상이 아니다.
 
+### SR-15 카탈로그와 다르게 적은 브랜드 이름 `[제안]`
+
+> 배경(2026-12-30 사용자 승인 "검색 고치기"): 카탈로그는 Hyperlite Mountain Gear를 `hmg`로만 적어 정식 이름으로 찾으면 0건이다.
+> 같은 이유로 `NEMO Equipment`·`ULA Equipment`·`Mountain Safety Research`와 미국에서 흔한 약자 `BD Spot`·`BA Copper Spur`·`WM Ultralite`도 0건이고,
+> `Thermarest`는 `thermarest`·`Therm-a-Rest` 두 표기 가운데 한쪽 제품만 나온다.
+
+**수용 기준**
+
+- 영문 검색어가 **브랜드의 다른 이름으로 시작하면**(정식 이름·약자·붙여 쓴 이름) 그 부분을 카탈로그 표기로 바꾼 검색어도 함께 찾는다(`Hyperlite Mountain Gear Southwest` → `hmg Southwest`). 결과는 카탈로그 표기로 직접 친 것과 같아야 한다.
+- 띄어쓰기·대소문자·구두점은 가리지 않는다(`Hyper Lite`, `Therm a Rest`). 가장 긴 이름부터 맞춘다.
+- 정식 이름을 치는 도중(`Hyperlite Mountain G`)에는 남은 말을 제품명으로 보지 않고 그 브랜드 장비를 보인다. 다 칠 때까지 0건 안내가 뜨지 않게 한다.
+- 두 글자 약자(`BD`·`BA`·`WM`·`GG`·`FF`·`EE`)는 **뒤에 다른 말이 있을 때만** 바꾼다. 혼자 쓰면 다른 말의 앞 글자일 수 있다. 흔한 낱말과 같은 `OR`(Outdoor Research)는 바꾸지 않는다.
+- 카탈로그가 두 표기로 나뉜 브랜드(`Therm-a-Rest`)는 어느 쪽으로 쳐도 두 표기의 제품이 모두 나온다(SR-14와 같은 방법).
+- 원래 검색어 결과를 앞에, 바꾼 결과를 뒤에 두고 같은 장비는 한 번만 보인다. 합치기·다음 페이지·필터·검색 통계 제외·`search` 이벤트 규칙은 SR-14와 같다.
+- 지금도 제대로 찾는 이름(`Black Diamond`·`Durston`·`Zpacks`)은 요청이 하나이고 결과가 지금과 같다. 뒤의 말을 빼서 억지로 결과를 만들지 않는다.
+- 한글이 섞인 검색어는 바꾸지 않는다. 가나·한자가 있으면 SR-14가 맡는다.
+- 브랜드 이름은 SR-14·GE-10과 같은 표(`CatalogBrand.ts`)를 쓴다. 표를 나누지 않는다.
+- 창고 안 검색과 배낭 편집의 창고 검색은 대상이 아니다.
+
 ## 4. 데이터
 
 - Algolia 계약·hit 필드: [DataModel.md](DataModel.md) DM-10. 순위: DM-6. 브랜드 집계: DM-14.
@@ -320,6 +339,8 @@
 - [ ] `[제안]` 배낭 편집의 `/search?bagId=` 모달에는 뒤로 버튼이 없다 (SR-13)
 - [ ] `[제안]` `モンベル ステラリッジ`·`モンベルステラリッジ`·`山と道`·`ソト ウインドマスター`·`テント`를 검색하면 해당 장비가 첫 화면에 보인다. 끝까지 스크롤해도 같은 장비가 두 번 나오지 않는다 (SR-14)
 - [ ] `[제안]` `니모`·`nemo hornet` 결과가 이전과 같고, 없는 일본어 검색어는 0건 안내와 `직접 추가`가 그대로 나오며 제품명에 검색어 원문이 채워진다 (SR-14)
+- [ ] `[제안]` `Hyperlite Mountain Gear Southwest`·`BD Spot`·`NEMO Equipment Tensor`가 각각 `hmg Southwest`·`Black Diamond Spot`·`nemo Tensor`와 같은 장비를 보인다. `Thermarest NeoAir`에 `Therm-a-Rest` 표기 제품도 나온다 (SR-15)
+- [ ] `[제안]` `Black Diamond Spot`·`Durston X-Mid`·`BD`·`tent`는 요청이 하나이고 결과가 이전과 같다 (SR-15)
 - [ ] `[제안]` 수동 폼(`/custom`)의 핸들바 + × 헤더는 그대로다 — 하단 확인 버튼이 있는 시트라 ×가 필요 (SR-10/GE-8)
 
 ## 8. 미해결 질문

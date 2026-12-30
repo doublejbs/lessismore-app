@@ -14,10 +14,9 @@ import Firebase from '../firebase/Firebase';
 import GearType from '../gear/GearType';
 import BrowseSort from './BrowseSort';
 import { CatalogQuery } from '../gear-import/CatalogGearMatcher';
-import {
-  JapaneseSearchQuery,
-  toJapaneseSearchQuery,
-} from './JapaneseSearchQuery';
+import { toBrandNameSearchQuery } from './BrandNameSearchQuery';
+import { CatalogSearchQuery } from './CatalogSearchQuery';
+import { toJapaneseSearchQuery } from './JapaneseSearchQuery';
 import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY } from './AlgoliaConfig';
 
 const BROWSE_INDEX_NAME = 'useless-gear-search';
@@ -158,15 +157,16 @@ class SearchStore {
       hitsPerPage: 100,
       facetFilters: this.buildFacetFilters(filters?.category, filters?.brands),
     };
-    const japaneseQuery = toJapaneseSearchQuery(keyword);
+    const convertedQuery =
+      toJapaneseSearchQuery(keyword) ?? toBrandNameSearchQuery(keyword);
     const { results } = await this.searchClient.search<GearType>({
-      requests: japaneseQuery
+      requests: convertedQuery
         ? [
             request,
             {
               ...request,
-              ...this.buildJapaneseSearchParams(
-                japaneseQuery,
+              ...this.buildConvertedSearchParams(
+                convertedQuery,
                 request.facetFilters
               ),
             },
@@ -185,15 +185,15 @@ class SearchStore {
     };
   }
 
-  // 영문으로 바꾼 검색어의 요청 값(SR-14). 사용자가 친 말이 아니므로 검색 통계에 남기지 않는다.
-  private buildJapaneseSearchParams(
+  // 카탈로그 표기로 바꾼 검색어의 요청 값(SR-14·SR-15). 사용자가 친 말이 아니므로 검색 통계에 남기지 않는다.
+  private buildConvertedSearchParams(
     {
       text,
       optionalWords,
       isExact,
       canDropWords,
       companies,
-    }: JapaneseSearchQuery,
+    }: CatalogSearchQuery,
     facetFilters: string[][]
   ) {
     return {

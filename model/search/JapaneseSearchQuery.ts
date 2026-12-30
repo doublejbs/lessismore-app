@@ -1,20 +1,13 @@
 import { CatalogBrand, SEARCH_BRANDS } from '../gear-import/CatalogBrand';
 import { normalizeCatalogText } from '../gear-import/CatalogText';
+import {
+  CatalogSearchQuery,
+  getBrandText,
+  MAX_QUERY_LENGTH,
+  splitSearchWords,
+} from './CatalogSearchQuery';
 import JapaneseSearchTermKind from './JapaneseSearchTermKind';
 import { BRAND_WORDS, JAPANESE_SEARCH_TERMS } from './JapaneseSearchTerms';
-
-/** 일본어 검색어를 카탈로그 영문으로 바꾼 검색어(SR-14). */
-export interface JapaneseSearchQuery {
-  readonly text: string;
-  // 없어도 결과에 남기는 말 — 바꾸지 못한 말과, `companies`로 거르는 브랜드의 이름.
-  readonly optionalWords: readonly string[];
-  // 사용자가 친 영문이 섞이지 않았는지. 섞였으면 아직 다 치지 않았거나 오타일 수 있다.
-  readonly isExact: boolean;
-  // 모두 맞는 장비가 없을 때 뒤의 말부터 빼도 되는지. 맨 앞에 갈라지지 않는 브랜드가 있어야 한다.
-  readonly canDropWords: boolean;
-  // 카탈로그 `company` 필터(OR). 비면 거르지 않는다.
-  readonly companies: readonly string[];
-}
 
 // 검색어 한 조각. `term`이 null이면 바꾸지 못한 일본어다.
 interface Piece {
@@ -37,8 +30,6 @@ const FOREIGN_RUN_PATTERN = new RegExp(`^[^\\s${JAPANESE_CHARS}]+`);
 const LETTER_PATTERN = /[a-z]/;
 // 용량·인원·길이(`40l`, `2p`). 다 친 말이다.
 const MEASURE_PATTERN = /^\d+(?:\.\d+)?(?:l|ml|p|cm|mm|g)$/;
-// 따옴표로 묶은 브랜드는 한 말로 센다.
-const WORD_PATTERN = /"[^"]+"|\S+/g;
 
 // 짧은 말은 다른 말 속에 우연히 들어 있기 쉽다(`フォーマット`의 `マット`). 낱말 일부만 바꿀 때와
 // 표기 차이를 눈감아 줄 때는 이 길이부터 믿는다.
@@ -49,8 +40,6 @@ const MIN_LEADING_BRAND_LENGTH = 3;
 const MIN_LATIN_BRAND_LENGTH = 3;
 // 띄어 쓴 이름(`チェア ワン`)을 이어 볼 낱말 수.
 const MAX_JOINED_WORDS = 4;
-// 장비 이름으로 보기 어려운 긴 글은 바꾸지 않는다.
-const MAX_QUERY_LENGTH = 100;
 // 표의 말보다 길게 늘여 적은 장음·가운뎃점(`モンベルーー`)을 봐주는 글자 수.
 const LENGTH_SLACK = 4;
 
@@ -72,12 +61,6 @@ const toLooseText = (text: string): string => {
 
 const TERMS = new Map<string, Term>();
 const LOOSE_TERMS = new Map<string, Term>();
-
-// 브랜드는 따옴표로 묶어 적힌 그대로만 찾는다. 함께 친 영문은 앞부분·오타까지 봐주는데, 그 말을 빼고
-// 찾을 때 `hoka`가 `Hoja`를 데려오지 않게 한다.
-const getBrandText = ({ key, searchText }: CatalogBrand): string => {
-  return searchText ?? `"${key}"`;
-};
 
 const addTerm = (alias: string, term: Term) => {
   TERMS.set(alias, term);
@@ -266,7 +249,7 @@ const isTyped = ({ term }: Piece): boolean => {
 const joinTexts = (texts: readonly string[]): string => {
   return texts
     .reduce<string[]>((words, text) => {
-      const added = (text.match(WORD_PATTERN) ?? []).filter(word => {
+      const added = splitSearchWords(text).filter(word => {
         return !LETTER_PATTERN.test(word) || !words.includes(word);
       });
 
@@ -281,7 +264,7 @@ const joinTexts = (texts: readonly string[]): string => {
  */
 export const toJapaneseSearchQuery = (
   value: string
-): JapaneseSearchQuery | null => {
+): CatalogSearchQuery | null => {
   if (
     value.length > MAX_QUERY_LENGTH ||
     !JAPANESE_PATTERN.test(value.normalize('NFKC'))
@@ -322,7 +305,7 @@ export const toJapaneseSearchQuery = (
     brands[0]?.term?.brand ??
     pieces.find(({ term }) => term?.homeBrand)?.term?.homeBrand;
   const brandText = brand ? getBrandText(brand) : '';
-  const brandNames: readonly string[] = brandText.match(WORD_PATTERN) ?? [];
+  const brandNames = splitSearchWords(brandText);
   const companies = brand?.isSearchedByCompany ? brand.companies : [];
   // 브랜드를 앞에 둔다 — 모두 맞는 장비가 없으면 뒤의 말부터 뺀다.
   const texts = [
