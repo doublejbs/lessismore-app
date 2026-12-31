@@ -1,4 +1,6 @@
 import { Platform } from 'react-native';
+import { OfficialLink } from '../gear/OfficialLink';
+import OfficialLinkSource from '../gear/OfficialLinkSource';
 import GearStore from '../store/GearStore';
 
 /**
@@ -33,6 +35,17 @@ const BLOCKED_HOSTS: readonly string[] = [];
 const GENERIC_IMAGES: readonly string[] = [
   'https://sierra-designs.co.kr/layout/basic/img/asset/og.jpg',
 ];
+
+/** 없는 상품을 200으로 돌려보내는 오류 페이지. 몽벨 일본 공식몰이 여기로 보낸다(GD-5b). */
+const ERROR_PAGE_PATHS: readonly string[] = ['/common/error404.html'];
+
+const isErrorPage = (url: string): boolean => {
+  try {
+    return ERROR_PAGE_PATHS.includes(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+};
 
 const getHost = (url: string): string | null => {
   try {
@@ -69,9 +82,9 @@ class GearPreviewStore {
     return new GearPreviewStore(gearStore);
   }
 
-  private readonly cache = new Map<string, string>();
-  // 실패한 장비를 다시 시도하지 않는다 — 죽은 링크가 27% 가량이라 재시도가 곧 낭비다.
-  private readonly attempted = new Set<string>();
+  // 장비와 링크 주소로 묶은 수집 요청. 한 장비도 언어마다 링크가 달라(GD-5b) 주소까지 봐야 섞이지 않는다.
+  // 실패한 요청도 남겨 다시 시도하지 않는다 — 죽은 링크가 27% 가량이라 재시도가 곧 낭비다.
+  private readonly requests = new Map<string, Promise<string | undefined>>();
 
   private constructor(private readonly gearStore: GearStore) {}
 
@@ -93,35 +106,60 @@ class GearPreviewStore {
    */
   public async load(
     gearId: string,
-    productUrl: string
+    link: OfficialLink
   ): Promise<string | undefined> {
-    if (!this.isHostAllowed(productUrl)) {
+    // 브랜드 공식 홈은 이미지를 수집하지 않는다(GD-5b).
+    if (
+      Platform.OS === 'web' ||
+      link.imageTarget.source === OfficialLinkSource.None ||
+      !this.isHostAllowed(link.url)
+    ) {
       return undefined;
     }
 
-    const cached = this.cache.get(gearId);
+    const key = `${gearId}|${link.url}`;
+    const requested = this.requests.get(key);
 
-    if (cached) {
-      return cached;
+    if (requested) {
+      return requested;
     }
 
-    if (Platform.OS === 'web' || this.attempted.has(gearId)) {
-      return undefined;
-    }
+    const request = this.collect(gearId, link);
 
-    this.attempted.add(gearId);
+    this.requests.set(key, request);
 
-    const imageUrl = await this.fetchOgImage(productUrl);
+    return request;
+  }
+
+  private async collect(
+    gearId: string,
+    link: OfficialLink
+  ): Promise<string | undefined> {
+    const imageUrl = await this.fetchOgImage(link.url);
 
     if (!imageUrl || GENERIC_IMAGES.includes(imageUrl)) {
       return undefined;
     }
 
-    this.cache.set(gearId, imageUrl);
     // 다음 조회부터는 장비 문서에 실려 오도록 남긴다. 실패해도 화면에는 영향이 없다.
-    void this.gearStore.saveProductImageUrl(gearId, imageUrl);
+    this.saveImage(gearId, link, imageUrl);
 
     return imageUrl;
+  }
+
+  private saveImage(gearId: string, link: OfficialLink, imageUrl: string) {
+    const { imageTarget } = link;
+
+    if (imageTarget.source === OfficialLinkSource.ProductUrl) {
+      void this.gearStore.saveProductImageUrl(gearId, imageUrl);
+    } else if (imageTarget.source === OfficialLinkSource.OfficialLinks) {
+      void this.gearStore.saveOfficialLinkImage(
+        gearId,
+        imageTarget.region,
+        link.url,
+        imageUrl
+      );
+    }
   }
 
   private async fetchOgImage(pageUrl: string): Promise<string | null> {
@@ -131,7 +169,7 @@ class GearPreviewStore {
     try {
       const response = await fetch(pageUrl, { signal: controller.signal });
 
-      if (!response.ok) {
+      if (!response.ok || isErrorPage(response.url)) {
         return null;
       }
 

@@ -702,6 +702,7 @@
     "alreadyInBag": "This gear is already in the bag.",
     "addedToBag": "Added to the bag.",
     "brandOfficial": "View {{company}} official store",
+    "brandHome": "{{company}} official site",
     "officialStore": "View official store",
     "hostLink": "View on {{host}}",
     "productPage": "View product page",

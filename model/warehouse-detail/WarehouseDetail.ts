@@ -4,10 +4,12 @@ import { openBrowserAsync } from 'expo-web-browser';
 import { ImperativeRouter } from 'expo-router';
 import WarehouseDispatcherType from '../warehouse/WarehouseDispatcherType';
 import BagStore from '../store/BagStore';
-import GearStore from '../store/GearStore';
+import GearStore, { GearExternalLinks } from '../store/GearStore';
 import AlertManager from '../alert/AlertManager';
 import ToastManager from '../toast/ToastManager';
 import Gear from '../gear/Gear';
+import { OfficialLink, selectOfficialLink } from '../gear/OfficialLink';
+import OfficialLinkKind from '../gear/OfficialLinkKind';
 import BagItem from '../bag/BagItem';
 import app from '../app/App';
 import ReplyStore from '../store/ReplyStore';
@@ -102,15 +104,15 @@ class WarehouseDetail {
   private bagContextId: string | null = null;
   // AD-1: 창고 담기 검색(/search, `GearAddMode.Warehouse`)에서 상세로 들어왔는지. 담기 흐름이라 광고를 두지 않는다.
   private gearAddFlow = false;
-  private coupangUrl: string | undefined = undefined;
-  // 브랜드 공식몰 링크(GD-5). 쿠팡과 같은 카탈로그 문서에서 함께 읽는다.
-  private productUrl: string | undefined = undefined;
-  // 미리보기 카드 이미지(GD-5a). 저장된 값이 없으면 이 화면에서 한 번 긁어와 채운다.
-  private productImageUrl: string | undefined = undefined;
+  // 카탈로그 문서에서 한 번에 읽은 외부 링크 원본(GD-5). 보여 줄 링크는 언어에 맞춰 여기서 고른다(GD-5b).
+  // 아직 읽지 않았거나 커스텀 장비면 null.
+  private externalLinks: GearExternalLinks | null = null;
+  // 이 화면에서 수집한 미리보기 이미지(GD-5a). 아래 셋 모두 키는 링크 주소다.
+  private loadedImages = new Map<string, string>();
   // 로드에 실패한 이미지는 아이콘으로 되돌린다 — 깨진 썸네일을 남기지 않는다.
-  private productImageFailed = false;
-  // og 수집이 진행 중인지. 카드가 이 동안 스켈레톤을 그려 레이아웃 점프를 막는다.
-  private productImageLoading = false;
+  private failedImageUrls = new Set<string>();
+  // og 수집 중인 링크. 카드가 이 동안 스켈레톤을 그려 레이아웃 점프를 막는다.
+  private loadingImageUrls = new Set<string>();
   private videos: VideoReview[] = [];
   // `videos`가 어느 장비·언어의 결과인지(캐시 문서 id, GD-6). 지금 화면과 다르면 그리지 않는다.
   private videosKey = '';
@@ -189,20 +191,12 @@ class WarehouseDetail {
     // 외부 링크는 카탈로그 장비(isCustom === false)에서만 읽는다(GD-5).
     // 커스텀 장비는 카탈로그 문서가 없어 자연히 미노출된다.
     if (gear && !gear.getIsCustom()) {
-      const links = await this.gearStore.getExternalLinks(this.id);
-
-      this.setCoupangUrl(links.coupangUrl);
-      this.setProductUrl(links.productUrl);
-      this.setProductImageUrl(links.productImageUrl);
+      this.setExternalLinks(await this.gearStore.getExternalLinks(this.id));
 
       // 아직 수집 전이면 지금 한 번 가져온다(GD-5a). 화면을 막지 않는다.
-      if (links.productUrl && !links.productImageUrl) {
-        void this.loadProductImage(links.productUrl);
-      }
+      void this.loadProductImage();
     } else {
-      this.setCoupangUrl(undefined);
-      this.setProductUrl(undefined);
-      this.setProductImageUrl(undefined);
+      this.setExternalLinks(null);
     }
   }
 
@@ -365,83 +359,114 @@ class WarehouseDetail {
     }
   }
 
-  private setCoupangUrl(value: string | undefined) {
-    this.coupangUrl = value;
-  }
-
   public getCoupangUrl() {
-    return this.coupangUrl;
+    return this.externalLinks?.coupangUrl;
   }
 
-  private setProductUrl(value: string | undefined) {
-    this.productUrl = value;
+  private setExternalLinks(value: GearExternalLinks | null) {
+    this.externalLinks = value;
+    // 화면에 돌아올 때마다 실패한 이미지를 한 번 더 그려 본다.
+    this.failedImageUrls.clear();
   }
 
-  public getProductUrl() {
-    return this.productUrl;
+  /**
+   * 지금 앱 언어로 보여 줄 공식 링크(GD-5b). 언어가 바뀌면 링크와 이미지가 함께 바뀐다.
+   * 커스텀 장비이거나 보여 줄 링크가 없으면 undefined.
+   */
+  public getOfficialLink(): OfficialLink | undefined {
+    const links = this.externalLinks;
+
+    if (!links) {
+      return undefined;
+    }
+
+    return selectOfficialLink({
+      language: getAppLanguage(),
+      company: links.company,
+      productUrl: links.productUrl,
+      productImageUrl: links.productImageUrl,
+      officialLinks: links.officialLinks,
+    });
   }
 
-  private setProductImageUrl(value: string | undefined) {
-    this.productImageUrl = value;
-    this.productImageFailed = false;
-  }
+  /**
+   * 지금 링크의 미리보기 이미지를 처음 한 번 수집한다(GD-5a). 실패는 조용히 넘긴다.
+   *
+   * 결과를 링크 주소에 묶어 둔다 — 수집 중에 언어나 장비가 바뀌어도 다른 링크에 붙지 않는다.
+   */
+  public async loadProductImage() {
+    const link = this.getOfficialLink();
 
-  /** 미리보기 이미지를 처음 한 번 수집한다(GD-5a). 실패는 조용히 넘긴다. */
-  private async loadProductImage(productUrl: string) {
-    const gearId = this.id;
+    if (
+      !link ||
+      link.kind === OfficialLinkKind.BrandHome ||
+      link.imageUrl ||
+      this.loadedImages.has(link.url) ||
+      this.loadingImageUrls.has(link.url)
+    ) {
+      return;
+    }
 
-    this.setProductImageLoading(true);
+    this.setProductImageLoading(link.url, true);
 
     try {
-      const imageUrl = await app.getGearPreviewStore()?.load(gearId, productUrl);
+      const imageUrl = await app.getGearPreviewStore()?.load(this.id, link);
 
-      // 그 사이에 다른 장비로 옮겨갔으면 버린다.
-      if (imageUrl && this.id === gearId) {
-        this.setProductImageUrl(imageUrl);
+      if (imageUrl) {
+        this.setLoadedImage(link.url, imageUrl);
       }
     } finally {
-      if (this.id === gearId) {
-        this.setProductImageLoading(false);
-      }
+      this.setProductImageLoading(link.url, false);
     }
   }
 
-  private setProductImageLoading(value: boolean) {
-    this.productImageLoading = value;
+  private setLoadedImage(linkUrl: string, imageUrl: string) {
+    this.loadedImages.set(linkUrl, imageUrl);
   }
 
-  /** og 수집 중인지 — 카드가 스켈레톤을 그릴 구간(GD-5a). */
+  private setProductImageLoading(linkUrl: string, isLoading: boolean) {
+    if (isLoading) {
+      this.loadingImageUrls.add(linkUrl);
+    } else {
+      this.loadingImageUrls.delete(linkUrl);
+    }
+  }
+
+  /** 지금 링크의 og를 수집 중인지 — 카드가 스켈레톤을 그릴 구간(GD-5a). */
   public getIsProductImageLoading() {
-    return this.productImageLoading;
+    const link = this.getOfficialLink();
+
+    return link ? this.loadingImageUrls.has(link.url) : false;
   }
 
   /** 카드에 그릴 이미지. 없거나 로드에 실패했으면 undefined — 카드는 아이콘으로 떨어진다. */
   public getProductImageUrl() {
-    if (this.productImageFailed) {
+    const link = this.getOfficialLink();
+
+    if (
+      !link ||
+      this.failedImageUrls.has(link.url) ||
+      !app.getGearPreviewStore()?.isHostAllowed(link.url)
+    ) {
       return undefined;
     }
 
-    if (!app.getGearPreviewStore()?.isHostAllowed(this.productUrl)) {
-      return undefined;
-    }
-
-    return this.productImageUrl;
+    return link.imageUrl ?? this.loadedImages.get(link.url);
   }
 
-  /** 이미지 로드 실패(404·Referer 차단 등)를 기록한다. */
-  public markProductImageFailed() {
-    this.productImageFailed = true;
+  /** 이미지 로드 실패(404·Referer 차단 등)를 그 링크에 기록한다. */
+  public markProductImageFailed(linkUrl: string) {
+    this.failedImageUrls.add(linkUrl);
   }
-
 
   /**
-   * 브랜드 공식몰 상품 페이지를 **인앱 브라우저**로 연다(GD-5).
+   * 지금 보여 주는 공식 링크(GD-5b)를 **인앱 브라우저**로 연다(GD-5).
    *
    * 쿠팡(`openCoupangUrl`)과 달리 `Linking`을 쓰지 않는다 — 제품 정보를 확인하고
    * 돌아오는 동선이라 앱을 떠날 이유가 없다. 실패는 조용히 무시한다.
    */
   public async openProductUrl() {
-    const url = this.getProductUrl();
+    const url = this.getOfficialLink()?.url;
 
     if (!url) {
       return;

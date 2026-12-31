@@ -12,6 +12,8 @@ import WarehouseDetail from '../../model/warehouse-detail/WarehouseDetail';
 import PretendardText from '../PretendardText';
 import { AcgType, Color, Radius } from '@/constants/DesignTokens';
 import { getDisplayHost } from '../../model/gear/GearBrandLink';
+import { OfficialLink } from '../../model/gear/OfficialLink';
+import OfficialLinkKind from '../../model/gear/OfficialLinkKind';
 import app from '@/model/app/App';
 
 /** 이미지 밴드 높이. 상품 사진이 대부분 정사각이라 밴드가 너무 납작하면 크게 letterbox 된다. */
@@ -22,7 +24,7 @@ const TILE_SIZE = 56;
 interface Props {
   warehouseDetail: WarehouseDetail;
   label: string;
-  productUrl: string;
+  link: OfficialLink;
   /** 상품 페이지의 og:image. 없으면 아이콘 한 줄짜리 카드로 떨어진다. */
   imageUrl: string | undefined;
   /** og 수집이 진행 중인지. 아직 URL을 모르는 구간이라 스켈레톤만 그린다. */
@@ -108,11 +110,18 @@ const PreviewImageBand: FC<BandProps> = ({ imageUrl, onFailed }) => {
 const WarehouseDetailBrandPreviewView: FC<Props> = ({
   warehouseDetail,
   label,
-  productUrl,
+  link,
   imageUrl,
   loading,
 }) => {
-  const host = getDisplayHost(productUrl);
+  const { url, kind } = link;
+
+  // 화면을 떠나지 않고 앱 언어만 바뀌면 새 링크의 이미지가 아직 없을 수 있다(GD-5b).
+  useEffect(() => {
+    void warehouseDetail.loadProductImage();
+  }, [warehouseDetail, url]);
+
+  const host = getDisplayHost(url);
   // 공식몰이 아닐 때 라벨이 이미 도메인이라(`thegearshop.co.kr에서 보기`) 아래에 또 쓰면 중복이다.
   const showHost = Boolean(host) && !label.includes(host as string);
 
@@ -141,7 +150,12 @@ const WarehouseDetailBrandPreviewView: FC<Props> = ({
       onPress={() => warehouseDetail.openProductUrl()}
       activeOpacity={0.7}
       accessibilityRole='link'
-            accessibilityLabel={app.getL10n().t('gearDetail.openProduct', { label })}
+      // 공식 홈은 제품 페이지라고 읽어 주지 않는다(GD-5b).
+      accessibilityLabel={
+        kind === OfficialLinkKind.BrandHome
+          ? label
+          : app.getL10n().t('gearDetail.openProduct', { label })
+      }
     >
       {showBand ? (
         <>
@@ -150,7 +164,7 @@ const WarehouseDetailBrandPreviewView: FC<Props> = ({
           <PreviewImageBand
             key={imageUrl ?? 'pending'}
             imageUrl={imageUrl}
-            onFailed={() => warehouseDetail.markProductImageFailed()}
+            onFailed={() => warehouseDetail.markProductImageFailed(url)}
           />
 
           <View style={styles.captionRow}>{renderText()}</View>
