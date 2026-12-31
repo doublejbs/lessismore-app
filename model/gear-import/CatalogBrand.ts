@@ -309,6 +309,47 @@ export const CATALOG_BRANDS: readonly CatalogBrand[] = [
     companies: ['cumulus'],
     aliases: ['cumulus', '큐뮬러스', 'キュムラス'],
   },
+  {
+    key: 'mountainlaureldesigns',
+    companies: ['Mountain Laurel Designs'],
+    aliases: ['mountainlaureldesigns', 'mountainlaurel', 'mld'],
+    searchText: '"mountain laurel designs"',
+  },
+  {
+    key: 'superiorwildernessdesigns',
+    companies: ['Superior Wilderness Designs'],
+    aliases: ['superiorwildernessdesigns', 'swd'],
+    searchText: '"superior wilderness designs"',
+  },
+  {
+    key: 'enlightenedequipment',
+    companies: ['Enlightened Equipment'],
+    aliases: ['enlightenedequipment', 'ee'],
+    searchText: '"enlightened equipment"',
+  },
+  {
+    key: 'sixmoondesigns',
+    companies: ['Six Moon Designs'],
+    aliases: ['sixmoondesigns', 'sixmoon', 'smd'],
+    searchText: '"six moon designs"',
+  },
+  {
+    key: 'ugqoutdoor',
+    companies: ['UGQ Outdoor'],
+    aliases: ['ugqoutdoor', 'ugq'],
+    searchText: '"ugq outdoor"',
+  },
+  {
+    key: 'reicoop',
+    companies: ['REI Co-op'],
+    aliases: ['reicoop', 'rei'],
+    searchText: '"rei co-op"',
+  },
+  {
+    key: 'warbonnet',
+    companies: ['Warbonnet'],
+    aliases: ['warbonnetoutdoors', 'warbonnet'],
+  },
 ];
 
 /**
@@ -463,16 +504,17 @@ const SEARCH_ONLY_BRANDS: readonly CatalogBrand[] = [
     aliases: ['kovea', 'コベア'],
   },
   {
-    key: 'enlightenedequipment',
+    key: 'yamamountaingear',
     companies: [],
-    aliases: ['enlightenedequipment', 'ee'],
-    searchText: '"enlightened equipment"',
+    aliases: ['yamamountaingear'],
+    searchText: '"yama mountain gear"',
   },
   {
-    key: 'sixmoondesigns',
-    companies: [],
-    aliases: ['sixmoondesigns', 'smd'],
-    searchText: '"six moon designs"',
+    key: 'thetentlab',
+    companies: ['TheTentLab'],
+    aliases: ['thetentlab', 'tentlab'],
+    // 카탈로그 표기가 한 낱말이라 `Tent Lab`으로는 걸리지 않는다.
+    isSearchedByCompany: true,
   },
 ];
 
