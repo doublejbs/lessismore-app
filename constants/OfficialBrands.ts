@@ -712,4 +712,164 @@ export const OFFICIAL_BRANDS: Readonly<Record<string, OfficialBrand>> = {
       'gregory.jp': OfficialRegion.Jp,
     },
   },
+  warbonnet: {
+    home: {
+      [OfficialRegion.Us]: 'https://www.warbonnetoutdoors.com/',
+    },
+    productHosts: {
+      'warbonnetoutdoors.com': OfficialRegion.Us,
+    },
+  },
+  mountainlaureldesigns: {
+    home: {
+      [OfficialRegion.Us]: 'https://mountainlaureldesigns.com/',
+    },
+    productHosts: {
+      'mountainlaureldesigns.com': OfficialRegion.Us,
+    },
+  },
+  superiorwildernessdesigns: {
+    home: {
+      [OfficialRegion.Us]: 'https://www.swdbackpacks.com/',
+    },
+    productHosts: {
+      'swdbackpacks.com': OfficialRegion.Us,
+    },
+  },
+  liteaf: {
+    home: {
+      [OfficialRegion.Us]: 'https://liteaf.com/',
+    },
+    productHosts: {
+      'liteaf.com': OfficialRegion.Us,
+    },
+  },
+  redpawpacks: {
+    home: {
+      [OfficialRegion.Us]: 'https://redpawpacks.com/',
+    },
+    productHosts: {
+      'redpawpacks.com': OfficialRegion.Us,
+    },
+  },
+  seekoutside: {
+    home: {
+      [OfficialRegion.Us]: 'https://seekoutside.com/',
+    },
+    productHosts: {
+      'seekoutside.com': OfficialRegion.Us,
+    },
+  },
+  ugqoutdoor: {
+    home: {
+      [OfficialRegion.Us]: 'https://ugqoutdoor.com/',
+    },
+    productHosts: {
+      'ugqoutdoor.com': OfficialRegion.Us,
+    },
+  },
+  thetentlab: {
+    home: {
+      [OfficialRegion.Us]: 'https://www.thetentlab.com/',
+    },
+    productHosts: {
+      'thetentlab.com': OfficialRegion.Us,
+    },
+  },
+  enlightenedequipment: {
+    home: {
+      [OfficialRegion.Us]: 'https://enlightenedequipment.com/',
+    },
+    productHosts: {
+      'enlightenedequipment.com': OfficialRegion.Us,
+    },
+  },
+  ursack: {
+    home: {
+      [OfficialRegion.Us]: 'https://ursack.com/',
+    },
+    productHosts: {
+      'ursack.com': OfficialRegion.Us,
+    },
+  },
+  froggtoggs: {
+    home: {
+      [OfficialRegion.Us]: 'https://www.froggtoggs.com/',
+    },
+    productHosts: {
+      'froggtoggs.com': OfficialRegion.Us,
+    },
+  },
+  marmot: {
+    home: {
+      [OfficialRegion.Us]: 'https://www.marmot.com/',
+    },
+    productHosts: {
+      'marmot.com': OfficialRegion.Us,
+    },
+  },
+  reicoop: {
+    home: {
+      [OfficialRegion.Us]: 'https://www.rei.com/',
+    },
+    productHosts: {
+      'rei.com': OfficialRegion.Us,
+    },
+  },
+  sixmoondesigns: {
+    home: {
+      [OfficialRegion.Us]: 'https://www.sixmoondesigns.com/',
+    },
+    productHosts: {
+      'sixmoondesigns.com': OfficialRegion.Us,
+    },
+  },
+  lightheartgear: {
+    home: {
+      [OfficialRegion.Us]: 'https://lightheartgear.com/',
+    },
+    productHosts: {
+      'lightheartgear.com': OfficialRegion.Us,
+    },
+  },
+  slingfin: {
+    home: {
+      [OfficialRegion.Us]: 'https://www.slingfin.com/',
+    },
+    productHosts: {
+      'slingfin.com': OfficialRegion.Us,
+    },
+  },
+  yamamountaingear: {
+    home: {
+      [OfficialRegion.Us]: 'https://yamamountaingear.com/',
+    },
+    productHosts: {
+      'yamamountaingear.com': OfficialRegion.Us,
+    },
+  },
+  outdoorvitals: {
+    home: {
+      [OfficialRegion.Us]: 'https://outdoorvitals.com/',
+    },
+    productHosts: {
+      'outdoorvitals.com': OfficialRegion.Us,
+    },
+  },
+  vargo: {
+    home: {
+      [OfficialRegion.Us]: 'https://vargooutdoors.com/',
+    },
+    productHosts: {
+      'vargooutdoors.com': OfficialRegion.Us,
+    },
+  },
+  zenbivy: {
+    home: {
+      [OfficialRegion.Us]: 'https://zenbivy.com/',
+    },
+    productHosts: {
+      'zenbivy.com': OfficialRegion.Us,
+    },
+  },
 };

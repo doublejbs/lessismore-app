@@ -92,6 +92,8 @@ const EXTRAS_PATTERN = /\s(?:w\/|with\s|\+\s|&\s|and\s|incl\b)/i;
 
 // 두 글자 약칭은 다른 뜻일 수 있어 이름 맨 앞에서만 브랜드로 본다.
 const MIN_ANYWHERE_ALIAS_LENGTH = 3;
+// `Garmin inReach REI`처럼 산 곳을 덧붙이는 이름이라 맨 앞에서만 브랜드로 본다.
+const LEADING_ONLY_ALIASES: ReadonlySet<string> = new Set(['rei', 'reicoop']);
 
 const CJK_ALIASES = CATALOG_BRANDS.flatMap(brand =>
   brand.aliases
@@ -161,7 +163,9 @@ const extractBrand = (
   const run = findRun(toWords(text), (joined, index) => {
     return (
       findCatalogBrand(joined) !== null &&
-      (index === 0 || joined.length >= MIN_ANYWHERE_ALIAS_LENGTH)
+      (index === 0 ||
+        (joined.length >= MIN_ANYWHERE_ALIAS_LENGTH &&
+          !LEADING_ONLY_ALIASES.has(joined)))
     );
   });
 
