@@ -30,7 +30,10 @@ export const OFFICIAL_BRANDS: Readonly<Record<string, OfficialBrand>> = {
       [OfficialRegion.Us]: 'https://arcteryx.com/us/en',
       [OfficialRegion.Jp]: 'https://arcteryx.jp/',
     },
-    productHosts: {},
+    productHosts: {
+      'arcteryx.com': OfficialRegion.Us,
+      'arcteryx.jp': OfficialRegion.Jp,
+    },
   },
   veilance: {
     home: {
@@ -73,6 +76,7 @@ export const OFFICIAL_BRANDS: Readonly<Record<string, OfficialBrand>> = {
     },
     productHosts: {
       'fjallraven.com': OfficialRegion.Hq,
+      'fjallraven.jp': OfficialRegion.Jp,
     },
   },
   scarpa: {
