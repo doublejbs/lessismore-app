@@ -685,6 +685,7 @@
     "alreadyInBag": "이미 이 배낭에 담겨 있어요.",
     "addedToBag": "배낭에 담았어요.",
     "brandOfficial": "{{company}} 공식몰에서 보기",
+    "brandHome": "{{company}} 공식 사이트",
     "officialStore": "공식몰에서 보기",
     "hostLink": "{{host}}에서 보기",
     "productPage": "상품 페이지 보기",

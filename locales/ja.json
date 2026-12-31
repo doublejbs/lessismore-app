@@ -685,6 +685,7 @@
     "alreadyInBag": "このギアはすでにバックパックに入っています。",
     "addedToBag": "バックパックに入れました。",
     "brandOfficial": "{{company}}公式ストアを見る",
+    "brandHome": "{{company}} 公式サイト",
     "officialStore": "公式ストアを見る",
     "hostLink": "{{host}}で見る",
     "productPage": "商品ページを見る",

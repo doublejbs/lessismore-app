@@ -7,9 +7,13 @@
  * 편집숍이다. 여기에 `아크테릭스 공식몰에서 보기`라고 쓰면 사실이 아니다.
  */
 
-/** 비교용 정규화 — 대소문자·하이픈·점을 지운다. `black-diamond` → `blackdiamond`. */
+import { DISTRIBUTOR_HOSTS } from '@/constants/OfficialBrands';
 import app from '@/model/app/App';
+import { isOverseasEdition } from '@/model/l10n/AppEdition';
+import { OfficialLink } from './OfficialLink';
+import OfficialLinkKind from './OfficialLinkKind';
 
+/** 비교용 정규화 — 대소문자·하이픈·점을 지운다. `black-diamond` → `blackdiamond`. */
 const normalize = (value: string | undefined): string =>
   (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -59,26 +63,58 @@ export const isBrandOfficialUrl = (
   return hostKey.includes(slug);
 };
 
+const getOfficialStoreLabel = (companyName: string | undefined): string => {
+  return companyName
+    ? app.getL10n().t('gearDetail.brandOfficial', { company: companyName })
+    : app.getL10n().t('gearDetail.officialStore');
+};
+
+const getHostLabel = (url: string | undefined): string => {
+  const host = getDisplayHost(url);
+
+  return host
+    ? app.getL10n().t('gearDetail.hostLink', { host })
+    : app.getL10n().t('gearDetail.productPage');
+};
+
 /**
  * 브랜드 링크 라벨.
  *
  * - 공식몰: `아크테릭스 공식몰에서 보기`
  * - 그 외: `thegearshop.co.kr에서 보기` — 어디로 가는지는 알려주되 공식몰이라 하지 않는다.
  */
-export const getBrandLinkLabel = (
+const getBrandLinkLabel = (
   url: string | undefined,
   companySlug: string | undefined,
   companyName: string | undefined
 ): string => {
-  if (isBrandOfficialUrl(url, companySlug)) {
+  return isBrandOfficialUrl(url, companySlug)
+    ? getOfficialStoreLabel(companyName)
+    : getHostLabel(url);
+};
+
+/**
+ * 고른 공식 링크(GD-5b)의 라벨.
+ *
+ * 한국어는 지금 규칙(`getBrandLinkLabel`) 그대로다. 영어·일본어 제품 페이지는 브랜드 표에서 확인된
+ * 주소만 골라지므로 슬러그를 비교하지 않고 공식몰로 부른다. 판매 대행사 스토어만 예외다.
+ */
+export const getOfficialLinkLabel = (
+  link: OfficialLink,
+  companySlug: string | undefined,
+  companyName: string | undefined
+): string => {
+  if (link.kind === OfficialLinkKind.BrandHome) {
     return companyName
-      ? app.getL10n().t('gearDetail.brandOfficial', { company: companyName })
-      : app.getL10n().t('gearDetail.officialStore');
+      ? app.getL10n().t('gearDetail.brandHome', { company: companyName })
+      : getHostLabel(link.url);
   }
 
-  const host = getDisplayHost(url);
+  if (!isOverseasEdition()) {
+    return getBrandLinkLabel(link.url, companySlug, companyName);
+  }
 
-  return host
-    ? app.getL10n().t('gearDetail.hostLink', { host })
-    : app.getL10n().t('gearDetail.productPage');
+  return DISTRIBUTOR_HOSTS.includes(getDisplayHost(link.url) ?? '')
+    ? getHostLabel(link.url)
+    : getOfficialStoreLabel(companyName);
 };

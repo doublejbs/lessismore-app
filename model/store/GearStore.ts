@@ -25,6 +25,8 @@ import {
   increment,
 } from '@firebase/firestore';
 import GearFilter from '../gear/GearFilter';
+import { GearOfficialLinks } from '../gear/OfficialLink';
+import OfficialRegion from '../gear/OfficialRegion';
 import OrderType from '../order/OrderType';
 import { moveUnweightedLast } from '../order/WeightOrder';
 import { applyManualGearOrder } from '../order/ManualGearOrder';
@@ -62,6 +64,8 @@ export interface GearData {
   // productUrl 페이지의 og:image(브랜드 CDN 절대 URL, DM-3). 미리보기 카드(GD-5a) 전용.
   // 처음 그 장비를 연 클라이언트가 채운다 — 백필로 미리 모아두지 않는다.
   productImageUrl?: string;
+  // 나라별 공식 제품 페이지(DM-3). 카탈로그에만 있고 영어·일본어 화면만 쓴다(GD-5b).
+  officialLinks?: GearOfficialLinks;
   colorKorean?: string;
   size?: string;
   sizeKorean?: string;
@@ -75,7 +79,20 @@ export interface GearExternalLinks {
   productUrl?: string;
   /** 미리보기 카드용 og:image(GD-5a). 아직 수집 전이면 없다. */
   productImageUrl?: string;
+  /** 나라별 공식 제품 페이지(GD-5b). 저장된 그대로라 형태는 `selectOfficialLink`가 확인한다. */
+  officialLinks?: GearOfficialLinks;
+  /** 카탈로그 문서의 브랜드 슬러그. 문서가 없으면 비어 공식 홈도 나오지 않는다(GD-5b). */
+  company?: string;
 }
+
+// 화면이 쓰는 주소는 정규화된 값이라 저장된 원문도 같은 방식으로 바꿔 비교한다.
+const isSameUrl = (stored: unknown, url: string): boolean => {
+  try {
+    return new URL(String(stored)).href === url;
+  } catch {
+    return false;
+  }
+};
 
 // 장비 등록 배치 하나에 담는 장비 수 — 장비당 쓰기 최대 3건 × 150 = 450 < Firestore 배치 한도 500.
 const REGISTER_CHUNK_SIZE = 150;
@@ -929,6 +946,56 @@ class GearStore {
     }
   }
 
+  /**
+   * 나라별 공식 링크의 미리보기 이미지를 남긴다(GD-5b).
+   *
+   * 저장된 항목이면 `imageUrl`만, 몽벨 규칙처럼 아직 없는 주소면 주소와 함께 그 나라 칸만 쓴다.
+   * 그 사이 칸이 다른 주소로 채워졌으면 쓰지 않는다 — 이미지가 남의 주소에 붙는다.
+   * 다른 나라 칸은 건드리지 않는다. 실패는 `saveProductImageUrl`처럼 무시한다.
+   */
+  public async saveOfficialLinkImage(
+    id: string,
+    region: OfficialRegion,
+    url: string,
+    imageUrl: string
+  ) {
+    const ref = doc(this.getStore(), 'gear', id);
+
+    try {
+      const isSaved = await runTransaction(this.getStore(), async transaction => {
+        const snapshot = await transaction.get(ref);
+        const entry = (snapshot.data() as GearData | undefined)
+          ?.officialLinks?.[region];
+
+        if (!snapshot.exists() || (entry && !isSameUrl(entry.url, url))) {
+          return false;
+        }
+
+        transaction.update(
+          ref,
+          entry
+            ? { [`officialLinks.${region}.imageUrl`]: imageUrl }
+            : { [`officialLinks.${region}`]: { url, imageUrl } }
+        );
+
+        return true;
+      });
+      const cached = this.externalLinksCache.get(id);
+
+      if (isSaved && cached) {
+        this.externalLinksCache.set(id, {
+          ...cached,
+          officialLinks: {
+            ...cached.officialLinks,
+            [region]: { url, imageUrl },
+          },
+        });
+      }
+    } catch {
+      // 권한·네트워크 실패는 무시한다. 다음 실행에서 다시 시도된다.
+    }
+  }
+
   private async fetchExternalLinks(id: string): Promise<GearExternalLinks> {
     try {
       const docData = await getDoc(doc(this.getStore(), 'gear', id));
@@ -937,7 +1004,7 @@ class GearStore {
         return {};
       }
 
-      const { coupangUrl, productUrl, productImageUrl } =
+      const { coupangUrl, productUrl, productImageUrl, officialLinks, company } =
         docData.data() as GearData;
 
       // 빈 문자열은 값이 없는 것으로 본다 — 크롤 문서에 ''가 섞여 있으면 빈 행이 그려진다.
@@ -945,6 +1012,8 @@ class GearStore {
         ...(coupangUrl ? { coupangUrl } : {}),
         ...(productUrl ? { productUrl } : {}),
         ...(productImageUrl ? { productImageUrl } : {}),
+        ...(officialLinks ? { officialLinks } : {}),
+        ...(company ? { company } : {}),
       };
     } catch {
       return {};

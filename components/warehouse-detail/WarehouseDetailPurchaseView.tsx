@@ -8,7 +8,7 @@ import WarehouseDetailBrandPreviewView from './WarehouseDetailBrandPreviewView';
 import CommerceDisclaimerView from '@/components/consumable/CommerceDisclaimerView';
 import ConsumableMerchant from '@/model/consumable/ConsumableMerchant';
 import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
-import { getBrandLinkLabel } from '../../model/gear/GearBrandLink';
+import { getOfficialLinkLabel } from '../../model/gear/GearBrandLink';
 import app from '@/model/app/App';
 import { isOverseasEdition } from '@/model/l10n/AppEdition';
 
@@ -32,21 +32,15 @@ const WarehouseDetailPurchaseView: FC<Props> = ({ warehouseDetail }) => {
   const coupangUrl = isOverseasEdition()
     ? undefined
     : warehouseDetail.getCoupangUrl();
-  const productUrl = warehouseDetail.getProductUrl();
+  // 브랜드 행은 앱 언어에 맞는 나라의 공식 링크다(GD-5b).
+  const officialLink = warehouseDetail.getOfficialLink();
 
   // 둘 다 없으면 섹션 자체를 그리지 않는다.
-  if (!coupangUrl && !productUrl) {
+  if (!coupangUrl && !officialLink) {
     return null;
   }
 
   const gear = warehouseDetail.getGear();
-  // 링크 대상이 공식몰인지 편집숍인지에 따라 라벨이 갈린다 — 더 기어샵 같은 편집숍을
-  // `{브랜드} 공식몰`이라 부르면 사실이 아니다.
-  const brandLabel = getBrandLinkLabel(
-    productUrl,
-    gear?.getCompany(),
-    gear?.getDisplayCompany()
-  );
 
   // 쿠팡 행 — 종이 면 위 좌측 정렬 행(ACG, 2026-08-04 디자인 리뷰).
   // 외부로 나가는 링크라 후기 카드와 같은 open-outline 기호를 쓴다.
@@ -72,11 +66,17 @@ const WarehouseDetailPurchaseView: FC<Props> = ({ warehouseDetail }) => {
       </PretendardText>
 
       {/* 브랜드 행은 링크 미리보기 카드로 낸다(GD-5a). */}
-      {productUrl ? (
+      {officialLink ? (
         <WarehouseDetailBrandPreviewView
           warehouseDetail={warehouseDetail}
-          label={brandLabel}
-          productUrl={productUrl}
+          // 링크 대상이 공식몰인지 편집숍인지에 따라 라벨이 갈린다 — 더 기어샵 같은 편집숍을
+          // `{브랜드} 공식몰`이라 부르면 사실이 아니다.
+          label={getOfficialLinkLabel(
+            officialLink,
+            gear?.getCompany(),
+            gear?.getDisplayCompany()
+          )}
+          link={officialLink}
           imageUrl={warehouseDetail.getProductImageUrl()}
           loading={warehouseDetail.getIsProductImageLoading()}
         />
