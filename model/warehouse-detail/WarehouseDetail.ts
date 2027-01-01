@@ -837,7 +837,10 @@ class WarehouseDetail {
       return false;
     }
 
-    await this.searchDispatcher.register([gear]);
+    if (!(await this.registerToWarehouse(gear))) {
+      return false;
+    }
+
     await this.warehouseOrder.saveLastOrderOption();
     await this.bagDetailOrder.saveLastOrderOption();
     this.toastManager.show({ message: app.getL10n().t('gearDetail.added') });
@@ -846,6 +849,20 @@ class WarehouseDetail {
     await this.initialize(this.getId());
 
     return true;
+  }
+
+  // 저장하지 못했으면 알리고 false를 돌려준다(SR-3).
+  private async registerToWarehouse(gear: Gear): Promise<boolean> {
+    try {
+      await this.searchDispatcher.registerConfirmed(gear);
+
+      return true;
+    } catch (error) {
+      console.error('Error in WarehouseDetail.registerToWarehouse:', error);
+      this.toastManager.show({ message: app.getL10n().t('search.addFailed') });
+
+      return false;
+    }
   }
 
   // GE-8: 배낭 장비 추가 컨텍스트. 창고에 없으면 등록 후 그 배낭에 바로 담고, 담으면 검색으로 돌아간다.
@@ -899,7 +916,10 @@ class WarehouseDetail {
 
     // 창고에 없으면 먼저 등록한다(이미 보유면 재등록하지 않아 gear-rank 중복 집계를 피한다).
     if (!gear.isAdded()) {
-      await this.searchDispatcher.register([gear]);
+      if (!(await this.registerToWarehouse(gear))) {
+        return false;
+      }
+
       await this.warehouseOrder.saveLastOrderOption();
       await this.bagDetailOrder.saveLastOrderOption();
     }
@@ -911,7 +931,16 @@ class WarehouseDetail {
       return true;
     }
 
-    await this.bagStore.addGear(bagId, gear);
+    try {
+      await this.bagStore.addGear(bagId, gear);
+    } catch {
+      this.toastManager.show({
+        message: app.getL10n().t('gearEdit.bagAddFailed'),
+      });
+
+      return false;
+    }
+
     this.toastManager.show({ message: app.getL10n().t('gearDetail.addedToBag') });
     this.router.back();
 

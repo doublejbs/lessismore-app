@@ -14,6 +14,7 @@ import { observer } from 'mobx-react-lite';
 import Bag from '@/model/bag/Bag';
 import { GearAddContext } from '@/model/gear/GearAddContext';
 import FeedGridCellView from '@/components/feed/FeedGridCellView';
+import SearchFallbackNoticeView from './SearchFallbackNoticeView';
 import FeedSkeletonView from '@/components/feed/FeedSkeletonView';
 import { AcgLayout } from '@/constants/DesignTokens';
 import AdPlacement from '@/model/ads/AdPlacement';
@@ -44,9 +45,9 @@ interface Props {
 // SR-2: 검색 결과를 피드와 **같은 2열 그리드 셀**(`FeedGridCellView`)로 렌더한다.
 // SearchWarehouse가 GearRowActions(담기/제거/상세 이동)를 구현하므로 actions로 그대로 넘긴다.
 //
-// **포커스 복귀 재검색(SR-1)은 이 컴포넌트에 두지 않는다.** 이 뷰는 결과 유무에 따라 붙었다
-// 떨어지므로, 마운트마다 재검색하면 타이핑 중 디바운스와 별개로 검색이 한 번 더 돌아
-// 문구 ↔ 스켈레톤이 번갈아 뜬다. 재검색은 화면이 떠 있는 동안 계속 붙어 있는
+// **포커스 복귀 갱신(SR-1)은 이 컴포넌트에 두지 않는다.** 이 뷰는 결과 유무에 따라 붙었다
+// 떨어지므로, 마운트마다 다시 찾으면 타이핑 중 디바운스와 별개로 검색이 한 번 더 돌아
+// 문구 ↔ 스켈레톤이 번갈아 뜬다. 갱신은 화면이 떠 있는 동안 계속 붙어 있는
 // `SearchResultView`가 맡는다.
 //
 // AD-1: 결과 사이에 피드와 같은 빈도·같은 셀(`FeedAdCellView`)로 광고를 끼운다(담기 검색 제외).
@@ -67,6 +68,7 @@ const SearchResultContentView: FC<Props> = ({
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const keyword = searchWarehouse.getKeyword();
+  const fallback = searchWarehouse.getFallback();
   const { slotList, viewabilityConfig, handleViewableItemsChanged } =
     useAdSlotListState({
       placement: AdPlacement.Search,
@@ -141,6 +143,9 @@ const SearchResultContentView: FC<Props> = ({
       onViewableItemsChanged={handleViewableItemsChanged}
       onEndReached={canLoadMore ? handleLoadMore : null}
       onEndReachedThreshold={0.1}
+      ListHeaderComponent={
+        fallback ? <SearchFallbackNoticeView fallback={fallback} /> : null
+      }
       ListFooterComponent={
         <>
           {children}

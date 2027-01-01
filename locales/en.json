@@ -592,7 +592,58 @@
     "weight": "Weight ({{unit}})",
     "memo": "Memo",
     "memoPlaceholder": "Condition, purchase date, price — anything",
-    "memoSaveFailed": "Couldn't save the memo"
+    "memoSaveFailed": "Couldn't save the memo",
+    "saveAndAddAnother": "Save and add another",
+    "saved": "Saved",
+    "bagAddFailed": "Saved to your gear, but couldn't add it to the pack. Please try again."
+  },
+  "gearPaste": {
+    "title": "Paste a list",
+    "reviewTitle": "Check your list",
+    "editText": "Edit text",
+    "defaultTripName": "New trip",
+    "text": {
+      "guide": "Paste a gear list from your notes, messages, or a spreadsheet. We read one item per line.",
+      "label": "Gear list",
+      "placeholder": "Helinox Chair One 890g\nNemo Tensor All-Season\nChopsticks",
+      "paste": "Paste",
+      "read": "Read list",
+      "reading": "Reading…",
+      "empty": "We couldn't find any gear in that text. Put one item on each line.",
+      "network": "Couldn't check your list. Check your connection and try again.",
+      "clipboardEmpty": "There's no copied text to paste",
+      "clipboardFailed": "Couldn't get the copied text. Press and hold the text box to paste",
+      "lighterPackAppOnly": "LighterPack lists can only be imported in the app"
+    },
+    "readCount_one": "Read {{count}} item",
+    "readCount_other": "Read {{count}} items",
+    "tooLong": "That text is long, so we only read the first {{limit}} characters.",
+    "skipped_one": "We read up to {{limit}} items at a time. The last {{count}} item was left out.",
+    "skipped_other": "We read up to {{limit}} items at a time. The last {{count}} items were left out.",
+    "pickTitle_one": "Just {{count}} to choose",
+    "pickTitle_other": "Just {{count}} to choose",
+    "pickHint": "Anything you skip is saved with the name as entered",
+    "pickDone": "All chosen",
+    "nextPick": "Next, {{name}}. Choose a product",
+    "expandHint": "Shows or hides the product choices",
+    "ungrouped": "Gear",
+    "noWeight": "No weight",
+    "unknownWeightCount_one": "{{count}} item without a weight",
+    "unknownWeightCount_other": "{{count}} items without a weight",
+    "state": {
+      "needsPick": "Choose a product",
+      "keptAsEntered": "Saving with the name as entered",
+      "new": "New item"
+    },
+    "save_one": "Add {{count}} item",
+    "save_other": "Add {{count}} items",
+    "saving": "Adding…",
+    "pendingNotice": "The gear you just added is still being saved, so the list is locked. Check your connection and tap again.",
+    "discard": {
+      "message": "Close without saving this list?",
+      "confirm": "Close",
+      "cancel": "Keep going"
+    }
   },
   "gearImport": {
     "title": "Import from LighterPack",
@@ -814,6 +865,10 @@
       "button": "Add manually",
       "subtitleNoAdd": "Try a different search term"
     },
+    "fallbackNotice": {
+      "corrected": "Showing results for '{{query}}'",
+      "similar": "No exact match. Showing gear for '{{query}}'"
+    },
     "listCustomAdd": {
       "button": "Add missing gear"
     },
@@ -824,7 +879,9 @@
       "addAccessibility": "Add {{name}} to warehouse"
     },
     "removeConfirm": "This gear will be removed from every bag.\nRemove it anyway?",
-    "removed": "Gear removed."
+    "removed": "Gear removed.",
+    "addFailed": "Couldn't save the gear. Check your connection and try again.",
+    "removeFailed": "Couldn't remove the gear. Check your connection and try again."
   },
   "feed": {
     "empty": "No gear",
@@ -1154,6 +1211,8 @@
       "searchSubtitle": "Find it in the catalog",
       "custom": "Enter manually",
       "customSubtitle": "Enter product details yourself",
+      "paste": "Paste a list",
+      "pasteSubtitle": "Add everything you've already written down",
       "import": "Import from LighterPack",
       "importSubtitle": "Bring in a whole list with a share link"
     },

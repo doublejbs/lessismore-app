@@ -1,4 +1,9 @@
 import Gear from '@/model/gear/Gear';
+import {
+  SearchFallback,
+  SearchFilters,
+  SearchResult,
+} from '@/model/search/SearchResult';
 import GearStore from '@/model/store/GearStore';
 import SearchStore from '@/model/search/SearchStore';
 import app from '@/model/app/App';
@@ -18,16 +23,29 @@ class SearchDispatcher implements SearchDispatcherType {
     await this.gearStore.register(gears);
   }
 
-  public async remove(gear: Gear): Promise<void> {
-    await this.gearStore.remove(gear);
+  public async registerConfirmed(gear: Gear): Promise<void> {
+    await this.gearStore.registerConfirmed(gear);
+  }
+
+  public async removeConfirmed(gear: Gear): Promise<void> {
+    await this.gearStore.removeConfirmed(gear);
   }
 
   public async searchList(
     keyword: string,
     index: number,
-    filters?: { category?: string; brands?: string[] }
-  ): Promise<{ gears: Gear[]; hasMore: boolean }> {
-    return await this.searchStore.searchList(keyword, index, filters);
+    filters?: SearchFilters,
+    fallback?: SearchFallback | null
+  ): Promise<SearchResult> {
+    return await this.searchStore.searchList(keyword, index, filters, fallback);
+  }
+
+  public async getMyGear(id: string): Promise<Gear | null> {
+    return await this.gearStore.getUserGear(id);
+  }
+
+  public async getMyGears(): Promise<Gear[]> {
+    return await this.searchStore.getMyGears();
   }
 
   public async getTopSearches(): Promise<string[]> {

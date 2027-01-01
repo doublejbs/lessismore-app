@@ -4,18 +4,18 @@ import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgPillButton, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
-import GearImport from '@/model/gear-import/GearImport';
+import GearImportReview from '@/model/gear-import/GearImportReview';
 import GearImportTextFieldView from './GearImportTextFieldView';
 
 interface Props {
-  gearImport: GearImport;
+  review: GearImportReview;
 }
 
 // 목록 위 — 여행도 만들지와 이름, 전체 선택/해제(GE-10).
-const GearImportReviewHeaderView: FC<Props> = ({ gearImport }) => {
+const GearImportReviewHeaderView: FC<Props> = ({ review }) => {
   const l10n = app.getL10n();
-  const isLocked = gearImport.isLocked();
-  const isTripEnabled = gearImport.isTripEnabled();
+  const isLocked = review.isLocked();
+  const isTripEnabled = review.isTripEnabled();
 
   return (
     <View style={styles.container}>
@@ -25,7 +25,7 @@ const GearImportReviewHeaderView: FC<Props> = ({ gearImport }) => {
         </PretendardText>
         <Switch
           value={isTripEnabled}
-          onValueChange={value => gearImport.setTripEnabled(value)}
+          onValueChange={value => review.setTripEnabled(value)}
           style={styles.tripSwitch}
           disabled={isLocked}
           trackColor={{ false: Acg.controlFill, true: Acg.ink }}
@@ -39,8 +39,8 @@ const GearImportReviewHeaderView: FC<Props> = ({ gearImport }) => {
       {isTripEnabled ? (
         <View style={styles.tripName}>
           <GearImportTextFieldView
-            value={gearImport.getTripName()}
-            onChangeText={value => gearImport.setTripName(value)}
+            value={review.getTripName()}
+            onChangeText={value => review.setTripName(value)}
             editable={!isLocked}
             placeholder={l10n.t('gearImport.trip.name')}
             accessibilityLabel={l10n.t('gearImport.trip.name')}
@@ -52,7 +52,7 @@ const GearImportReviewHeaderView: FC<Props> = ({ gearImport }) => {
         </View>
       ) : null}
 
-      {gearImport.shouldShowQuantityHint() ? (
+      {review.shouldShowQuantityHint() ? (
         <PretendardText style={styles.hint}>
           {l10n.t('gearImport.trip.quantityHint')}
         </PretendardText>
@@ -60,14 +60,14 @@ const GearImportReviewHeaderView: FC<Props> = ({ gearImport }) => {
 
       <TouchableOpacity
         style={[styles.selectAll, isLocked && styles.disabled]}
-        onPress={() => gearImport.toggleAll()}
+        onPress={() => review.toggleAll()}
         disabled={isLocked}
         accessibilityRole='button'
         accessibilityState={{ disabled: isLocked }}
       >
         <PretendardText style={styles.selectAllText} weight='medium'>
           {l10n.t(
-            gearImport.isAllSelected()
+            review.isAllSelected()
               ? 'gearImport.deselectAll'
               : 'gearImport.selectAll'
           )}

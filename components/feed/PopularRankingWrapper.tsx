@@ -10,7 +10,11 @@ import { AcgType, Color } from '@/constants/DesignTokens';
 import Layout from '@/components/Layout';
 import PretendardText from '@/components/PretendardText';
 import SearchTopKeywordsView from '@/components/search/SearchTopKeywordsView';
+import { GearAddContext } from '@/model/gear/GearAddContext';
+import GearAddMode from '@/model/gear/GearAddMode';
+import SearchTabEntry from '@/model/search/SearchTabEntry';
 import app from '@/model/app/App';
+import useSearchWarehouseLifecycle from '@/hooks/useSearchWarehouseLifecycle';
 
 // LG-1: iOS만 네이티브 스택 헤더(리퀴드 글래스)를 쓰고, Android/Web은 기존 커스텀 JS 헤더를 유지한다.
 const IS_IOS = Platform.OS === 'ios';
@@ -18,6 +22,8 @@ const IS_IOS = Platform.OS === 'ios';
 const NATIVE_HEADER_HEIGHT = 44;
 // 헤더와 카테고리 칩 사이 숨 쉴 틈. 헤더 바로 아래에 칩이 붙으면 뒤로가기와 필터가 한 덩어리로 뭉친다.
 const HEADER_CONTENT_GAP = 12;
+// SR-3: 창고 담기로 연 탐색 화면에서 넘어오면 배낭 담기 모달 없이 창고에만 담는다.
+const WAREHOUSE_ADD_CONTEXT: GearAddContext = { mode: GearAddMode.Warehouse };
 // iOS는 네이티브 투명 헤더가 상단을 덮으므로 top 세이프에어리어를 빼 이중 인셋을 막는다.
 const IOS_EDGES = ['left', 'right', 'bottom'] as const;
 
@@ -29,9 +35,14 @@ const PopularRankingWrapper: FC = () => {
   const insets = useSafeAreaInsets();
   const l10n = app.getL10n();
   // SR-4: 피드에서 승계한 진입 카테고리(그룹 GearFilter 값). 없으면 전체로 진입.
-  const { category } = useLocalSearchParams<{ category?: string }>();
+  const { category, from } = useLocalSearchParams<{
+    category?: string;
+    from?: string;
+  }>();
   const [searchWarehouse] = useState(() => SearchWarehouse.new(router));
   const [bag] = useState(() => Bag.new());
+
+  useSearchWarehouseLifecycle(searchWarehouse);
 
   const handleBack = () => {
     router.back();
@@ -79,6 +90,9 @@ const PopularRankingWrapper: FC = () => {
           bag={bag}
           showTitle={false}
           initialCategory={category}
+          gearAddContext={
+            from === SearchTabEntry.GearAdd ? WAREHOUSE_ADD_CONTEXT : undefined
+          }
         />
       </View>
     </Layout>

@@ -23,7 +23,14 @@ import CustomGearWeightView from '@/components/gear/custom/CustomGearWeightView'
 import CustomGearColorView from '@/components/gear/custom/CustomGearColorView';
 import CategoryChipView from '@/components/browse/CategoryChipView';
 import AlertView from '@/components/alert/AlertView';
+import LogInView from '@/components/login/LogInView';
+import ToastView from '@/components/toast/ToastView';
 import app from '@/model/app/App';
+
+// 초점이 온 입력칸 위에 남기는 높이 — 라벨 한 줄이 보일 만큼. 하단 버튼이 둘이라 키보드가 올라오면
+// 보이는 영역이 좁다. 더 크게 잡으면 작은 화면에서 입력칸이 버튼 뒤로 밀린다.
+const FOCUSED_INPUT_TOP_SPACE = 44;
+const TOAST_GAP = 8;
 
 interface Props {
   customGear: CustomGear;
@@ -34,9 +41,12 @@ const CustomGearView: FC<Props> = ({ customGear }) => {
   const nameInputRef = useRef<TextInput>(null);
   const companyInputRef = useRef<TextInput>(null);
   const weightInputRef = useRef<TextInput>(null);
+  const colorInputRef = useRef<TextInput>(null);
   const [focusedInput, setFocusedInput] = useState<
-    'name' | 'company' | 'weight' | null
+    'name' | 'company' | 'weight' | 'color' | null
   >(null);
+  // `저장하고 하나 더`로 비운 횟수. 무게 칸이 들고 있는 쓰다 만 글자까지 비우는 데 쓴다.
+  const [addedCount, setAddedCount] = useState(0);
 
   const name = customGear.getName();
   const company = customGear.getCompany();
@@ -48,6 +58,15 @@ const CustomGearView: FC<Props> = ({ customGear }) => {
   // 스크롤 위치 저장
   const [savedScrollPosition, setSavedScrollPosition] = useState(0);
 
+  // 쓸어내리기·Android 뒤로 가기로 닫힌 것도 모델에 알린다.
+  useEffect(() => {
+    customGear.setClosed(false);
+
+    return () => {
+      customGear.setClosed(true);
+    };
+  }, [customGear]);
+
   const scrollToInput = (inputRef: React.RefObject<TextInput | null>) => {
     if (inputRef.current && scrollViewRef.current) {
       setTimeout(() => {
@@ -55,7 +74,7 @@ const CustomGearView: FC<Props> = ({ customGear }) => {
           scrollViewRef.current as any,
           (_x, y) => {
             scrollViewRef.current?.scrollTo({
-              y: Math.max(0, y - 100), // 입력 필드 위쪽에 여백 제공
+              y: Math.max(0, y - FOCUSED_INPUT_TOP_SPACE),
               animated: true,
             });
           },
@@ -114,6 +133,8 @@ const CustomGearView: FC<Props> = ({ customGear }) => {
         inputRef = companyInputRef;
       } else if (focusedInput === 'weight') {
         inputRef = weightInputRef;
+      } else if (focusedInput === 'color') {
+        inputRef = colorInputRef;
       }
 
       if (inputRef) {
@@ -128,6 +149,12 @@ const CustomGearView: FC<Props> = ({ customGear }) => {
 
   const handleClickHide = () => {
     customGear.hide();
+  };
+
+  const handleAddAnother = () => {
+    setAddedCount(count => count + 1);
+    scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    nameInputRef.current?.focus();
   };
 
   const handleClickSelectFilter = (filter: WarehouseFilter) => {
@@ -262,7 +289,12 @@ const CustomGearView: FC<Props> = ({ customGear }) => {
                 ) : null}
               </View>
             </View>
-            <CustomGearColorView customGear={customGear} />
+            <CustomGearWeightView
+              key={addedCount}
+              ref={weightInputRef}
+              customGear={customGear}
+              onFocus={() => setFocusedInput('weight')}
+            />
             <View style={styles.inputSection}>
               <PretendardText weight='medium' style={styles.label}>
                 {app.getL10n().t('gearEdit.category')}
@@ -278,10 +310,10 @@ const CustomGearView: FC<Props> = ({ customGear }) => {
                 ))}
               </View>
             </View>
-            <CustomGearWeightView
-              ref={weightInputRef}
+            <CustomGearColorView
+              ref={colorInputRef}
               customGear={customGear}
-              onFocus={() => setFocusedInput('weight')}
+              onFocus={() => setFocusedInput('color')}
             />
             <View style={styles.scrollBottomPadding} />
           </ScrollView>
@@ -296,10 +328,22 @@ const CustomGearView: FC<Props> = ({ customGear }) => {
               },
             ]}
           >
-            <CustomGearConfirmView customGear={customGear} />
+            {/* 네이티브 모달이라 앱 공용 토스트가 가려진다. 키보드 위에 보이도록 버튼 바로 위에 띄운다. */}
+            <View style={styles.toastAnchor}>
+              <ToastView
+                toastManager={app.getToastManager()!}
+                bottom={TOAST_GAP}
+              />
+            </View>
+            <CustomGearConfirmView
+              customGear={customGear}
+              onAddAnother={handleAddAnother}
+            />
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      {/* 네이티브 모달 위에는 공용 Layout의 로그인 모달이 뜨지 못한다. 다른 모달 화면처럼 안에 둔다. */}
+      <LogInView logInAlertManager={app.getLogInAlertManager()!} />
       <AlertView alertManager={app.getAlertManager()!} />
     </>
   );
@@ -339,6 +383,10 @@ const styles = StyleSheet.create({
   confirmButtonContainer: {
     padding: 16,
     borderTopColor: Color.borderLight,
+  },
+  toastAnchor: {
+    height: 0,
+    zIndex: 1,
   },
   inputSection: {
     flexDirection: 'column',

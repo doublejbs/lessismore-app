@@ -10,9 +10,8 @@ import LogInView from '@/components/login/LogInView';
 import SheetGrabberView from '@/components/ui/SheetGrabberView';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
-import GearImport, {
-  GearImportSaveResult,
-} from '@/model/gear-import/GearImport';
+import GearImport from '@/model/gear-import/GearImport';
+import { GearImportSaveResult } from '@/model/gear-import/GearImportReview';
 import GearImportStep from '@/model/gear-import/GearImportStep';
 import GearImportLinkView from './GearImportLinkView';
 import GearImportReviewView from './GearImportReviewView';
@@ -28,7 +27,7 @@ const GearImportScreen: FC<Props> = ({ gearImport }) => {
   // 저장이 끝난 틱에 바로 이동하므로 `usePreventRemove`가 아직 막고 있을 수 있다 — ref로 통과시킨다.
   const completedRef = useRef(false);
   const l10n = app.getL10n();
-  const isSaving = gearImport.isSaving();
+  const isSaving = gearImport.getReview().isSaving();
 
   // 저장 중에는 닫지 못한다(GE-10).
   usePreventRemove(isSaving, ({ data }) => {
@@ -102,7 +101,7 @@ const GearImportScreen: FC<Props> = ({ gearImport }) => {
           <GearImportLinkView gearImport={gearImport} />
         ) : (
           <GearImportReviewView
-            gearImport={gearImport}
+            review={gearImport.getReview()}
             onSave={() => void handleSave()}
           />
         )}

@@ -3,9 +3,14 @@ import GearImport from '@/model/gear-import/GearImport';
 import GearImportDispatcher from '@/model/gear-import/GearImportDispatcher';
 import GearImportScreen from './GearImportScreen';
 
-const GearImportWrapper: FC = () => {
+interface Props {
+  // 미리 채울 공유 링크. 있으면 바로 불러온다.
+  link: string;
+}
+
+const GearImportWrapper: FC<Props> = ({ link }) => {
   const [gearImport] = useState(() =>
-    GearImport.from(GearImportDispatcher.new())
+    GearImport.from(GearImportDispatcher.new(), link)
   );
 
   useEffect(() => {

@@ -6,12 +6,12 @@ import {
   CatalogCandidate,
   getCandidateLabel,
 } from '@/model/gear-import/CatalogCandidate';
-import GearImport from '@/model/gear-import/GearImport';
+import GearImportReview from '@/model/gear-import/GearImportReview';
 import { GearImportItem } from '@/model/gear-import/GearImportItem';
 import { formatGearWeight } from '@/model/weight/WeightText';
 
 interface Props {
-  gearImport: GearImport;
+  review: GearImportReview;
   item: GearImportItem;
   visible: boolean;
   onClose: () => void;
@@ -19,17 +19,17 @@ interface Props {
 
 /** 항목에 연결할 카탈로그 제품 고르기(GE-10). */
 const GearImportCatalogPickerView: FC<Props> = ({
-  gearImport,
+  review,
   item,
   visible,
   onClose,
 }) => {
   const l10n = app.getL10n();
-  const linkedId = gearImport.getLinked(item)?.id;
+  const linkedId = review.getLinked(item)?.id;
 
   const toMenuItem = (candidate: CatalogCandidate) => {
     const { gear, id, weight } = candidate;
-    const isTaken = gearImport.isTaken(item, candidate);
+    const isTaken = review.isTaken(item, candidate);
 
     return {
       icon: 'cube-outline' as const,
@@ -45,7 +45,7 @@ const GearImportCatalogPickerView: FC<Props> = ({
         .join(' · '),
       selected: id === linkedId,
       disabled: isTaken,
-      onPress: () => gearImport.setLinked(item, candidate),
+      onPress: () => review.setLinked(item, candidate),
     };
   };
 
@@ -56,13 +56,13 @@ const GearImportCatalogPickerView: FC<Props> = ({
       title={l10n.t('gearImport.catalog.sheetTitle')}
       scrollable
       menuItems={[
-        ...gearImport.getCandidates(item).map(toMenuItem),
+        ...review.getCandidates(item).map(toMenuItem),
         {
           icon: 'create-outline',
           text: l10n.t('gearImport.catalog.keepAsEntered'),
           subtitle: `${formatGearWeight(item.weight)} · ${item.name}`,
           selected: !linkedId,
-          onPress: () => gearImport.setLinked(item, null),
+          onPress: () => review.setLinked(item, null),
         },
       ]}
     />

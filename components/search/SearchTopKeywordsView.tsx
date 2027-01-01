@@ -11,6 +11,7 @@ import GearFilter from '@/model/gear/GearFilter';
 import { getGearFilterName } from '@/model/gear/GearFilterName';
 import CategoryChipView from '../browse/CategoryChipView';
 import Bag from '@/model/bag/Bag';
+import { GearAddContext } from '@/model/gear/GearAddContext';
 import SearchGearAddToBagModalView from './SearchGearAddToBagModalView';
 import { useFocusEffect } from 'expo-router';
 import app from '@/model/app/App';
@@ -22,6 +23,8 @@ interface Props {
   showTitle?: boolean;
   // SR-4: 진입 시 승계할 카테고리(GearFilter 값). 이 화면의 8개 탭에 없으면 전체로 진입.
   initialCategory?: string | undefined;
+  // SR-3: 있으면 `+`가 배낭 담기 모달 없이 창고에만 담는다.
+  gearAddContext?: GearAddContext | undefined;
 }
 
 interface CategoryItem {
@@ -55,6 +58,7 @@ const SearchTopKeywordsView: FC<Props> = ({
   bag,
   showTitle = true,
   initialCategory,
+  gearAddContext,
 }) => {
   const searchRank = searchWarehouse.getSearchRank();
   const [selectedCategory, setSelectedCategory] = useState<GearFilter>(() =>
@@ -71,7 +75,7 @@ const SearchTopKeywordsView: FC<Props> = ({
     handleAddPress,
     handleRemovePress,
     handleCloseModal,
-  } = useSearchRankRowState(searchRank);
+  } = useSearchRankRowState(searchRank, gearAddContext);
   const gears = searchRank.getGears();
   const isLoading = searchRank.isLoading();
   const l10n = app.getL10n();

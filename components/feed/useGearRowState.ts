@@ -105,7 +105,19 @@ const useGearRowState = ({ gear, actions, bag, gearAddContext }: Params) => {
 
         app.getAnalyticsManager()?.logClick('feed_add', { added: true });
 
-        const added = await bag.addGearToBag(bagCtxId, gear);
+        let added = false;
+
+        try {
+          added = await bag.addGearToBag(bagCtxId, gear);
+        } catch {
+          app
+            .getToastManager()
+            ?.show({ message: app.getL10n().t('gearEdit.bagAddFailed') });
+
+          return;
+        }
+
+        actions.markAddedToBag?.(gear, bagCtxId);
 
         if (added) {
           app

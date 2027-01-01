@@ -314,6 +314,13 @@ const RootLayout = () => {
             }}
           />
           <Stack.Screen
+            name='gear-paste'
+            options={{
+              headerShown: false,
+              presentation: 'modal',
+            }}
+          />
+          <Stack.Screen
             name='gear-import'
             options={{
               headerShown: false,

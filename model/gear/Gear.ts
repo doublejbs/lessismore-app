@@ -200,9 +200,10 @@ class Gear {
       weight: +this.weight,
       isCustom: this.isCustom,
       category: this.category,
-      useless: this.useless,
-      used: this.used,
-      bags: this.bags,
+      // 이 칸이 없는 카탈로그 문서가 있으면 `undefined`가 저장을 막는다.
+      useless: this.useless ?? [],
+      used: this.used ?? [],
+      bags: this.bags ?? [],
       createDate: this.createDate,
       color: this.color,
       companyKorean: this.companyKorean,

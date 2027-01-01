@@ -8,7 +8,7 @@ import { Acg, AcgRow, AcgType, Color } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
 import { getGearFilterName } from '@/model/gear/GearFilterName';
 import { getCandidateLabel } from '@/model/gear-import/CatalogCandidate';
-import GearImport from '@/model/gear-import/GearImport';
+import GearImportReview from '@/model/gear-import/GearImportReview';
 import { GearImportItem } from '@/model/gear-import/GearImportItem';
 import { isMultipleQuantity } from '@/model/gear-quantity/GearQuantities';
 import {
@@ -17,7 +17,7 @@ import {
 } from '@/model/gear-quantity/GearQuantityText';
 
 interface Props {
-  gearImport: GearImport;
+  review: GearImportReview;
   item: GearImportItem;
   // 위 행과 가르는 헤어라인. 묶음의 첫 행에는 두지 않는다.
   divided: boolean;
@@ -31,22 +31,22 @@ const CHECK_SIZE = 24;
  * 카탈로그 연결은 토글 안에 넣지 않는다 — 안에 두면 VoiceOver가 버튼을 따로 짚지 못한다.
  */
 const GearImportRowView: FC<Props> = ({
-  gearImport,
+  review,
   item,
   divided,
   onPressLink,
 }) => {
   const l10n = app.getL10n();
-  const isSelected = gearImport.isSelected(item);
-  const isLocked = gearImport.isLocked();
-  const hasLink = gearImport.getCandidates(item).length > 0;
-  const linked = gearImport.getLinked(item);
+  const isSelected = review.isSelected(item);
+  const isLocked = review.isLocked();
+  const hasLink = review.getCandidates(item).length > 0;
+  const linked = review.getLinked(item);
   const linkStatus = linked
     ? l10n.t('gearImport.catalog.linked', {
         name: getCandidateLabel(linked),
       })
     : l10n.t('gearImport.catalog.similar');
-  const weight = gearImport.getWeight(item);
+  const weight = review.getWeight(item);
   const isMultiple = isMultipleQuantity(item.quantity);
   const meta = [
     getGearFilterName(item.category),
@@ -54,14 +54,14 @@ const GearImportRowView: FC<Props> = ({
       ? l10n.t(isMultiple ? 'gearRole.wornOne' : 'gearImport.worn')
       : '',
     item.consumable ? l10n.t('gearImport.consumable') : '',
-    gearImport.isExisting(item) ? l10n.t('gearImport.existing') : '',
+    review.isExisting(item) ? l10n.t('gearImport.existing') : '',
   ].filter(Boolean);
 
   return (
     <View style={divided && styles.divided}>
       <TouchableOpacity
         style={[styles.row, hasLink && styles.rowWithLink]}
-        onPress={() => gearImport.toggle(item)}
+        onPress={() => review.toggle(item)}
         activeOpacity={0.7}
         accessibilityRole='checkbox'
         accessibilityLabel={[

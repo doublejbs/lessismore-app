@@ -2,6 +2,7 @@ import { makeAutoObservable, action } from 'mobx';
 import { ImperativeRouter } from 'expo-router';
 import GearRankStore from './GearRankStore';
 import Gear from '../gear/Gear';
+import { toOwnedGear } from '../gear/OwnedGear';
 import GearFilter from '../gear/GearFilter';
 import SearchDispatcherType from './SearchDispatcherType';
 import Firebase from '../firebase/Firebase';
@@ -75,6 +76,20 @@ class SearchRank {
     this.setGears(gears);
   }
 
+  // 저장이 끝난 뒤 순위와 보유 표시를 다시 읽는다. 읽지 못하면 바뀐 장비의 표시만 고친다.
+  private async refreshRanking(gear: Gear, myGear: Gear | null) {
+    try {
+      await this.loadRankingAsGears(this.selectedCategory);
+    } catch (error) {
+      console.error('Error in SearchRank.refreshRanking:', error);
+      this.setGears(
+        this.gears.map(item => {
+          return item.isSame(gear) ? toOwnedGear(item, myGear) : item;
+        })
+      );
+    }
+  }
+
   public selectCategory(category: GearFilter) {
     this.loadRanking(category);
   }
@@ -122,12 +137,20 @@ class SearchRank {
       return false;
     }
 
-    await this.searchDispatcher.register([gear]);
+    try {
+      await this.searchDispatcher.registerConfirmed(gear);
+    } catch (error) {
+      console.error('Error in SearchRank.registerSingle:', error);
+      this.toastManager.show({ message: app.getL10n().t('search.addFailed') });
+
+      return false;
+    }
+
     await this.warehouseOrder.saveLastOrderOption();
     await this.bagDetailOrder.saveLastOrderOption();
 
-    // 랭킹 목록을 다시 불러와서 isAdded 상태 업데이트
-    await this.loadRankingAsGears(this.selectedCategory);
+    await this.refreshRanking(gear, gear);
+
     return true;
   }
 
@@ -141,12 +164,21 @@ class SearchRank {
       message: app.getL10n().t('search.removeConfirm'),
       confirmText: app.getL10n().t('common.confirm'),
       onConfirm: async () => {
-        await this.searchDispatcher.remove(gear);
+        try {
+          await this.searchDispatcher.removeConfirmed(gear);
+        } catch (error) {
+          console.error('Error in SearchRank.removeSingle:', error);
+          this.toastManager.show({
+            message: app.getL10n().t('search.removeFailed'),
+          });
+
+          return;
+        }
+
         await this.warehouseOrder.saveLastOrderOption();
         await this.bagDetailOrder.saveLastOrderOption();
 
-        // 랭킹 목록을 다시 불러와서 isAdded 상태 업데이트
-        await this.loadRankingAsGears(this.selectedCategory);
+        await this.refreshRanking(gear, null);
         this.toastManager.show({
           message: app.getL10n().t('search.removed'),
         });

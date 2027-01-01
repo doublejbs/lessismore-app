@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { GestureResponderEvent } from 'react-native';
+import { useRouter } from 'expo-router';
 import Gear from '@/model/gear/Gear';
+import { GearAddContext } from '@/model/gear/GearAddContext';
 import SearchRank from '@/model/search/SearchRank';
 import app from '@/model/app/App';
 
@@ -12,8 +14,14 @@ import app from '@/model/app/App';
  *
  * 추가·제거 후 `SearchRank`는 로딩 플래그 없이 목록만 다시 읽어 보유 배지를 갱신한다 —
  * 스켈레톤으로 바뀌지 않으므로 스크롤 위치가 유지된다.
+ *
+ * `gearAddContext`가 있으면 창고 담기 흐름이다(SR-3) — 모달 대신 안내만 띄우고, 상세에는 광고를 두지 않는다(AD-1).
  */
-const useSearchRankRowState = (searchRank: SearchRank) => {
+const useSearchRankRowState = (
+  searchRank: SearchRank,
+  gearAddContext?: GearAddContext | undefined
+) => {
+  const router = useRouter();
   const [loadingGearIds, setLoadingGearIds] = useState<Set<string>>(new Set());
   const [showModal, setShowModal] = useState(false);
   const [selectedGear, setSelectedGear] = useState<Gear | null>(null);
@@ -38,6 +46,13 @@ const useSearchRankRowState = (searchRank: SearchRank) => {
 
   const handleGearPress = (gear: Gear) => {
     app.getAnalyticsManager()?.logClick('search_rank_item');
+
+    if (gearAddContext) {
+      router.push(`/gear-detail/${gear.getId()}?addFlow=1`);
+
+      return;
+    }
+
     searchRank.goToGearDetail(gear);
   };
 
@@ -54,8 +69,15 @@ const useSearchRankRowState = (searchRank: SearchRank) => {
         app
           .getAnalyticsManager()
           ?.logClick('search_add', { target: 'warehouse' });
-        setSelectedGear(gear);
-        setShowModal(true);
+
+        if (gearAddContext) {
+          app
+            .getToastManager()
+            ?.show({ message: app.getL10n().t('feed.addedToWarehouse') });
+        } else {
+          setSelectedGear(gear);
+          setShowModal(true);
+        }
       }
     } finally {
       stopLoading(gear);
