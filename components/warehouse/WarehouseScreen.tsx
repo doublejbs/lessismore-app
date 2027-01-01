@@ -25,9 +25,9 @@ import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import Warehouse from '@/model/warehouse/Warehouse';
 import WarehouseFiltersView from '@/components/warehouse/WarehouseFiltersView';
 import WarehouseGearView from '@/components/warehouse/WarehouseGearView';
-import useGearAddAction from '@/components/warehouse/useGearAddAction';
+import AddButtonView from '@/components/warehouse/AddButtonView';
 import WarehouseSkeletonView from '@/components/warehouse/WarehouseSkeletonView';
-import WarehouseUnusedButtonView from '@/components/warehouse/WarehouseUnusedButtonView';
+import WarehouseUnusedHeaderButtonView from '@/components/warehouse/WarehouseUnusedHeaderButtonView';
 import SearchEmptyCustomAddView from '@/components/search/SearchEmptyCustomAddView';
 import useSearchEmptyCustomAdd from '@/components/search/useSearchEmptyCustomAdd';
 import SearchEmptySource from '@/model/search/SearchEmptySource';
@@ -61,15 +61,15 @@ const getGearKey = (gear: Gear) => gear.getId();
 
 const WarehouseView: FC<Props> = ({ warehouse }) => {
   const router = useRouter();
-  const handleAddGear = useGearAddAction();
   const handlePressCustomAdd = useSearchEmptyCustomAdd({
     source: SearchEmptySource.Warehouse,
   });
   const gears = warehouse.getGears();
   const isEmpty = warehouse.isEmpty();
   const isLoading = warehouse.isLoading();
-  // WH-2-1 플로팅 버튼 라벨의 개수. 0이면 갈 곳이 없어 버튼 자체를 내지 않는다.
+  // WH-2-1 `안 쓴 장비` 헤더 버튼의 접근성 라벨 개수. 비었을 때는 버튼을 그리지 않는다.
   const unusedCount = warehouse.getUnusedCount();
+  const selectedCategory = warehouse.getSelectedFilter().getFilter();
   const insets = useSafeAreaInsets();
   const [isSearching, setIsSearching] = useState(false);
   // WH-9 드래그 중 목록 끝에 닿으면 자동 스크롤하도록 라이브러리에 넘기는 스크롤뷰 ref
@@ -127,7 +127,7 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
         </View>
       );
     } else if (gears.length === 0 && warehouse.getQuery().trim()) {
-      // SR-11: 검색 0건 → 직접 추가. 이 화면의 라임은 `안 쓴 장비`(WH-2-1) 몫이라 보조 알약.
+      // SR-11: 검색 0건 → 직접 추가. 이 화면의 라임은 `장비 추가`(WH-7) 몫이라 보조 알약.
       return (
         <SearchEmptyCustomAddView
           query={warehouse.getQuery()}
@@ -193,7 +193,7 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
       >
         {renderGearItems()}
         <View
-          // 플로팅 `안 쓴 장비` 버튼(WH-2-1)에 마지막 행이 가리지 않게 한다. 하단
+          // 하단 우측 `장비 추가` 플로팅 버튼(WH-7)에 마지막 행이 가리지 않게 한다. 하단
           // 세이프에어리어는 Layout이 이미 넣으므로 여기서 다시 더하지 않는다.
           style={styles.listBottomSpace}
         />
@@ -221,18 +221,16 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
             headerTransparent: true,
             headerTitle: app.getL10n().t('warehouse.title'),
             headerBackButtonDisplayMode: 'minimal',
-            // 주 액션인 `장비 추가`를 바 버튼으로 올린다(2026-07-31). 검색은 하단 우측
-            // 플로팅으로 내렸다 — 창고에서 자주 하는 일은 담기지 찾기가 아니다.
-            headerRight: () => (
-              <TouchableOpacity
-                onPress={handleAddGear}
-                hitSlop={8}
-                accessibilityRole='button'
-                accessibilityLabel={app.getL10n().t('warehouse.addGear')}
-              >
-                <Ionicons name='add' size={26} color={Acg.ink} />
-              </TouchableOpacity>
-            ),
+            // 바 오른쪽은 `안 쓴 장비` 아이콘(WH-2-1)이고 `장비 추가`는 하단 우측 플로팅(WH-7)이다.
+            // 빈 창고에는 갈 곳이 없어 그리지 않는다. 헤더 옵션은 이전 값에 합쳐지므로, 키를 빼지 않고
+            // null을 그려야 마지막 장비를 지웠을 때 버튼이 남지 않는다.
+            headerRight: () =>
+              isEmpty ? null : (
+                <WarehouseUnusedHeaderButtonView
+                  count={unusedCount}
+                  category={selectedCategory}
+                />
+              ),
             /**
              * iOS 26 네이티브 검색(LG-3 재검토, 2026-07-31).
              *
@@ -323,7 +321,7 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
               </TouchableOpacity>
             </View>
           ) : (
-            // Android/Web 커스텀 헤더 — 뒤로가기 + 타이틀 + 우측 검색(iOS는 네이티브 바가 대신한다).
+            // Android/Web 커스텀 헤더 — 뒤로가기 + 타이틀 + 우측 검색·안 쓴 장비(iOS는 네이티브 바가 대신한다).
             !IS_IOS && (
               <View style={styles.titleRow}>
                 <TouchableOpacity
@@ -338,7 +336,7 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
                 <PretendardText weight='bold' style={styles.titleText}>
                   {app.getL10n().t('warehouse.title')}
                 </PretendardText>
-                {/* iOS는 네이티브 바가 [검색][+]를 그린다 — 여기서도 같은 순서·같은 자리에
+                {/* iOS는 네이티브 바가 [검색][안 쓴 장비]를 그린다 — 여기서도 같은 순서·같은 자리에
                       둬서 플랫폼 간 배치가 어긋나지 않게 한다. */}
                 {!isEmpty && (
                   <TouchableOpacity
@@ -351,31 +349,21 @@ const WarehouseView: FC<Props> = ({ warehouse }) => {
                     <Ionicons name='search' size={20} color={Acg.ink} />
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity
-                  onPress={handleAddGear}
-                  style={styles.circleSearchButton}
-                  hitSlop={8}
-                  accessibilityRole='button'
-                  accessibilityLabel={app.getL10n().t('warehouse.addGear')}
-                >
-                  <Ionicons name='add' size={24} color={Acg.ink} />
-                </TouchableOpacity>
+                {!isEmpty && (
+                  <WarehouseUnusedHeaderButtonView
+                    count={unusedCount}
+                    category={selectedCategory}
+                    style={styles.circleSearchButton}
+                  />
+                )}
               </View>
             )
           )}
           {!isEmpty && <WarehouseFiltersView warehouse={warehouse} />}
         </View>
         <View style={styles.contentContainer}>{renderGears()}</View>
-        {/* WH-2-1 안 쓴 장비 — 창고가 비었을 때만 내지 않는다. 보고 있는 카테고리에
-            안 쓴 장비가 없어도 버튼은 유지한다(2026-08-13 사용자 결정) — 사라지면 입구가
-            카테고리에 따라 생겼다 없어져 위치를 학습할 수 없다. 개수만 라벨에서 뺀다.
-            지금 보고 있는 카테고리를 함께 넘겨 도착 화면이 같은 범위로 열리게 한다. */}
-        {!isEmpty ? (
-          <WarehouseUnusedButtonView
-            count={unusedCount}
-            category={warehouse.getSelectedFilter().getFilter()}
-          />
-        ) : null}
+        {/* WH-7 장비 추가 — 창고가 비어 있어도 항상 낸다(입구 위치를 늘 같게 둔다). */}
+        <AddButtonView />
       </Layout>
     </GestureHandlerRootView>
   );

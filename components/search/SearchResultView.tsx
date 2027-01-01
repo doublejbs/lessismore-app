@@ -55,9 +55,9 @@ const getCustomAddOptions = (gearAddContext: GearAddContext | undefined) => {
 /**
  * SR-12 플로팅 버튼의 키보드 없을 때 하단 위치(이 뷰 바닥 기준).
  *
- * - 탐색 탭(컨텍스트 없음·`isSearchTab`): 창고 `장비 추가`(`AddButtonView`)·배낭 `추가`(`BagAddView`)와 **같은 셈**
+ * - 탐색 탭(컨텍스트 없음·`isSearchTab`): 배낭 `추가`(`BagAddView`)와 **같은 셈**
  *   (`getFloatingActionBottom`)을 그대로 쓴다 — 탭을 옮겨도 우측 하단 추가 버튼의 높이가 같아야 한다.
- *   세 화면 모두 iOS는 하단 세이프에어리어를 뺀 edge-to-edge `Layout`이라(`SearchPageView` IOS_EDGES) 기준이 같다.
+ *   두 화면 모두 iOS는 하단 세이프에어리어를 뺀 edge-to-edge `Layout`이라(`SearchPageView` IOS_EDGES) 기준이 같다.
  * - `/search` 모달: `Layout`·탭바 없이 시트 바닥까지 그린다 → 세이프에어리어 + 같은 간격(플랫폼 공통).
  */
 const getFloatingButtonBottom = (
