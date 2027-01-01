@@ -102,6 +102,10 @@ class CustomGearCategory {
     this.selectFirst();
   }
 
+  public hasFilter(gearFilter: string) {
+    return this.filters.some(filter => filter.getFilter() === gearFilter);
+  }
+
   public selectFilterWith(gearFilter: GearFilter) {
     this.selectFilter(
       this.filters.find(filter => filter.getFilter() === gearFilter) ??

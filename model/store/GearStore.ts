@@ -2,6 +2,8 @@ import {
   collection,
   doc,
   DocumentReference,
+  DocumentSnapshot,
+  type FirestoreError,
   getDoc,
   getDocs,
   getDocsFromServer,
@@ -34,6 +36,7 @@ import { toBrandKey } from './BrandKey';
 import { ReviewCache } from '../review/ReviewTypes';
 import { getChangedBagWeight } from './BagGearUpdates';
 import type BagStore from './BagStore';
+import { runWithWriteDeadline } from './WriteDeadline';
 import {
   getGearQuantity,
   getGearTotalWeight,
@@ -606,12 +609,15 @@ class GearStore {
     ) {
       const chunk = entries.slice(index, index + CATALOG_IMPORT_CHUNK_SIZE);
 
-      await this.registerCatalogChunk(chunk);
+      await this.registerInTransaction(chunk);
       onSaved?.(chunk.map(({ gear }) => gear.getId()));
     }
   }
 
-  private async registerCatalogChunk(chunk: GearWithMemo[]): Promise<void> {
+  private async registerInTransaction(
+    chunk: GearWithMemo[],
+    assertInTime?: () => void
+  ): Promise<void> {
     // 집계 문서는 여러 사용자가 함께 올린다. 트랜잭션 안에서 읽으면 남의 쓰기와 부딪혀 재시도가 늘어
     // 있는지만 먼저 읽고, 증가는 `increment`에 맡긴다.
     const [rankIds, brandKeys] = await Promise.all([
@@ -631,6 +637,9 @@ class GearStore {
           transaction.get(this.getUserGearRef(gear.getId()))
         )
       );
+
+      assertInTime?.();
+
       const added = chunk.filter((_, index) => !snapshots[index]?.exists());
       const updatedAt = new Date();
       // 같은 브랜드가 여럿이면 문서 하나에 합쳐 올린다.
@@ -644,6 +653,12 @@ class GearStore {
           ...gear.getData(),
           ...(memo ? { memo } : {}),
         });
+
+        // 커스텀 장비는 집계하지 않는다(GE-3).
+        if (gear.getIsCustom()) {
+          return;
+        }
+
         transaction.set(
           doc(this.getStore(), 'gear-rank', id),
           {
@@ -682,6 +697,18 @@ class GearStore {
         );
       });
     });
+  }
+
+  /**
+   * 장비 하나를 창고에 담고 실패를 던진다(SR-3). 집계 결과는 `registerStrict`와 같다.
+   *
+   * 배치는 연결이 없으면 대기열에 남아 끝나지 않고, 그사이 다시 누르면 집계가 두 번 오른다. 트랜잭션은
+   * 연결이 없으면 실패하고, 창고에 이미 있으면 아무것도 쓰지 않아 다시 눌러도 된다.
+   */
+  public async registerConfirmed(gear: Gear): Promise<void> {
+    await runWithWriteDeadline(assertInTime =>
+      this.registerInTransaction([{ gear, memo: '' }], assertInTime)
+    );
   }
 
   // 문서 id로 쓸 수 없는 브랜드(`/` 포함)는 집계하지 않는다.
@@ -817,6 +844,135 @@ class GearStore {
     } catch (error) {
       console.error('Error deleting gear:', error);
     }
+  }
+
+  /**
+   * 장비 하나를 담긴 여행과 창고에서 빼고 실패를 던진다(SR-3). 결과는 `remove`와 같다.
+   *
+   * 여행·집계·장비 삭제를 한 트랜잭션에 묶는다. 연결이 없으면 실패하고, 이미 지워졌으면 아무것도 쓰지 않아
+   * 다시 눌러도 집계가 두 번 내려가지 않는다.
+   */
+  public async removeConfirmed(gear: Gear): Promise<void> {
+    await runWithWriteDeadline(async assertInTime => {
+      const gearRef = this.getUserGearRef(gear.getId());
+      const gearSnap = await getDoc(gearRef);
+      const { bags } = (gearSnap.data() ?? {}) as Partial<GearData>;
+
+      await this.bagStore.runAfterGearSaves(bags ?? [], async () => {
+        // 앞선 저장을 기다리다 상한을 넘겼으면 시작하지 않는다.
+        assertInTime();
+        await this.removeInTransaction(gear, gearRef, assertInTime);
+      });
+    });
+  }
+
+  // 읽을 권한이 없는 배낭(남의 배낭)은 없는 배낭으로 보고 null을 준다. 연결 오류는 그대로 던진다.
+  private async getReadableBag(
+    bagId: string
+  ): Promise<DocumentSnapshot | null> {
+    try {
+      return await getDoc(doc(this.getStore(), 'bag', bagId));
+    } catch (error) {
+      // SDK가 오류의 프로토타입을 바꿔 `instanceof FirestoreError`로는 가려지지 않는다.
+      if ((error as Partial<FirestoreError>)?.code === 'permission-denied') {
+        return null;
+      }
+
+      throw error;
+    }
+  }
+
+  private async removeInTransaction(
+    gear: Gear,
+    gearRef: DocumentReference,
+    assertInTime: () => void
+  ): Promise<void> {
+    const currentSnap = await getDoc(gearRef);
+    const currentBags = (currentSnap.data()?.bags ?? []) as string[];
+    const brandKey = this.getBrandKey(gear);
+    const isCustom = gear.getIsCustom();
+    // 없는 여행을 트랜잭션에서 읽으면 커밋이 규칙에 막힐 수 있어, 있는 여행만 먼저 추린다. 집계 문서는 남의
+    // 쓰기와 부딪히지 않게 트랜잭션 밖에서 읽는다.
+    const [bagSnaps, gearRankSnap, brandRankSnap] = await Promise.all([
+      Promise.all(
+        Array.from(new Set(currentBags), bagId => this.getReadableBag(bagId))
+      ),
+      isCustom
+        ? null
+        : getDoc(doc(this.getStore(), 'gear-rank', gear.getId())),
+      isCustom || !brandKey
+        ? null
+        : getDoc(doc(this.getStore(), 'brand-rank', brandKey)),
+    ]);
+    // 남의 배낭은 고칠 수 없어 섞이면 전체가 거부된다. 주인이 적히지 않은 옛 배낭은 고칠 수 있다.
+    const bagRefs = bagSnaps.flatMap(bagSnap => {
+      const bagData = bagSnap?.data();
+      const isWritable =
+        bagData && (!bagData.userId || bagData.userId === this.getUserId());
+
+      return bagSnap && isWritable ? [bagSnap.ref] : [];
+    });
+
+    await runTransaction(this.getStore(), async transaction => {
+      const gearSnap = await transaction.get(gearRef);
+      const latestBagSnaps = await Promise.all(
+        bagRefs.map(bagRef => transaction.get(bagRef))
+      );
+
+      assertInTime();
+
+      if (!gearSnap.exists()) {
+        return;
+      }
+
+      const { weight } = gearSnap.data() as GearData;
+
+      latestBagSnaps.forEach(bagSnap => {
+        const bagData = bagSnap.data();
+
+        if (!bagData || !(bagData.gears ?? []).includes(gear.getId())) {
+          return;
+        }
+
+        // 여러 개 담은 여행이면 그만큼 뺀다. 남은 수량 값은 읽을 때 무시한다(GQ-5).
+        const gearWeight = getGearTotalWeight({
+          weight,
+          quantity: getGearQuantity(
+            parseGearQuantities(bagData.gearQuantities),
+            gear.getId()
+          ),
+        });
+
+        transaction.update(bagSnap.ref, {
+          weight: getChangedBagWeight(bagData.weight, -gearWeight),
+          gears: arrayRemove(gear.getId()),
+        });
+      });
+
+      if (gearRankSnap?.exists()) {
+        if ((gearRankSnap.data().count || 0) <= 1) {
+          transaction.delete(gearRankSnap.ref);
+        } else {
+          transaction.update(gearRankSnap.ref, {
+            count: increment(-1),
+            updatedAt: new Date(),
+          });
+        }
+      }
+
+      if (brandRankSnap?.exists()) {
+        if ((brandRankSnap.data().ownerCount || 0) <= 1) {
+          transaction.delete(brandRankSnap.ref);
+        } else {
+          transaction.update(brandRankSnap.ref, {
+            ownerCount: increment(-1),
+            updatedAt: new Date(),
+          });
+        }
+      }
+
+      transaction.delete(gearRef);
+    });
   }
 
   // 여행·집계와 장비 삭제. 앞선 저장이 `bags`를 바꿨을 수 있어 장비 문서를 다시 읽는다.

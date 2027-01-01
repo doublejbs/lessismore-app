@@ -7,6 +7,7 @@ import Feed from '@/model/feed/Feed';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import AlertView from '@/components/alert/AlertView';
 import app from '@/model/app/App';
+import useSearchWarehouseLifecycle from '@/hooks/useSearchWarehouseLifecycle';
 import LogInView from '@/components/login/LogInView';
 import ToastView from '@/components/toast/ToastView';
 import { GearAddContext } from '@/model/gear/GearAddContext';
@@ -42,6 +43,8 @@ const SearchPage = () => {
 
     return created;
   });
+
+  useSearchWarehouseLifecycle(searchWarehouse);
 
   const getGearAddContext = (): GearAddContext => {
     // pick 파라미터가 있으면 핸드오프가 비어 있어도(리로드 등) 창고 모드로 떨어지지 않는다 — 쓰기 없음 보장(OB-13).

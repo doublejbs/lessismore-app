@@ -1,14 +1,16 @@
 import {
   collection,
   getDocs,
+  getDocsFromServer,
   orderBy,
   query,
   where,
 } from '@firebase/firestore';
-import { SearchResponse } from 'algoliasearch';
+import { SearchForHits, SearchResponse } from 'algoliasearch';
 import { Hit, liteClient } from 'algoliasearch/lite';
 import Gear, { toGearExtra, toOwnerGearExtra } from '../gear/Gear';
 import GearFilter from '../gear/GearFilter';
+import { toOwnedGear } from '../gear/OwnedGear';
 import { GROUP_MEMBERS, getGroupMembers } from '../gear/GearCategoryGroups';
 import Firebase from '../firebase/Firebase';
 import GearType from '../gear/GearType';
@@ -17,6 +19,10 @@ import { CatalogQuery } from '../gear-import/CatalogGearMatcher';
 import { toBrandNameSearchQuery } from './BrandNameSearchQuery';
 import { CatalogSearchQuery } from './CatalogSearchQuery';
 import { toJapaneseSearchQuery } from './JapaneseSearchQuery';
+import { toKoreanSearchQuery } from './KoreanSearchQuery';
+import SearchFallbackKind from './SearchFallbackKind';
+import { SearchFallback, SearchFilters, SearchResult } from './SearchResult';
+import { canRemoveWords, getSimilarSearchText } from './SimilarSearchQuery';
 import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY } from './AlgoliaConfig';
 
 const BROWSE_INDEX_NAME = 'useless-gear-search';
@@ -33,6 +39,9 @@ const getBrowseSortIndexName = (sort: BrowseSort): string => {
 };
 
 const BROWSE_HITS_PER_PAGE = 100;
+
+// 사용자가 친 말이 아닌 요청은 검색 통계에 남기지 않는다.
+const UNTRACKED_PARAMS = { analytics: false, clickAnalytics: false };
 
 // 인덱스(`useless-gear-search`)의 `paginationLimitedTo`와 같은 값이다.
 // 이 상한보다 뒤 페이지를 요청하면 에러가 아니라 빈 결과(`hits: []`·`nbHits: 0`·`nbPages: 0`)가
@@ -144,23 +153,38 @@ class SearchStore {
     return facetFilters;
   }
 
+  /**
+   * 카탈로그에서 장비를 찾는다. 첫 페이지가 0건이면 고친 검색어(SR-16)나 뒤의 말을 뺀 검색어(SR-17)로 한 번
+   * 더 찾고, 무엇으로 찾았는지 `fallback`에 담는다. 다음 페이지는 그 `fallback`을 넘겨 이어 받는다.
+   */
   public async searchList(
     value: string,
     index: number,
-    filters?: { category?: string; brands?: string[] }
-  ): Promise<{ gears: Gear[]; hasMore: boolean }> {
+    filters?: SearchFilters,
+    fallback: SearchFallback | null = null
+  ): Promise<SearchResult> {
     const keyword = value.trim();
     const request = {
-      indexName: 'useless-gear-search',
+      indexName: BROWSE_INDEX_NAME,
       query: keyword,
       page: index,
       hitsPerPage: 100,
       facetFilters: this.buildFacetFilters(filters?.category, filters?.brands),
     };
+
+    if (fallback) {
+      return this.toSearchResult(
+        await this.search([
+          this.buildFallbackRequest(request, fallback.kind, fallback.query),
+        ]),
+        fallback
+      );
+    }
+
     const convertedQuery =
       toJapaneseSearchQuery(keyword) ?? toBrandNameSearchQuery(keyword);
-    const { results } = await this.searchClient.search<GearType>({
-      requests: convertedQuery
+    const responses = await this.search(
+      convertedQuery
         ? [
             request,
             {
@@ -171,10 +195,32 @@ class SearchStore {
               ),
             },
           ]
-        : [request],
-    });
-    const responses = results as SearchResponse<GearType>[];
+        : [request]
+    );
 
+    if (index === 0 && responses.every(({ hits }) => hits.length === 0)) {
+      const found = await this.searchFallback(keyword, request);
+
+      if (found) {
+        return this.toSearchResult([found.response], found.fallback);
+      }
+    }
+
+    return this.toSearchResult(responses, null);
+  }
+
+  private async search(
+    requests: SearchForHits[]
+  ): Promise<SearchResponse<GearType>[]> {
+    const { results } = await this.searchClient.search<GearType>({ requests });
+
+    return results as SearchResponse<GearType>[];
+  }
+
+  private async toSearchResult(
+    responses: readonly SearchResponse<GearType>[],
+    fallback: SearchFallback | null
+  ): Promise<SearchResult> {
     return {
       gears: await this.convertWithMyGears(
         this.mapHitsToGearType(this.mergeHits(responses))
@@ -182,7 +228,104 @@ class SearchStore {
       hasMore: responses.some(({ page, nbPages }) => {
         return (page ?? 0) + 1 < (nbPages ?? 0);
       }),
+      fallback,
     };
+  }
+
+  private buildFallbackRequest(
+    request: SearchForHits,
+    kind: SearchFallbackKind,
+    text: string
+  ): SearchForHits {
+    return {
+      ...request,
+      ...UNTRACKED_PARAMS,
+      query: text,
+      ...(kind === SearchFallbackKind.Similar
+        ? { removeWordsIfNoResults: 'lastWords' as const }
+        : {}),
+    };
+  }
+
+  // 두 방법을 요청 하나로 함께 찾고, 고친 검색어(SR-16)를 먼저 쓴다. 고친 말이 있으면 뒤의 말도 거기서 뺀다.
+  // 실패하면 원래 검색의 0건으로 끝낸다.
+  private async searchFallback(
+    keyword: string,
+    request: SearchForHits
+  ): Promise<{
+    response: SearchResponse<GearType>;
+    fallback: SearchFallback;
+  } | null> {
+    const correctedText = toKoreanSearchQuery(keyword);
+    const similarQuery = correctedText ?? keyword;
+    const requests: SearchForHits[] = [];
+
+    if (correctedText) {
+      requests.push(
+        this.buildFallbackRequest(
+          request,
+          SearchFallbackKind.Corrected,
+          correctedText
+        )
+      );
+    }
+
+    if (canRemoveWords(similarQuery)) {
+      requests.push(
+        this.buildFallbackRequest(
+          request,
+          SearchFallbackKind.Similar,
+          similarQuery
+        )
+      );
+    }
+
+    if (requests.length === 0) {
+      return null;
+    }
+
+    let responses: SearchResponse<GearType>[];
+
+    try {
+      responses = await this.search(requests);
+    } catch (error) {
+      console.error('Error in SearchStore.searchFallback:', error);
+
+      return null;
+    }
+
+    const corrected = correctedText ? responses[0] : undefined;
+
+    if (correctedText && corrected && corrected.hits.length > 0) {
+      return {
+        response: corrected,
+        fallback: {
+          kind: SearchFallbackKind.Corrected,
+          text: correctedText,
+          query: correctedText,
+        },
+      };
+    }
+
+    const similar = responses[correctedText ? 1 : 0];
+    const similarText = similar
+      ? getSimilarSearchText(
+          similarQuery,
+          similar.queryAfterRemoval,
+          similar.hits
+        )
+      : null;
+
+    return similar && similarText
+      ? {
+          response: similar,
+          fallback: {
+            kind: SearchFallbackKind.Similar,
+            text: similarText,
+            query: similarQuery,
+          },
+        }
+      : null;
   }
 
   // 카탈로그 표기로 바꾼 검색어의 요청 값(SR-14·SR-15). 사용자가 친 말이 아니므로 검색 통계에 남기지 않는다.
@@ -203,8 +346,7 @@ class SearchStore {
         companies.length > 0
           ? [...facetFilters, companies.map(company => `company:${company}`)]
           : facetFilters,
-      analytics: false,
-      clickAnalytics: false,
+      ...UNTRACKED_PARAMS,
       // 표에서 고른 온전한 말이라 이어질 글자나 오타를 짐작하지 않는다(`cot`이 `cotton`에,
       // `altra`가 `ultra`에 걸린다). 긴 말은 카탈로그의 다른 표기(`western`의 `Westen`)를 찾게 둔다.
       ...(isExact
@@ -622,6 +764,16 @@ class SearchStore {
     });
   }
 
+  /**
+   * 내 창고의 장비 전체. 비로그인이면 비어 있다.
+   *
+   * 보유 표시를 고치는 데 쓰므로 **서버에서만** 읽고, 연결이 없으면 던진다 — `getDocs`는 연결이 없을 때 빈
+   * 캐시를 정상 결과로 돌려줘 보유 표시가 모두 꺼진다.
+   */
+  public async getMyGears(): Promise<Gear[]> {
+    return await this.getList(GearFilter.All, true);
+  }
+
   private async convertWithMyGears(data: GearType[]) {
     const myGears = await this.getList(GearFilter.All);
 
@@ -640,19 +792,12 @@ class SearchStore {
         companyKorean,
         nameKorean,
       } = item;
-      const myGear = this.findMyGear(id, myGears);
-      // 검색 결과 행도 창고와 같은 GearView를 쓰므로, 보유 장비면 창고 문서에서 읽은 본인
-      // 사진을 이어받아 같은 장비가 화면마다 달라 보이지 않게 한다(WH-1·SR-2, GD-13).
-      // 보유 목록은 이미 위에서 읽었으니 Firestore 추가 조회는 없다. 미보유 카탈로그 장비는
-      // 크롤 이미지를 쓰지 않으므로 그대로 사진 없음이다(DataModel §1).
-      const imageUrl = myGear?.getImageUrl();
-
-      return new Gear(
+      const gear = new Gear(
         id,
         name,
         company,
         weight,
-        Boolean(myGear),
+        false,
         false,
         category,
         useless,
@@ -662,15 +807,17 @@ class SearchStore {
         color,
         companyKorean,
         nameKorean,
-        {
-          ...toGearExtra(item),
-          ...(imageUrl ? { imageUrl } : {}),
-        }
+        toGearExtra(item)
       );
+
+      return toOwnedGear(gear, this.findMyGear(id, myGears) ?? null);
     });
   }
 
-  private async getList(filter: GearFilter): Promise<Gear[]> {
+  private async getList(
+    filter: GearFilter,
+    isServerOnly = false
+  ): Promise<Gear[]> {
     if (!this.firebase.isLoggedIn()) {
       return [];
     } else {
@@ -683,7 +830,9 @@ class SearchStore {
               where('category', 'in', getGroupMembers(filter)),
               orderBy('name', 'desc')
             );
-      const gears = (await getDocs(filterQuery)).docs;
+      const gears = (
+        await (isServerOnly ? getDocsFromServer : getDocs)(filterQuery)
+      ).docs;
 
       if (gears?.length) {
         return gears.map(doc => {

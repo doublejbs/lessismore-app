@@ -22,7 +22,7 @@ interface Params {
  * 순위를 다시 조회하고 스켈레톤이 깜빡인다. FeedView는 두 분기 내내 마운트돼 있다.
  *
  * - 카테고리 승계: `feed.getFilterCategory()`(그룹 카테고리, 미선택 = 전체).
- * - 숨김: 장비 추가 컨텍스트(검색 승계 상태)·브랜드 필터 선택·결과 0건·로드 실패(`SearchRank`가
+ * - 숨김: 장비 추가 모달(`/search`)·브랜드 필터 선택·결과 0건·로드 실패(`SearchRank`가
  *   실패 시 빈 배열로 둔다 → 0건과 같이 조용히 숨긴다). 정렬과는 무관하다.
  * - 포커스 복귀 시 같은 카테고리면 스켈레톤 없이 다시 읽어 보유 배지만 맞춘다(전용 화면과 같은 방식).
  */
@@ -34,7 +34,8 @@ const useFeedRankingSectionState = ({
   const searchRank = searchWarehouse.getSearchRank();
   const category = (feed.getFilterCategory() ?? GearFilter.All) as GearFilter;
   const hasBrandFilter = feed.getFilterBrands().length > 0;
-  const isEnabled = !gearAddContext && !hasBrandFilter;
+  const isSearchTab = !gearAddContext || Boolean(gearAddContext.isSearchTab);
+  const isEnabled = isSearchTab && !hasBrandFilter;
 
   // 마운트·카테고리 변경 시 로드한다. 포커스 이펙트에만 걸면 탭 안에 중첩된 이 뷰에서는 첫 로드가
   // 보장되지 않는다(2026-10-09 시뮬레이터 실측 — 포커스 콜백이 돌지 않아 섹션이 비어 있었다).

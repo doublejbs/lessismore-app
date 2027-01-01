@@ -48,6 +48,7 @@ const FloatingPillButton: FC<Props> = ({
       onPress={onPress}
       activeOpacity={0.85}
       disabled={disabled}
+      accessibilityRole='button'
     >
       {leadingIcon}
       <PretendardText style={textStyle} weight='semibold'>

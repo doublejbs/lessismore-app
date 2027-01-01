@@ -34,6 +34,10 @@ interface Props {
 }
 
 const getCustomAddOptions = (gearAddContext: GearAddContext | undefined) => {
+  if (gearAddContext?.isSearchTab) {
+    return { source: SearchEmptySource.Feed };
+  }
+
   switch (gearAddContext?.mode) {
     case GearAddMode.Bag: {
       return { source: SearchEmptySource.Bag, bagId: gearAddContext.bagId };
@@ -51,16 +55,16 @@ const getCustomAddOptions = (gearAddContext: GearAddContext | undefined) => {
 /**
  * SR-12 플로팅 버튼의 키보드 없을 때 하단 위치(이 뷰 바닥 기준).
  *
- * - 탐색 탭(컨텍스트 없음): 창고 `장비 추가`(`AddButtonView`)·배낭 `추가`(`BagAddView`)와 **같은 셈**
+ * - 탐색 탭(컨텍스트 없음·`isSearchTab`): 배낭 `추가`(`BagAddView`)와 **같은 셈**
  *   (`getFloatingActionBottom`)을 그대로 쓴다 — 탭을 옮겨도 우측 하단 추가 버튼의 높이가 같아야 한다.
- *   세 화면 모두 iOS는 하단 세이프에어리어를 뺀 edge-to-edge `Layout`이라(`SearchPageView` IOS_EDGES) 기준이 같다.
+ *   두 화면 모두 iOS는 하단 세이프에어리어를 뺀 edge-to-edge `Layout`이라(`SearchPageView` IOS_EDGES) 기준이 같다.
  * - `/search` 모달: `Layout`·탭바 없이 시트 바닥까지 그린다 → 세이프에어리어 + 같은 간격(플랫폼 공통).
  */
 const getFloatingButtonBottom = (
   gearAddContext: GearAddContext | undefined,
   insets: EdgeInsets
 ) => {
-  if (gearAddContext) {
+  if (gearAddContext && !gearAddContext.isSearchTab) {
     return insets.bottom + FLOATING_ACTION_BOTTOM_OFFSET;
   }
 
@@ -81,7 +85,7 @@ const SearchResultView: FC<Props> = ({
   const insets = useSafeAreaInsets();
   // SR-12: 플로팅 버튼 높이(+간격). 결과 그리드 끝 여백에 더해 마지막 줄 장비의 `+`가 버튼에 가리지 않게 한다.
   const [floatingButtonHeight, setFloatingButtonHeight] = useState(0);
-  // SR-11: 컨텍스트 미지정 = 탐색 탭, Warehouse = `/search` 폴백, Bag = `/search?bagId=`.
+  // SR-11: 컨텍스트 미지정·`isSearchTab` = 탐색 탭, Warehouse = `/search` 폴백, Bag = `/search?bagId=`.
   const customAddOptions = getCustomAddOptions(gearAddContext);
   const handlePressCustomAdd = useSearchEmptyCustomAdd(customAddOptions);
   // SR-12: 결과 플로팅 버튼은 목적지·게이트가 같고 계측 이름만 나눈다(어느 자리가 쓰이는지 보려고).
@@ -91,22 +95,22 @@ const SearchResultView: FC<Props> = ({
   });
 
   /**
-   * SR-1: 화면 포커스 복귀 시 현재 키워드로 재검색해 보유 배지를 맞춘다.
+   * SR-1: 화면 포커스 복귀 시 보유 배지를 맞춘다. 받아 둔 목록과 스크롤 자리는 그대로 둔다.
    *
    * **결과 뷰가 아니라 이 컴포넌트가 갖는다.** 이 컴포넌트는 키워드·결과 유무와 무관하게 검색
    * 화면이 떠 있는 동안 계속 마운트돼 있어 포커스가 바뀔 때만 실행된다. 결과 뷰에 두면
-   * 빈 상태 ↔ 결과 전환마다 재검색이 돌아 타이핑 중 화면이 깜빡였다.
+   * 빈 상태 ↔ 결과 전환마다 다시 돌아 타이핑 중 화면이 깜빡였다.
    */
   useFocusEffect(
     useCallback(() => {
-      if (searchWarehouse.getKeyword()) {
-        searchWarehouse.executeSearch();
-      }
+      void searchWarehouse.refreshOnFocus();
     }, [searchWarehouse])
   );
 
   const handleLoadMore = () => {
-    searchWarehouse.searchMore();
+    if (searchWarehouse.canRetryLoadMore()) {
+      searchWarehouse.searchMore();
+    }
   };
 
   // FD-2: 키워드가 없으면 검색 홈(SR-6) 대신 장비 피드를 렌더한다.

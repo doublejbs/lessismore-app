@@ -10,4 +10,6 @@ export interface GearAddContext {
   mode: GearAddMode;
   bagId?: string;
   pick?: GearPickParams;
+  // 탐색 탭 화면을 창고 담기로 쓰는지(SR-3 `?from=gear-add`). 담기 동작만 바뀌고 배치·이동처·계측은 탐색 탭 그대로다.
+  isSearchTab?: boolean;
 }

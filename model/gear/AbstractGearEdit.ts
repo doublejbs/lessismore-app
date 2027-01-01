@@ -39,7 +39,11 @@ abstract class AbstractGearEdit {
   @action
   public setName(value: string) {
     this.name = value;
+    this.handleNameChanged();
   }
+
+  // 제품명이 바뀐 뒤 할 일. 직접 입력 폼만 쓴다(GE-11 카테고리 짐작).
+  protected handleNameChanged(): void {}
 
   @action
   public setCompany(value: string) {
@@ -73,14 +77,24 @@ abstract class AbstractGearEdit {
   }
 
   public async register() {
+    if (await this.save()) {
+      this.hide();
+    }
+  }
+
+  // 저장에 성공했는지 돌려준다. 실패하면 입력을 그대로 둔다.
+  protected async save(): Promise<boolean> {
     try {
       this.validate();
       this.setLoading(true);
       await this._register();
       this.setLoading(false);
-      this.hide();
+
+      return true;
     } catch {
       this.setLoading(false);
+
+      return false;
     }
   }
 

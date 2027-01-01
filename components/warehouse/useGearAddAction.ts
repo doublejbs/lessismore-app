@@ -4,8 +4,7 @@ import app from '@/model/app/App';
 /**
  * 창고의 `장비 추가` 진입 동작(GE-8).
  *
- * 헤더 버튼과 (구)플로팅 버튼이 같은 동작을 하므로 로그인 게이트·계측·목적지를 한 곳에 둔다 —
- * 각자 들고 있으면 비로그인 처리를 한쪽에서 빠뜨리기 쉽다.
+ * 하단 플로팅 `장비 추가`(`AddButtonView`, WH-7)가 쓴다. 로그인 게이트·계측·목적지를 한 곳에 둔다.
  */
 const useGearAddAction = () => {
   const router = useRouter();

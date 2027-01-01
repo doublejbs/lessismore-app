@@ -109,10 +109,13 @@
 | `click_warehouse_filter` | 창고 카테고리 필터 (WH-2) | `category`: 필터 값 |
 | `click_warehouse_sort` | 창고 정렬 변경 (WH-3) | `order`: 정렬 값 |
 | `click_warehouse_reorder` | 창고 장비를 길게 눌러 옮김 — 순서가 실제로 바뀐 경우만 (WH-9) | `switched`: 다른 정렬에서 `직접 정렬`로 바뀌었는지 |
-| `click_warehouse_unused` | 창고 하단 `안 쓴 장비` 플로팅 버튼 → 전용 화면 (WH-2-1, 2026-08-13) | `from`: `warehouse` |
+| `click_warehouse_unused` | 창고 상단 바의 `안 쓴 장비` 버튼 → 전용 화면 (WH-2-1, 2027-01-01 하단 플로팅에서 이동) | `from`: `warehouse`, `category`: 창고에서 고른 1차 카테고리 |
 | `click_gear_delete` | 장비 삭제 확정 (WH-5 / GE-5) | `from`: `warehouse` \| `edit` |
 | `click_gear_edit` | 장비 상세 `수정하기` (WH-4) · 메모 섹션 `메모 추가` (GD-14) | `from`: `memo` (메모 섹션에서만) |
-| `click_gear_save` | 장비 등록/편집 저장 (GE-3/GE-4) | `mode`: `create` \| `edit` |
+| `click_gear_save` | 장비 등록/편집 저장 (GE-3/GE-4) | `mode`: `create` \| `edit`, `again`(직접 입력의 `저장하고 하나 더`, GE-11 `[제안]`) |
+| `click_gear_paste_open` | `[제안]` 장비 추가 시트의 `목록 붙여넣기` (GE-12). 비로그인으로 로그인 모달이 뜬 탭도 포함 | — |
+| `click_gear_paste_read` | `[제안]` 붙여 넣은 목록 읽기를 마침 (GE-12). 글이 그대로라 다시 읽지 않았거나 창고를 읽지 못했으면 보내지 않는다 | `count`: 읽은 장비 수, `result`: `ok` \| `empty` \| `too_long`(앞부분만 읽음) |
+| `click_gear_paste_save` | `[제안]` 붙여 넣은 목록 저장 — 끝까지 성공했을 때만 (GE-12) | `count`: 고른 항목 수, `linked_count`: 카탈로그에 연결한 수, `picked_count`: 그중 직접 고른 수, `with_trip`: boolean |
 | `click_gear_photo_change` | [폐기] 공유 이미지 갤러리(GD-4)가 제거되어 더 이상 발생하지 않음 (장비 이미지 미제공, 2026-07-28) | — |
 | `click_gear_photo_upload` | 내 장비 사진 업로드 시도 — 앨범·카메라에서 사진을 고른 직후 (GD-13) | `source`: `library` \| `camera`, `mode`: `create` \| `replace` |
 | `click_gear_photo_delete` | 내 장비 사진 삭제 확정 (GD-13) | — |
@@ -128,6 +131,7 @@
 | `click_reply_submit` | 댓글/답글 등록 (RP-1/RP-2) | `depth`: `comment` \| `reply` |
 | `click_reply_like` | 댓글 좋아요 토글 (RP-5) | `liked`: boolean |
 | `search` (GA4 표준) | 검색 실행 (SR-1) | `search_term`: 검색어 |
+| `search_no_result` | 검색이 0건으로 끝남 (SR-16·SR-17 `[제안]`) | `search_term`: 검색어, `shown`: `corrected` \| `similar` \| `none` |
 | `click_search_add` | 검색 결과에서 창고/배낭에 장비 추가 (SR-3) | `target`: `warehouse` \| `bag` |
 | `click_search_rank_item` | 인기 장비 순위 행 클릭 (SR-4) | — |
 | `click_search_empty_custom_add` | `[제안]` 검색 결과 없음 빈 상태의 `직접 추가` 탭 (SR-11). 비로그인으로 로그인 모달이 뜬 탭도 포함 | `source`: `feed` \| `warehouse` \| `bag` |

@@ -331,6 +331,31 @@ export const buildCatalogQuery = (name: string): CatalogQuery | null => {
   };
 };
 
+/**
+ * 브랜드를 뺀 이름을 적은 그대로 찾는 검색어(GE-12). `체어원`은 종류(`체어`)를 떼면 `원`만 남아
+ * `buildCatalogQuery`로는 흔한 말에 묻히거나 찾을 말이 없다. 종류만 적은 이름(`젓가락`·`텐트`)과, 떼는 말이 없어
+ * 같은 검색을 두 번 하게 되는 이름이면 null이다.
+ */
+export const buildNameQuery = (name: string): CatalogQuery | null => {
+  const query = buildCatalogQuery(name);
+  const [main] = name.split(EXTRAS_PATTERN);
+  const { brand, rest } = extractBrand(normalizeCatalogText(main));
+  const tokens = tokenizeCatalogText(rest);
+  // 브랜드가 없으면 종류와 이름이 붙은 말(`체어원`)만 찾는다. 후보도 말이 둘 이상 맞아야 보인다.
+  const isSearchable = brand
+    ? query !== null
+    : tokens.some(isNoun) && tokens.some(isDistinctive);
+  const text = toWords(rest)
+    .map(word => word.text)
+    .join(' ');
+
+  return isSearchable &&
+    !hasKana(text) &&
+    !toCompactText(query?.text).endsWith(toCompactText(text))
+    ? { text, optionalWords: [], companies: query?.companies ?? [] }
+    : null;
+};
+
 // ── 견주기 ──────────────────────────────────────────
 
 const isSameToken = (item: CatalogToken, product: CatalogToken): boolean => {
@@ -791,12 +816,14 @@ const isExactWeight = <T extends CatalogProduct>(
   );
 };
 
-const findLinked = <T extends CatalogProduct>(
+type FindLinked = <T extends CatalogProduct>(
   item: ParsedItem,
   related: readonly Evaluation<T>[],
   // 무게가 달라 후보에서 빠진 제품까지.
   evaluations: readonly Evaluation<T>[]
-): Evaluation<T> | null => {
+) => Evaluation<T> | null;
+
+const findLinked: FindLinked = (item, related, evaluations) => {
   if (item.hasExtras || item.weight <= 0) {
     return null;
   }
@@ -881,6 +908,45 @@ const findLinked = <T extends CatalogProduct>(
   return picked && isExactWeight(item, picked) ? picked : null;
 };
 
+/**
+ * 무게를 모르는 항목(GE-12)에 연결할 제품. 이름에 적힌 말이 모두 맞는 제품이 하나뿐일 때만 고른다.
+ * 색·크기·모델만 다른 제품이 더 있거나, 카탈로그 쪽에 모델을 가르는 말이 더 있으면 고르지 않는다.
+ */
+const findOnlyNamed: FindLinked = (item, related, evaluations) => {
+  if (item.hasExtras) {
+    return null;
+  }
+
+  // 이름에 덧붙은 말이 많아 후보에서 빠진 제품까지 센다.
+  const sameName = evaluations.filter(evaluation => {
+    return evaluation.itemLeft.every(isNoun) && !hasConflict(evaluation);
+  });
+  const [first] = sameName;
+
+  if (
+    !first ||
+    sameName.some(({ color, productLeft }) => {
+      return color !== first.color || !productLeft.every(isNoun);
+    })
+  ) {
+    return null;
+  }
+
+  const only = pickOnly(sameName);
+
+  if (!only || !only.brandMatched || !related.includes(only)) {
+    return null;
+  }
+
+  const { product, itemLeft, productLeft } = only;
+  const hasUnknownNoun =
+    itemLeft.length > 0 &&
+    (productLeft.length > 0 ||
+      getCategoryNounGroups(product.category ?? '') === null);
+
+  return hasUnknownNoun || productLeft.some(isGarment) ? null : only;
+};
+
 const countSpecific = (tokens: readonly CatalogToken[]): number => {
   return tokens.filter(token => !isNoun(token)).length;
 };
@@ -902,17 +968,39 @@ const hasModelConflict = <T extends CatalogProduct>(
   return itemLeft.some(isModel) && (hasLinked || productLeft.some(isModel));
 };
 
-/**
- * 항목 이름·무게에 맞는 카탈로그 장비를 고른다(GE-10).
- *
- * `linked`는 `products`만 보고 정한다 — 검색에 걸린 제품을 모두 받지 못했으면 하나뿐이라고 믿을 수 없다.
- */
-export const matchCatalogGear = <T extends CatalogProduct>(
+// 화면에서 같아 보이는 제품은 하나만 남긴다. 창고에 있는 것이 앞서고, 연결한 제품은 늘 남긴다.
+const collapseSame = <T extends CatalogProduct>(
+  evaluations: readonly Evaluation<T>[],
+  toGroupKey: (product: T) => string,
+  linked: Evaluation<T> | null,
+  owned: Evaluation<T> | undefined
+): Evaluation<T>[] => {
+  const kept = new Map<string, Evaluation<T>>();
+
+  [...(owned ? [owned] : []), ...evaluations].forEach(evaluation => {
+    const key = toGroupKey(evaluation.product);
+
+    if (!kept.has(key)) {
+      kept.set(key, evaluation);
+    }
+  });
+
+  return evaluations.filter(evaluation => {
+    return (
+      evaluation === linked ||
+      kept.get(toGroupKey(evaluation.product)) === evaluation
+    );
+  });
+};
+
+const matchGear = <T extends CatalogProduct>(
   name: string,
   weight: number,
   products: readonly T[],
-  // 창고 장비 id → 무게(g).
-  ownedWeights: ReadonlyMap<string, number>
+  ownedWeights: ReadonlyMap<string, number>,
+  find: FindLinked,
+  // 값이 같은 후보를 하나로 접는다. 생략하면 접지 않는다(GE-10).
+  toGroupKey?: (product: T) => string
 ): CatalogMatch<T> => {
   const item = parseItem(name, weight);
   const evaluations = products.flatMap(
@@ -924,13 +1012,13 @@ export const matchCatalogGear = <T extends CatalogProduct>(
     return { linked: null, owned: null, candidates: [] };
   }
 
-  const linked = findLinked(item, related, evaluations);
+  const linked = find(item, related, evaluations);
   const isOwned = ({ product }: Evaluation<T>) => ownedWeights.has(product.id);
   const fewestLeft = Math.min(
     ...related.map(({ itemLeft }) => countSpecific(itemLeft))
   );
   const seen = new Set<string>();
-  const candidates = related
+  const sorted = related
     .filter(({ itemLeft }) => countSpecific(itemLeft) === fewestLeft)
     .sort((a, b) => {
       return (
@@ -951,9 +1039,8 @@ export const matchCatalogGear = <T extends CatalogProduct>(
       seen.add(key);
 
       return true;
-    })
-    .slice(0, MAX_CATALOG_CANDIDATES);
-  const owned = candidates.find(evaluation => {
+    });
+  const owned = sorted.slice(0, MAX_CATALOG_CANDIDATES).find(evaluation => {
     return (
       weight > 0 &&
       toComparableWeight(ownedWeights.get(evaluation.product.id) ?? 0) ===
@@ -962,11 +1049,64 @@ export const matchCatalogGear = <T extends CatalogProduct>(
     );
   });
 
+  const candidates = toGroupKey
+    ? collapseSame(sorted, toGroupKey, linked, owned)
+    : sorted;
+
   return {
     linked: linked?.product ?? null,
     owned: owned?.product ?? null,
-    candidates: candidates.map(({ product }) => product),
+    candidates: candidates
+      .slice(0, MAX_CATALOG_CANDIDATES)
+      .map(({ product }) => product),
   };
+};
+
+/**
+ * 항목 이름·무게에 맞는 카탈로그 장비를 고른다(GE-10).
+ *
+ * `linked`는 `products`만 보고 정한다 — 검색에 걸린 제품을 모두 받지 못했으면 하나뿐이라고 믿을 수 없다.
+ */
+export const matchCatalogGear = <T extends CatalogProduct>(
+  name: string,
+  weight: number,
+  products: readonly T[],
+  // 창고 장비 id → 무게(g).
+  ownedWeights: ReadonlyMap<string, number>,
+  toGroupKey?: (product: T) => string
+): CatalogMatch<T> => {
+  return matchGear(
+    name,
+    weight,
+    products,
+    ownedWeights,
+    findLinked,
+    toGroupKey
+  );
+};
+
+/** 무게를 모르는 항목에 맞는 카탈로그 장비를 이름만으로 고른다(GE-12). */
+export const matchCatalogGearByName = <T extends CatalogProduct>(
+  name: string,
+  products: readonly T[],
+  ownedWeights: ReadonlyMap<string, number>,
+  toGroupKey?: (product: T) => string
+): CatalogMatch<T> => {
+  return matchGear(
+    name,
+    0,
+    products,
+    ownedWeights,
+    findOnlyNamed,
+    toGroupKey
+  );
+};
+
+const isSameEvaluation = <T extends CatalogProduct>(
+  item: ParsedItem,
+  evaluation: Evaluation<T>
+): boolean => {
+  return isRelated(item, evaluation) && evaluation.itemLeft.every(isNoun);
 };
 
 /**
@@ -981,9 +1121,199 @@ export const isSameCatalogGear = (
   const item = parseItem(name, weight);
   const evaluation = evaluate(item, product);
 
-  return (
-    evaluation !== null &&
-    isRelated(item, evaluation) &&
-    evaluation.itemLeft.every(isNoun)
+  return evaluation !== null && isSameEvaluation(item, evaluation);
+};
+
+// ── 여러 제품에서 한꺼번에 찾기 ─────────────────────
+
+type ProductIndex = ReadonlyMap<string, ReadonlySet<number>>;
+
+const addTo = <K>(index: Map<K, Set<number>>, key: K, position: number) => {
+  const positions = index.get(key);
+
+  if (positions) {
+    positions.add(position);
+  } else {
+    index.set(key, new Set([position]));
+  }
+};
+
+// 이어진 조각을 붙인 말. `compareTokens`가 붙여 견주는 길이까지만 만든다.
+const getJoinedRuns = (
+  tokens: readonly CatalogToken[]
+): { start: number; length: number; joined: string }[] => {
+  return tokens.flatMap((_, start) =>
+    Array.from(
+      { length: Math.min(MAX_JOINED_TOKENS, tokens.length - start) },
+      (__, offset) => ({
+        start,
+        length: offset + 1,
+        joined: joinRaw(tokens.slice(start, start + offset + 1)),
+      })
+    )
   );
+};
+
+const toJoinedKey = (joined: string, length: number) => `j${length}:${joined}`;
+
+// `isSameToken`이 같다고 볼 수 있는 값. 종류(`Tent`)는 맞아도 어떤 제품인지 알 수 없어 넣지 않는다.
+const getTokenKeys = (token: CatalogToken): string[] => {
+  return isModelNumber(token)
+    ? [`t:${token.text}`, `v:${token.value}`]
+    : [`t:${token.text}`];
+};
+
+const indexProducts = (
+  item: ParsedItem,
+  products: readonly CatalogProduct[]
+): ProductIndex => {
+  const index = new Map<string, Set<number>>();
+
+  products.forEach((product, position) => {
+    const { nameTokens, sizeTokens, colorTexts } = getPreparedName(
+      item,
+      product
+    );
+    const tokens = [...nameTokens, ...sizeTokens];
+
+    tokens.forEach(token => {
+      getTokenKeys(token).forEach(key => addTo(index, key, position));
+    });
+    // 항목에 적은 색은 이름이 아니라 색 칸과 맞아도 된다.
+    colorTexts.forEach(text => addTo(index, `t:${text}`, position));
+    getJoinedRuns(tokens).forEach(({ joined, length }) => {
+      addTo(index, toJoinedKey(joined, length), position);
+    });
+  });
+
+  return index;
+};
+
+/**
+ * 항목의 말이 모두 맞을 수 있는 제품의 자리. 맞는 제품을 빠뜨리지 않고 견줄 것만 줄인다 —
+ * 종류·색·군말이 아닌 조각은 하나도 남으면 안 되므로(`isSameEvaluation`) 조각마다 맞을 수 있는 제품의 교집합이다.
+ */
+const findPossible = (
+  { tokens }: ParsedItem,
+  index: ProductIndex
+): ReadonlySet<number> => {
+  const runs = getJoinedRuns(tokens).map(({ start, length, joined }) => ({
+    start,
+    end: start + length,
+    // 한 조각끼리는 붙여 견주지 않는다.
+    positions: Array.from({ length: MAX_JOINED_TOKENS }, (_, offset) =>
+      length + offset + 1 > 2
+        ? Array.from(index.get(toJoinedKey(joined, offset + 1)) ?? [])
+        : []
+    ).flat(),
+  }));
+  const required = tokens.flatMap((token, position) => {
+    return isKind(
+      token,
+      CatalogTokenKind.Noun,
+      CatalogTokenKind.Filler,
+      CatalogTokenKind.Color
+    )
+      ? []
+      : [
+          new Set([
+            ...getTokenKeys(token).flatMap(key =>
+              Array.from(index.get(key) ?? [])
+            ),
+            ...runs
+              .filter(({ start, end }) => start <= position && position < end)
+              .flatMap(({ positions }) => positions),
+          ]),
+        ];
+  });
+
+  // 종류만 적은 이름은 붙여 쓴 말로만 맞을 수 있다.
+  if (required.length === 0) {
+    return new Set(runs.flatMap(({ positions }) => positions));
+  }
+
+  const [first, ...others] = required.sort((a, b) => a.size - b.size);
+
+  return new Set(
+    Array.from(first).filter(position =>
+      others.every(positions => positions.has(position))
+    )
+  );
+};
+
+export interface SameGear<T extends CatalogProduct> {
+  readonly product: T;
+  // 브랜드·색·사이즈 칸을 빼고 이름까지 같은지. 아니면 제품 이름에 적지 않은 말(`하이백`·`커버`)이 더 있다.
+  readonly isSameName: boolean;
+}
+
+const toSameGear = <T extends CatalogProduct>(
+  item: ParsedItem,
+  product: T
+): SameGear<T> | null => {
+  const evaluation = evaluate(item, product);
+
+  if (!evaluation || !isSameEvaluation(item, evaluation)) {
+    return null;
+  }
+
+  const { sizeTokens, colorTexts } = getPreparedName(item, product);
+
+  return {
+    product,
+    isSameName:
+      evaluation.itemLeft.length === 0 &&
+      evaluation.productLeft.every(token => {
+        return sizeTokens.includes(token) || colorTexts.has(token.text);
+      }),
+  };
+};
+
+/**
+ * 무게를 모르는 이름에 적힌 말이 모두 맞는 제품들을 찾는 함수를 만든다(GE-12).
+ * 제품의 낱말 색인을 한 번만 만들어, 항목마다 모든 제품을 견주지 않는다.
+ */
+export const createSameGearFinder = <T extends CatalogProduct>(
+  products: readonly T[]
+): ((name: string) => SameGear<T>[]) => {
+  // 항목이 쓴 문자에 따라 견줄 제품 이름이 다르다(`getPreparedName`).
+  const indexes = new Map<string, ProductIndex>();
+  const byCompany = new Map<string, Set<number>>();
+
+  products.forEach(({ company, companyKorean }, position) => {
+    [company, companyKorean].map(toCompactText).forEach(name => {
+      if (name !== '') {
+        addTo(byCompany, name, position);
+      }
+    });
+  });
+
+  // 표에 없는 브랜드는 제품마다 다르게 떼므로 색인을 쓰지 않고 모두 견준다.
+  const findByCompany = ({ brand, text }: ParsedItem): number[] => {
+    const positions: number[] = [];
+
+    if (!brand) {
+      findRun(toWords(text), joined => {
+        positions.push(...(byCompany.get(joined) ?? []));
+
+        return false;
+      });
+    }
+
+    return positions;
+  };
+
+  return name => {
+    const item = parseItem(name, 0);
+    const indexKey = `${item.hasHangul}/${item.hasKana}`;
+    const index = indexes.get(indexKey) ?? indexProducts(item, products);
+
+    indexes.set(indexKey, index);
+
+    return Array.from(
+      new Set([...findPossible(item, index), ...findByCompany(item)])
+    )
+      .sort((a, b) => a - b)
+      .flatMap(position => toSameGear(item, products[position]) ?? []);
+  };
 };

@@ -212,6 +212,7 @@ const FeedView: FC<Props> = ({
       gears={ranking.gears}
       isRankingLoading={ranking.isRankingLoading}
       rankingCount={ranking.rankingCount}
+      gearAddContext={gearAddContext}
     />
   ) : null;
 

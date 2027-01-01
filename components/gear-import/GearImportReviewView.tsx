@@ -4,7 +4,7 @@ import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
-import GearImport from '@/model/gear-import/GearImport';
+import GearImportReview from '@/model/gear-import/GearImportReview';
 import { GearImportItem } from '@/model/gear-import/GearImportItem';
 import GearImportCatalogPickerView from './GearImportCatalogPickerView';
 import GearImportFooterView from './GearImportFooterView';
@@ -12,12 +12,12 @@ import GearImportReviewHeaderView from './GearImportReviewHeaderView';
 import GearImportRowView from './GearImportRowView';
 
 interface Props {
-  gearImport: GearImport;
+  review: GearImportReview;
   onSave: () => void;
 }
 
 /** 2단계 — 가져올 항목 확인(GE-10). 수백 개짜리 목록도 있어 가상화 목록으로 그린다. */
-const GearImportReviewView: FC<Props> = ({ gearImport, onSave }) => {
+const GearImportReviewView: FC<Props> = ({ review, onSave }) => {
   const l10n = app.getL10n();
   // 닫히는 동안에도 내용이 남아 있도록 항목과 열림 상태를 따로 둔다.
   const [pickerItem, setPickerItem] = useState<GearImportItem | null>(null);
@@ -32,11 +32,11 @@ const GearImportReviewView: FC<Props> = ({ gearImport, onSave }) => {
   return (
     <View style={styles.container}>
       <SectionList
-        sections={gearImport.getSections()}
+        sections={review.getSections()}
         keyExtractor={item => item.key}
         renderItem={({ item, index }) => (
           <GearImportRowView
-            gearImport={gearImport}
+            review={review}
             item={item}
             divided={index > 0}
             onPressLink={handlePressLink}
@@ -54,7 +54,7 @@ const GearImportReviewView: FC<Props> = ({ gearImport, onSave }) => {
           </View>
         )}
         ListHeaderComponent={
-          <GearImportReviewHeaderView gearImport={gearImport} />
+          <GearImportReviewHeaderView review={review} />
         }
         stickySectionHeadersEnabled
         contentContainerStyle={styles.content}
@@ -63,10 +63,10 @@ const GearImportReviewView: FC<Props> = ({ gearImport, onSave }) => {
         initialNumToRender={12}
         windowSize={11}
       />
-      <GearImportFooterView gearImport={gearImport} onSave={onSave} />
+      <GearImportFooterView review={review} onSave={onSave} />
       {pickerItem ? (
         <GearImportCatalogPickerView
-          gearImport={gearImport}
+          review={review}
           item={pickerItem}
           visible={isPickerVisible}
           onClose={() => setIsPickerVisible(false)}

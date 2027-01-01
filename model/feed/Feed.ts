@@ -1,6 +1,7 @@
 import { action, makeObservable, observable, reaction } from 'mobx';
 import { ImperativeRouter } from 'expo-router';
 import Gear from '@/model/gear/Gear';
+import { toGearInBag } from '@/model/gear/OwnedGear';
 import BrowseSort from '@/model/search/BrowseSort';
 import SearchStore from '@/model/search/SearchStore';
 import SearchWarehouse from '@/model/search/SearchWarehouse';
@@ -503,7 +504,7 @@ class Feed implements GearRowActions {
     // FD-2: 담기 후에도 items를 리셋하지 않아 스크롤 위치를 유지한다.
     // 등록 완료 후 보유 배지만 재동기화한다(전체 reload 금지).
     return this.searchWarehouse.registerSingle(gear, () =>
-      this.refreshOwnedState()
+      this.refreshOwnedState(gear, true)
     );
   }
 
@@ -512,14 +513,15 @@ class Feed implements GearRowActions {
     // Browse는 화면 복귀 시 focus reload로 배지를 맞추지만 피드는 focus reload가 없어,
     // 제거 확정 콜백에서 보유 배지만 재동기화한다(전체 reload 금지, 스크롤 유지).
     return this.searchWarehouse.removeSingle(gear, () =>
-      this.refreshOwnedState()
+      this.refreshOwnedState(gear, false)
     );
   }
 
   // 창고 추가/제거 후 현재 items의 보유(added) 배지만 동기화한다.
   // 페이지 재fetch 대신 창고 보유 id 집합을 다시 읽어, added만 갱신된 새 Gear 인스턴스로 in-place 교체한다.
   // items 배열 길이·순서를 유지하므로 스크롤 위치가 튀지 않는다(FD-2).
-  private async refreshOwnedState() {
+  // 저장은 이미 확인됐다 — 창고를 읽지 못하면 바뀐 장비의 배지만 고친다.
+  private async refreshOwnedState(changed: Gear, isAdded: boolean) {
     if (this.items.length === 0) {
       return;
     }
@@ -531,28 +533,41 @@ class Feed implements GearRowActions {
       return;
     }
 
-    const synced = this.items.map(gear =>
-      this.withOwnedState(gear, ownedIds.has(gear.getId()))
-    );
+    const synced = this.items.map(gear => {
+      if (gear.isSame(changed)) {
+        return this.withOwnedState(gear, isAdded);
+      }
+
+      return ownedIds
+        ? this.withOwnedState(gear, ownedIds.has(gear.getId()))
+        : gear;
+    });
 
     this.setItems(synced);
   }
 
-  // 창고 보유 장비 id 집합을 읽는다. 비로그인·오류 시 빈 집합.
-  private async loadOwnedIds(): Promise<Set<string>> {
+  /** 배낭에 담은 뒤 `이미 담김` 표시를 켠다(GE-8). */
+  public markAddedToBag(gear: Gear, bagId: string) {
+    this.setItems(
+      this.items.map(item => {
+        return item.isSame(gear) ? toGearInBag(item, bagId) : item;
+      })
+    );
+    this.searchWarehouse.markAddedToBag(gear, bagId);
+  }
+
+  // 창고 보유 장비 id 집합을 서버에서 읽는다. 비로그인이면 빈 집합, 읽지 못하면 null.
+  private async loadOwnedIds(): Promise<Set<string> | null> {
     if (!this.firebase.isLoggedIn()) {
       return new Set<string>();
     }
 
     try {
-      const owned = await this.gearStore.getList(
-        [GearFilter.All],
-        OrderType.CreatedDesc
-      );
+      const owned = await this.gearStore.getWarehouseGearData();
 
-      return new Set(owned.map(gear => gear.getId()));
+      return new Set(owned.map(({ id }) => id));
     } catch {
-      return new Set<string>();
+      return null;
     }
   }
 

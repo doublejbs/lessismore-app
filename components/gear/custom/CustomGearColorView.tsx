@@ -1,4 +1,4 @@
-import { FC } from 'react';
+import { forwardRef } from 'react';
 import { View, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import CustomGear from '@/model/gear/custom/CustomGear';
@@ -9,42 +9,49 @@ import app from '@/model/app/App';
 
 interface Props {
   customGear: CustomGear;
+  onFocus?: () => void;
 }
 
-const CustomGearColorView: FC<Props> = ({ customGear }) => {
-  const color = customGear.getColor();
+const CustomGearColorView = forwardRef<TextInput, Props>(
+  ({ customGear, onFocus }, ref) => {
+    const color = customGear.getColor();
 
-  const handleChangeColor = (text: string) => {
-    customGear.setColor(text);
-  };
+    const handleChangeColor = (text: string) => {
+      customGear.setColor(text);
+    };
 
-  return (
-    <View style={styles.container}>
-      <PretendardText weight='medium' style={styles.label}>
-        {app.getL10n().t('gearEdit.color')}
-      </PretendardText>
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder={app.getL10n().t('gearEdit.colorPlaceholder')}
-          onChangeText={handleChangeColor}
-          value={color}
-        />
-        {color ? (
-          <TouchableOpacity
-            onPress={() => customGear.setColor('')}
-            style={styles.clearButton}
-            accessibilityRole='button'
-            accessibilityLabel={app.getL10n().t('gearEdit.clearInput')}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name='close-circle' size={20} color={Color.iconMuted} />
-          </TouchableOpacity>
-        ) : null}
+    return (
+      <View style={styles.container}>
+        <PretendardText weight='medium' style={styles.label}>
+          {app.getL10n().t('gearEdit.color')}
+        </PretendardText>
+        <View style={styles.inputContainer}>
+          <TextInput
+            ref={ref}
+            style={styles.input}
+            placeholder={app.getL10n().t('gearEdit.colorPlaceholder')}
+            onChangeText={handleChangeColor}
+            value={color}
+            onFocus={onFocus}
+          />
+          {color ? (
+            <TouchableOpacity
+              onPress={() => customGear.setColor('')}
+              style={styles.clearButton}
+              accessibilityRole='button'
+              accessibilityLabel={app.getL10n().t('gearEdit.clearInput')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name='close-circle' size={20} color={Color.iconMuted} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
-    </View>
-  );
-};
+    );
+  }
+);
+
+CustomGearColorView.displayName = 'CustomGearColorView';
 
 const styles = StyleSheet.create({
   container: {

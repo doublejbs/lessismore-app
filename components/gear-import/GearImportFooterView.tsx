@@ -5,14 +5,21 @@ import PretendardText from '@/components/PretendardText';
 import AcgDisplayText from '@/components/acg/AcgDisplayText';
 import { Acg, AcgLayout, AcgType } from '@/constants/DesignTokens';
 import app from '@/model/app/App';
-import GearImport from '@/model/gear-import/GearImport';
+import GearImportReview from '@/model/gear-import/GearImportReview';
 import GearImportSaveError from '@/model/gear-import/GearImportSaveError';
 import GearImportPrimaryButtonView from './GearImportPrimaryButtonView';
 import { formatCompactTotalWeight } from '@/model/weight/WeightText';
 
 interface Props {
-  gearImport: GearImport;
+  review: GearImportReview;
   onSave: () => void;
+  // 주 버튼 문구. 생략하면 `{n}개 가져오기`다.
+  saveLabel?: string;
+  // 저장하는 동안의 문구와, 앞선 저장이 끝나지 않았을 때의 안내. 생략하면 GE-10 문구다.
+  savingLabel?: string;
+  pendingNotice?: string;
+  // 합계에 덧붙일 말.
+  note?: string;
 }
 
 const ERROR_MESSAGE_KEYS: Record<GearImportSaveError, string> = {
@@ -22,11 +29,18 @@ const ERROR_MESSAGE_KEYS: Record<GearImportSaveError, string> = {
 };
 
 // 하단 고정 — 선택 개수·합계 무게와 주 액션(GE-10).
-const GearImportFooterView: FC<Props> = ({ gearImport, onSave }) => {
+const GearImportFooterView: FC<Props> = ({
+  review,
+  onSave,
+  saveLabel,
+  savingLabel,
+  pendingNotice,
+  note = '',
+}) => {
   const l10n = app.getL10n();
-  const count = gearImport.getSelectedCount();
-  const isSaving = gearImport.isSaving();
-  const saveError = gearImport.getSaveError();
+  const count = review.getSelectedCount();
+  const isSaving = review.isSaving();
+  const saveError = review.getSaveError();
 
   return (
     <View style={styles.container}>
@@ -40,33 +54,38 @@ const GearImportFooterView: FC<Props> = ({ gearImport, onSave }) => {
         </PretendardText>
       ) : null}
 
-      {gearImport.hasPendingWrite() && !isSaving ? (
+      {review.hasPendingWrite() && !isSaving ? (
         <PretendardText
           style={styles.notice}
           accessibilityRole='alert'
           accessibilityLiveRegion='polite'
         >
-          {l10n.t('gearImport.pendingNotice')}
+          {pendingNotice ?? l10n.t('gearImport.pendingNotice')}
         </PretendardText>
       ) : null}
 
       <View style={styles.summary}>
-        <PretendardText style={styles.count}>
-          {l10n.t('gearImport.selectedCount', { count })}
-        </PretendardText>
+        <View style={styles.summaryText}>
+          <PretendardText style={styles.count}>
+            {l10n.t('gearImport.selectedCount', { count })}
+          </PretendardText>
+          {note ? (
+            <PretendardText style={styles.note}>{note}</PretendardText>
+          ) : null}
+        </View>
         <AcgDisplayText style={styles.weight}>
-          {formatCompactTotalWeight(gearImport.getSelectedWeight())}
+          {formatCompactTotalWeight(review.getSelectedWeight())}
         </AcgDisplayText>
       </View>
 
       <GearImportPrimaryButtonView
         label={
           isSaving
-            ? l10n.t('gearImport.saving')
-            : l10n.t('gearImport.save', { count })
+            ? (savingLabel ?? l10n.t('gearImport.saving'))
+            : (saveLabel ?? l10n.t('gearImport.save', { count }))
         }
         onPress={onSave}
-        disabled={!gearImport.canSave()}
+        disabled={!review.canSave()}
         busy={isSaving}
       />
     </View>
@@ -97,10 +116,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  summaryText: {
+    flexShrink: 1,
+    gap: 2,
+  },
   count: {
     ...AcgType.control,
-    flexShrink: 1,
     color: Acg.ink,
+  },
+  note: {
+    ...AcgType.meta,
+    color: Acg.textMuted,
   },
   weight: {
     ...AcgType.displaySmall,

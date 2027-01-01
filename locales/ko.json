@@ -581,7 +581,53 @@
     "weight": "무게({{unit}})",
     "memo": "메모",
     "memoPlaceholder": "상태, 구매일, 가격 등 자유롭게 적어 주세요",
-    "memoSaveFailed": "메모를 저장하지 못했어요"
+    "memoSaveFailed": "메모를 저장하지 못했어요",
+    "saveAndAddAnother": "저장하고 하나 더",
+    "saved": "저장했어요",
+    "bagAddFailed": "창고에는 저장했어요. 배낭에 담지 못했어요. 다시 시도해주세요."
+  },
+  "gearPaste": {
+    "title": "목록 붙여넣기",
+    "reviewTitle": "목록 확인",
+    "editText": "글 고치기",
+    "defaultTripName": "새 여행",
+    "text": {
+      "guide": "메모장이나 메신저, 엑셀에 적어 둔 장비 목록을 붙여 넣어 주세요. 한 줄에 장비 하나씩 읽어요.",
+      "label": "장비 목록",
+      "placeholder": "헬리녹스 체어원 890g\n니모 텐서 올시즌\n젓가락",
+      "paste": "붙여넣기",
+      "read": "목록 읽기",
+      "reading": "읽는 중…",
+      "empty": "읽을 수 있는 장비가 없어요. 한 줄에 장비 하나씩 적어 주세요.",
+      "network": "목록을 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+      "clipboardEmpty": "복사해 둔 글이 없어요",
+      "clipboardFailed": "복사한 글을 가져오지 못했어요. 입력칸을 길게 눌러 붙여 넣어 주세요",
+      "lighterPackAppOnly": "LighterPack 목록은 앱에서만 가져올 수 있어요"
+    },
+    "readCount_other": "장비 {{count}}개를 읽었어요",
+    "tooLong": "글이 길어 앞의 {{limit}}자까지만 읽었어요.",
+    "skipped_other": "한 번에 {{limit}}개까지 읽어요. 뒤의 {{count}}개는 빠졌어요.",
+    "pickTitle_other": "{{count}}개만 골라 주세요",
+    "pickHint": "고르지 않으면 입력한 이름 그대로 저장돼요",
+    "pickDone": "모두 골랐어요",
+    "nextPick": "다음, {{name}}. 제품을 골라 주세요",
+    "expandHint": "제품을 고르는 목록을 열거나 닫아요",
+    "ungrouped": "장비",
+    "noWeight": "무게 없음",
+    "unknownWeightCount_other": "무게 없는 장비 {{count}}개",
+    "state": {
+      "needsPick": "골라 주세요",
+      "keptAsEntered": "입력한 이름 그대로 저장",
+      "new": "새로 만들기"
+    },
+    "save_other": "{{count}}개 담기",
+    "saving": "담는 중…",
+    "pendingNotice": "앞서 담던 장비가 아직 저장되지 않아 목록을 바꿀 수 없어요. 연결을 확인하고 다시 눌러 주세요.",
+    "discard": {
+      "message": "읽은 목록을 저장하지 않고 닫을까요?",
+      "confirm": "닫기",
+      "cancel": "계속하기"
+    }
   },
   "gearImport": {
     "title": "LighterPack에서 가져오기",
@@ -797,6 +843,10 @@
       "button": "직접 추가",
       "subtitleNoAdd": "다른 검색어로 찾아보세요"
     },
+    "fallbackNotice": {
+      "corrected": "'{{query}}'으로(로) 찾은 결과예요",
+      "similar": "똑같은 장비는 없어요. '{{query}}'으로(로) 찾은 장비예요"
+    },
     "listCustomAdd": {
       "button": "없는 장비 추가"
     },
@@ -807,7 +857,9 @@
       "addAccessibility": "{{name}} 창고에 추가"
     },
     "removeConfirm": "모든 배낭에서 장비가 제거됩니다.\n정말 제거하시겠습니까?",
-    "removed": "장비가 제거되었습니다."
+    "removed": "장비가 제거되었습니다.",
+    "addFailed": "장비를 저장하지 못했어요. 연결을 확인하고 다시 시도해주세요.",
+    "removeFailed": "장비를 빼지 못했어요. 연결을 확인하고 다시 시도해주세요."
   },
   "feed": {
     "empty": "장비가 없어요",
@@ -837,7 +889,7 @@
     "rankingTitle": "인기 순위",
     "rankingSeeAll": "전체 순위 보기",
     "addedToBag": "배낭에 담았어요.",
-    "addedToWarehouse": "창고에 담았어요.",
+    "addedToWarehouse": "창고에 추가했어요.",
     "removeFromWarehouseAccessibility": "{{name}} 창고에서 빼기",
     "addToBagAccessibility": "{{name}} 배낭에 담기",
     "addToWarehouseAccessibility": "{{name}} 창고에 담기",
@@ -1132,6 +1184,8 @@
       "searchSubtitle": "카탈로그에서 찾아 담아요",
       "custom": "직접 입력",
       "customSubtitle": "제품 정보를 직접 입력해요",
+      "paste": "목록 붙여넣기",
+      "pasteSubtitle": "적어 둔 목록을 한 번에 담기",
       "import": "LighterPack에서 가져오기",
       "importSubtitle": "공유 링크로 한 번에 담기"
     },

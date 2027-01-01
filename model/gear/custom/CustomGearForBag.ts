@@ -1,6 +1,5 @@
 import { ImperativeRouter } from 'expo-router';
 import CustomGear from './CustomGear';
-import CustomGearCategory from './CustomGearCategory';
 import app from '@/model/app/App';
 import Gear from '@/model/gear/Gear';
 import Order from '@/model/order/Order';
@@ -13,6 +12,9 @@ class CustomGearForBag extends CustomGear {
     return new CustomGearForBag(navigate, bagId, name);
   }
 
+  // 창고에는 저장됐지만 배낭에 담지 못한 장비. 그대로 다시 저장하면 새로 만들지 않고 담기만 한다.
+  private unpackedGear: Gear | null = null;
+
   private constructor(
     navigate: ImperativeRouter,
     private readonly bagId: string,
@@ -23,22 +25,41 @@ class CustomGearForBag extends CustomGear {
       app.getGearStore()!,
       app.getFirebase(),
       app.getLogInAlertManager()!,
+      app.getToastManager()!,
       Order.new(Warehouse.ORDER_KEY),
       Order.new(BagDetail.ORDER_KEY),
-      CustomGearCategory.new().selectFirst(),
-      name.trim(),
-      '',
-      '',
-      ''
+      CustomGear.createDraft(name)
     );
   }
 
   public override async _register(): Promise<Gear> {
-    const gear = await super._register();
+    const gear =
+      this.unpackedGear && this.isSameInput(this.unpackedGear)
+        ? this.unpackedGear
+        : await super._register();
 
-    await app.getBagStore()!.addGear(this.bagId, gear);
+    this.unpackedGear = gear;
+
+    try {
+      await app.getBagStore()!.addGear(this.bagId, gear);
+    } catch (e) {
+      this.showSaveFailed('gearEdit.bagAddFailed');
+      throw e;
+    }
+
+    this.unpackedGear = null;
 
     return gear;
+  }
+
+  private isSameInput(gear: Gear) {
+    return (
+      gear.getName() === this.getName() &&
+      gear.getCompany() === this.getCompany() &&
+      gear.getWeight() === this.getWeight() &&
+      gear.getColor() === this.getColor() &&
+      gear.getCategory() === this.getSelectedFilter()
+    );
   }
 }
 

@@ -67,8 +67,8 @@ const WarehouseFiltersView: FC<Props> = ({ warehouse }) => {
         </ScrollView>
       )}
       {/* WH-2-1 `안 쓴 장비`는 이 행에 없다 — 카테고리와 별개 축이라 같은 칩 문법으로 두면
-          카테고리를 하나 더 고르는 것처럼 읽혔다. 하단 우측 플로팅 버튼
-          (`WarehouseUnusedButtonView`)으로 나가 전용 화면을 연다(2026-08-13). */}
+          카테고리를 하나 더 고르는 것처럼 읽혔다. 상단 바 오른쪽 아이콘
+          (`WarehouseUnusedHeaderButtonView`)로 나가 전용 화면을 연다. */}
       <View style={styles.orderContainer}>
         <PretendardText weight='semibold' style={styles.titleText}>
           {app.getL10n().t('warehouse.totalCount', { count: totalCount })}

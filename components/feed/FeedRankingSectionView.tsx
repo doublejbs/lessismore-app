@@ -8,6 +8,7 @@ import { Acg, AcgType } from '@/constants/DesignTokens';
 import Feed from '@/model/feed/Feed';
 import Bag from '@/model/bag/Bag';
 import Gear from '@/model/gear/Gear';
+import { GearAddContext } from '@/model/gear/GearAddContext';
 import GearFilter from '@/model/gear/GearFilter';
 import SearchRank from '@/model/search/SearchRank';
 import { getGearFilterName } from '@/model/gear/GearFilterName';
@@ -16,6 +17,7 @@ import SearchRankSkeletonView from '../search/SearchRankSkeletonView';
 import SearchGearAddToBagModalView from '../search/SearchGearAddToBagModalView';
 import useSearchRankRowState from '../search/useSearchRankRowState';
 import app from '@/model/app/App';
+import SearchTabEntry from '@/model/search/SearchTabEntry';
 
 interface Props {
   feed: Feed;
@@ -27,6 +29,8 @@ interface Props {
   isRankingLoading: boolean;
   // 로딩 스켈레톤 행 수 = 섹션이 그리는 행 수.
   rankingCount: number;
+  // 창고 담기로 연 탐색 화면이면 `+`가 창고에만 담는다(SR-3).
+  gearAddContext?: GearAddContext | undefined;
 }
 
 // 섹션 머리와 첫 행 사이. 행이 위아래 패딩(AcgRow)을 갖고 있어 머리 쪽 여백은 작게 둔다.
@@ -54,6 +58,7 @@ const FeedRankingSectionView: FC<Props> = ({
   gears,
   isRankingLoading,
   rankingCount,
+  gearAddContext,
 }) => {
   const router = useRouter();
   const l10n = app.getL10n();
@@ -65,7 +70,7 @@ const FeedRankingSectionView: FC<Props> = ({
     handleAddPress,
     handleRemovePress,
     handleCloseModal,
-  } = useSearchRankRowState(searchRank);
+  } = useSearchRankRowState(searchRank, gearAddContext);
 
   // SR-4: 현재 선택된 카테고리를 순위 화면으로 승계한다(그룹 카테고리 기준).
   // 분석 이벤트는 플로팅 버튼 시절의 `click_feed_ranking`을 그대로 쓴다(추세 연속).
@@ -74,11 +79,14 @@ const FeedRankingSectionView: FC<Props> = ({
 
     const filterCategory = feed.getFilterCategory();
 
-    if (filterCategory) {
-      router.push(`/popular-ranking?category=${filterCategory}`);
-    } else {
-      router.push('/popular-ranking');
-    }
+    router.push({
+      pathname: '/popular-ranking',
+      params: {
+        ...(filterCategory ? { category: filterCategory } : {}),
+        // SR-3: 창고 담기로 연 탐색 화면이면 순위 화면의 `+`도 창고에만 담는다.
+        ...(gearAddContext ? { from: SearchTabEntry.GearAdd } : {}),
+      },
+    });
   };
 
   return (

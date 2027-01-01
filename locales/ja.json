@@ -581,7 +581,53 @@
     "weight": "重量({{unit}})",
     "memo": "メモ",
     "memoPlaceholder": "状態・購入日・価格など自由に",
-    "memoSaveFailed": "メモを保存できませんでした"
+    "memoSaveFailed": "メモを保存できませんでした",
+    "saveAndAddAnother": "保存してもう1つ追加",
+    "saved": "保存しました",
+    "bagAddFailed": "ギアには保存しましたが、バックパックに追加できませんでした。もう一度お試しください。"
+  },
+  "gearPaste": {
+    "title": "リストを貼り付け",
+    "reviewTitle": "リストの確認",
+    "editText": "テキストを編集",
+    "defaultTripName": "新しい旅行",
+    "text": {
+      "guide": "メモやメッセージ、表計算ソフトに書いたギアのリストを貼り付けてください。1行を1点として読み取ります。",
+      "label": "ギアリスト",
+      "placeholder": "ヘリノックス チェアワン 890g\nニーモ テンサー オールシーズン\n箸",
+      "paste": "貼り付け",
+      "read": "リストを読み取る",
+      "reading": "読み取り中…",
+      "empty": "読み取れるギアがありませんでした。1行に1点ずつ書いてください。",
+      "network": "リストを確認できませんでした。接続を確認して、もう一度お試しください。",
+      "clipboardEmpty": "コピーしたテキストがありません",
+      "clipboardFailed": "コピーしたテキストを取得できませんでした。入力欄を長押しして貼り付けてください",
+      "lighterPackAppOnly": "LighterPackのリストはアプリでのみ取り込めます"
+    },
+    "readCount_other": "ギア{{count}}点を読み取りました",
+    "tooLong": "テキストが長いため、先頭の{{limit}}文字までを読み取りました。",
+    "skipped_other": "一度に読み取れるのは{{limit}}点までです。残りの{{count}}点は含まれていません。",
+    "pickTitle_other": "あと{{count}}点だけ選んでください",
+    "pickHint": "選ばないものは、入力した名前のまま保存されます",
+    "pickDone": "すべて選びました",
+    "nextPick": "次は{{name}}です。製品を選んでください",
+    "expandHint": "製品の候補を開閉します",
+    "ungrouped": "ギア",
+    "noWeight": "重さなし",
+    "unknownWeightCount_other": "重さのないギア {{count}}点",
+    "state": {
+      "needsPick": "製品を選んでください",
+      "keptAsEntered": "入力した名前のまま保存",
+      "new": "新規作成"
+    },
+    "save_other": "{{count}}点を追加",
+    "saving": "追加中…",
+    "pendingNotice": "先ほど追加したギアの保存がまだ終わっていないため、リストを変更できません。接続を確認して、もう一度押してください。",
+    "discard": {
+      "message": "読み取ったリストを保存せずに閉じますか？",
+      "confirm": "閉じる",
+      "cancel": "続ける"
+    }
   },
   "gearImport": {
     "title": "LighterPackから取り込む",
@@ -797,6 +843,10 @@
       "button": "直接追加",
       "subtitleNoAdd": "別のキーワードで探してみてください"
     },
+    "fallbackNotice": {
+      "corrected": "「{{query}}」で検索した結果です",
+      "similar": "完全に一致する装備はありません。「{{query}}」で見つかった装備です"
+    },
     "listCustomAdd": {
       "button": "ない装備を追加"
     },
@@ -807,7 +857,9 @@
       "addAccessibility": "{{name}}を倉庫に追加"
     },
     "removeConfirm": "このギアはすべてのバックパックから外れます。\n外しますか？",
-    "removed": "ギアを外しました。"
+    "removed": "ギアを外しました。",
+    "addFailed": "ギアを保存できませんでした。接続を確認して、もう一度お試しください。",
+    "removeFailed": "ギアを外せませんでした。接続を確認して、もう一度お試しください。"
   },
   "feed": {
     "empty": "ギアがありません",
@@ -1132,6 +1184,8 @@
       "searchSubtitle": "カタログから探して追加",
       "custom": "手動で入力",
       "customSubtitle": "製品情報を入力",
+      "paste": "リストを貼り付け",
+      "pasteSubtitle": "メモしたリストをまとめて追加",
       "import": "LighterPackから取り込む",
       "importSubtitle": "共有リンクでまとめて追加"
     },

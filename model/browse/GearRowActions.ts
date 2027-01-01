@@ -5,6 +5,8 @@ import Gear from '@/model/gear/Gear';
 interface GearRowActions {
   registerSingle(gear: Gear): Promise<boolean>;
   removeSingle(gear: Gear): Promise<boolean>;
+  // 배낭 담기 검색(GE-8)에서 배낭에 담은 뒤 `이미 담김` 표시를 켠다.
+  markAddedToBag?(gear: Gear, bagId: string): void;
   goToGearDetail(gear: Gear): void;
 }
 
