@@ -837,6 +837,7 @@
       "close": "닫기"
     },
     "resultEmpty": "검색 결과가 없어요",
+    "loadFailed": "검색을 불러오지 못했어요",
     "emptyCustomAdd": {
       "title": "'{{query}}' 검색 결과가 없어요",
       "subtitle": "찾는 장비가 없으면 직접 추가해 보세요",
@@ -863,6 +864,7 @@
   },
   "feed": {
     "empty": "장비가 없어요",
+    "loadFailed": "장비를 불러오지 못했어요",
     "all": "전체",
     "brand": "브랜드",
     "brandFilter": {

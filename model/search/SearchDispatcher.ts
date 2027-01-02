@@ -47,10 +47,6 @@ class SearchDispatcher implements SearchDispatcherType {
   public async getMyGears(): Promise<Gear[]> {
     return await this.searchStore.getMyGears();
   }
-
-  public async getTopSearches(): Promise<string[]> {
-    return await this.searchStore.getTopSearches();
-  }
 }
 
 export default SearchDispatcher;

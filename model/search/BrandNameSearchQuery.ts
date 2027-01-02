@@ -26,7 +26,7 @@ const LEADING_MARKS_PATTERN = /^[^\p{L}\p{N}]+/u;
 // 띄어 쓴 이름(`Hyper Lite Mountain Gear`)을 이어 볼 낱말 수.
 const MAX_JOINED_WORDS = 5;
 const SHORT_ALIAS_LENGTH = 2;
-// Algolia는 붙여 쓴 말을 두 낱말까지만 나눠 찾는다.
+// 붙여 쓴 말을 두 낱말까지만 나눠 찾던 Algolia에 맞춘 값이다. 서버가 바뀐 뒤에도 보정 규칙은 그대로 둔다(SQ-7).
 const MIN_UNSPLIT_WORDS = 3;
 
 const BRANDS_BY_NAME = new Map(

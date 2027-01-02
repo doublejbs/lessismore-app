@@ -6,7 +6,7 @@ interface CompanyNames {
   readonly companyKorean?: string;
 }
 
-// Algolia는 뺀 말을 태그로 감싸 돌려준다(`니모 텐서 <em>알파 인</em>`).
+// 뺀 말이 태그로 감싸여 올 수 있다(`니모 텐서 <em>알파 인</em>`).
 const REMOVED_WORDS_PATTERN = /<em>.*?<\/em>/gs;
 const HANGUL_PATTERN = /[가-힣]/;
 const LATIN_PATTERN = /[a-z0-9]/i;
@@ -38,7 +38,7 @@ const isWordEnd = (text: string, end: number): boolean => {
   );
 };
 
-// Algolia는 붙여 쓴 한글도 나눠 돌려준다(`체어원` → `체 어원`). 사용자가 쓴 글자에서 같은 데까지 자르고,
+// 검색 서버가 돌려준 말은 띄어쓰기가 다를 수 있다(`체어원` → `체 어원`). 사용자가 쓴 글자에서 같은 데까지 자르고,
 // 낱말이 가운데서 끊기면(`써모레스트` → `써`) 버린다.
 const getRemainingText = (query: string, queryAfterRemoval: string) => {
   const remaining = toCompactText(

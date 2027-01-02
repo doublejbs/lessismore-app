@@ -20,7 +20,6 @@ interface SearchDispatcherType {
   getMyGear(id: string): Promise<Gear | null>;
   // 서버에서 읽은 창고 전체. 연결이 없으면 던진다.
   getMyGears(): Promise<Gear[]>;
-  getTopSearches(): Promise<string[]>;
 }
 
 export default SearchDispatcherType;

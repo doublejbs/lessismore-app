@@ -16,6 +16,7 @@ import Gear from '@/model/gear/Gear';
 import PretendardText from '../PretendardText';
 import { Acg, AcgLayout, AcgType, Color } from '@/constants/DesignTokens';
 import SearchGearView from '../search/SearchGearView';
+import SearchLoadFailedView from '../search/SearchLoadFailedView';
 import SearchSkeletonView from '../search/SearchSkeletonView';
 import BrowseSortButtonView from './BrowseSortButtonView';
 import app from '@/model/app/App';
@@ -72,7 +73,22 @@ const BrowseListView: FC<Props> = ({ browse, bag, title }) => {
     </View>
   );
 
+  const handleRetry = () => {
+    void browse.reload();
+  };
+
   const renderContent = () => {
+    if (browse.isFailed()) {
+      return (
+        <View style={styles.emptyContainer}>
+          <SearchLoadFailedView
+            message={app.getL10n().t('feed.loadFailed')}
+            onRetry={handleRetry}
+          />
+        </View>
+      );
+    }
+
     if (isEmpty && !isLoading) {
       return (
         <View style={styles.emptyContainer}>

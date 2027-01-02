@@ -48,7 +48,7 @@ app/community/mine.tsx → CommunityMyPostsWrapper → CommunityMyPostsView   (�
 
 app/community/search.tsx → CommunitySearchWrapper → CommunitySearchView   (커뮤니티 제목 우측 검색 아이콘에서 진입, CM-14)
                                                        ├─ 검색 입력(자동 포커스) · 지우기
-                                                       ├─ Algolia 결과 목록(CommunityFeedCardView 재사용) · 더 보기
+                                                       ├─ 검색 결과 목록(CommunityFeedCardView 재사용) · 더 보기
                                                        └─ 시작 안내 · 결과 없음 · 로딩 · 에러
 ```
 
@@ -284,10 +284,10 @@ Apple 심사(2.0.2, Guideline 1.2)가 UGC 앱에 요구하는 **악성 사용자
 **수용 기준**
 
 - 진입점은 커뮤니티 제목 행 우측 검색 아이콘 하나다(CM-1). 탭하면 `/community/search`로 푸시하고 입력창에 자동 포커스한다.
-- 검색은 **Algolia 인덱스 `useless-community-posts`**([DataModel.md](DataModel.md) DM-10)를 쓴다. Firestore `community-posts`는 기존 장비 검색과 같은 `firestore-algolia-search` 익스텐션(별도 인스턴스)으로 동기화되며, 클라이언트는 장비 검색과 같은 검색 전용 키의 `liteClient`로 조회한다.
-- 질의는 입력 후 300ms 디바운스, 앞뒤 공백 제거 후 1자 이상일 때만 보낸다. `filters: status:published`를 항상 붙여 삭제·숨김 글은 결과에 나오지 않는다. 20개 단위 페이지(Algolia `page`)로 더 보기.
-- 결과 카드는 피드와 같은 `CommunityFeedCardView`를 재사용한다. Algolia 히트에서는 `objectID`만 쓰고, 그 ID들을 Firestore에서 다시 읽어(`documentId() in`, 10개 단위) 완전한 `CommunityPost`로 그린다 — 인덱스에는 검색·필터 필드만 두어 레코드를 가볍게 유지한다([DataModel.md](DataModel.md) DM-10). 히트 순서를 유지하고 읽지 못한 ID는 건너뛴다. 탭하면 상세로 이동한다.
-- 상태: 입력 전 `제목, 내용, 작성자로 검색해보세요` 안내, 결과 없음 `'{{query}}' 검색 결과가 없어요`, 로딩은 피드 스켈레톤, 실패는 `다시 시도`. 입력창 우측 지우기(×) 버튼은 44pt.
+- 검색은 장비 검색과 같은 함수 `catalogSearch`를 쓴다([DataModel.md](DataModel.md) DM-10, [CatalogSearch.md](CatalogSearch.md) SQ-8). 함수는 공개 글을 5분마다 다시 읽는다.
+- 질의는 입력 후 300ms 디바운스, 앞뒤 공백 제거 후 1자 이상일 때만 보낸다. `filters: status:published`를 항상 붙여 삭제·숨김 글은 결과에 나오지 않는다. 20개 단위 페이지(`page`)로 더 보기.
+- 결과 카드는 피드와 같은 `CommunityFeedCardView`를 재사용한다. 검색 결과는 `objectID`만 오고, 그 ID들을 Firestore에서 다시 읽어(`documentId() in`, 10개 단위) 완전한 `CommunityPost`로 그린다. 히트 순서를 유지하고 읽지 못한 ID는 건너뛴다. 탭하면 상세로 이동한다.
+- 상태: 입력 전 `제목, 내용, 작성자로 검색해보세요` 안내, 결과 없음 `'{{query}}' 검색 결과가 없어요`, 로딩은 피드 스켈레톤, 첫 쪽 실패는 `검색을 불러오지 못했어요` + `다시 시도`(SQ-7). 입력창 우측 지우기(×) 버튼은 44pt.
 - 최근 검색어·자동완성·하이라이트는 MVP에서 제외한다.
 - 화면 헤더는 다른 커뮤니티 화면과 같은 iOS 네이티브 투명 헤더(제목 `게시글 검색`)를 쓰고, 키보드는 목록 스크롤 시 내려간다.
 

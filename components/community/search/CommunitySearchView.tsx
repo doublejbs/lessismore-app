@@ -18,6 +18,7 @@ import { observer } from 'mobx-react-lite';
 import PretendardText from '@/components/PretendardText';
 import ToastView from '@/components/toast/ToastView';
 import CommunityFeedCardView from '@/components/community/feed/CommunityFeedCardView';
+import SearchLoadFailedView from '@/components/search/SearchLoadFailedView';
 import CommunityFeedSkeletonView from '@/components/community/feed/CommunityFeedSkeletonView';
 import { Acg, AcgLayout, AcgRadius, AcgType } from '@/constants/DesignTokens';
 import CommunityPost from '@/model/community/CommunityPost';
@@ -89,7 +90,8 @@ const CommunitySearchView: FC<Props> = ({ search }) => {
   };
 
   const renderFooter = () => {
-    if (error) {
+    // 글이 없으면 빈 자리의 안내가 `다시 시도`를 갖는다.
+    if (error && posts.length > 0) {
       return (
         <TouchableOpacity
           style={styles.retryButton}
@@ -118,20 +120,11 @@ const CommunitySearchView: FC<Props> = ({ search }) => {
   const renderEmpty = () => {
     if (error) {
       return (
-        <View style={styles.emptyContainer}>
-          <PretendardText style={styles.emptyTitle} weight='semibold'>
-            {l10n.t('community.feed.loadFailed')}
-          </PretendardText>
-          <TouchableOpacity
-            style={styles.retryButton}
-            onPress={handleRetry}
-            accessibilityRole='button'
-            accessibilityLabel={l10n.t('community.feed.retry')}
-          >
-            <PretendardText style={styles.retryText} weight='semibold'>
-              {l10n.t('community.feed.retry')}
-            </PretendardText>
-          </TouchableOpacity>
+        <View style={styles.failedContainer}>
+          <SearchLoadFailedView
+            message={l10n.t('search.loadFailed')}
+            onRetry={handleRetry}
+          />
         </View>
       );
     }
@@ -240,7 +233,7 @@ const CommunitySearchView: FC<Props> = ({ search }) => {
             onEndReachedThreshold={END_REACHED_THRESHOLD}
             keyboardShouldPersistTaps='handled'
             onScrollBeginDrag={Keyboard.dismiss}
-            ListEmptyComponent={renderEmpty}
+            ListEmptyComponent={renderEmpty()}
             ListFooterComponent={renderFooter}
           />
         )}
@@ -321,10 +314,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: AcgLayout.screenPadding,
   },
-  emptyTitle: {
-    ...AcgType.sectionTitle,
-    color: Acg.ink,
-    textAlign: 'center',
+  // 키보드가 올라와 있어도 `다시 시도`를 가리지 않게 위쪽에 둔다(`SearchResultView`와 같은 여백).
+  failedContainer: {
+    paddingVertical: 48,
   },
   emptyHint: {
     ...AcgType.body,

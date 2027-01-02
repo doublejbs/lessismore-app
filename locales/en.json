@@ -859,6 +859,7 @@
       "close": "Close"
     },
     "resultEmpty": "No search results",
+    "loadFailed": "Couldn't load search results",
     "emptyCustomAdd": {
       "title": "No results for '{{query}}'",
       "subtitle": "Can't find your gear? Add it yourself",
@@ -885,6 +886,7 @@
   },
   "feed": {
     "empty": "No gear",
+    "loadFailed": "Couldn't load gear",
     "all": "All",
     "brand": "Brand",
     "brandFilter": {

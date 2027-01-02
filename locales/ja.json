@@ -837,6 +837,7 @@
       "close": "閉じる"
     },
     "resultEmpty": "検索結果がありません",
+    "loadFailed": "検索結果を読み込めませんでした",
     "emptyCustomAdd": {
       "title": "「{{query}}」の検索結果がありません",
       "subtitle": "探している装備がなければ、直接追加してみましょう",
@@ -863,6 +864,7 @@
   },
   "feed": {
     "empty": "ギアがありません",
+    "loadFailed": "ギアを読み込めませんでした",
     "all": "すべて",
     "brand": "ブランド",
     "brandFilter": {

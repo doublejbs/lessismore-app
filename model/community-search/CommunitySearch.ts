@@ -108,7 +108,10 @@ class CommunitySearch {
         this.setError(error instanceof Error ? error : new Error(String(error)));
       }
     } finally {
-      this.setLoadingMore(false);
+      // 검색어가 바뀐 뒤 늦게 끝난 요청이 새 검색의 다음 쪽 로딩을 끄지 않게 한다.
+      if (requestVersion === this.requestVersion) {
+        this.setLoadingMore(false);
+      }
     }
 
     await this.loadMoreIfAllBlocked(pagePosts, autoDepth);

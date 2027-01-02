@@ -11,6 +11,7 @@ import Order from '../order/Order';
 import Warehouse from '../warehouse/Warehouse';
 import BagDetail from '../bag-detail/BagDetail';
 import GearRankStore from './GearRankStore';
+import { canRetryLoadMore } from './LoadMoreRetry';
 import SearchRank from './SearchRank';
 import { SearchFallback, SearchFilters, SearchResult } from './SearchResult';
 import AlertManager from '../alert/AlertManager';
@@ -21,9 +22,6 @@ const EMPTY_RESULT: SearchResult = {
   hasMore: false,
   fallback: null,
 };
-
-// 다음 쪽을 받지 못한 뒤 목록이 스스로 다시 부르지 않게 쉬는 시간. 연결이 끊긴 동안 요청이 쏟아지지 않게 한다.
-const LOAD_MORE_RETRY_DELAY_MS = 2000;
 
 // `search_no_result`의 `shown` — 대신 보일 것도 없어 빈 화면을 보였다.
 const NO_RESULT_SHOWN = 'none';
@@ -83,13 +81,11 @@ class SearchWarehouse {
   /**
    * 마지막 검색이 실패해 보일 결과가 없는 상태.
    *
-   * 결과가 비어 있어도 "없다"는 뜻이 아니므로 빈 상태 문구를 띄우지 않는다. 다시 입력하거나 화면에
-   * 돌아오면 다시 찾는다.
+   * 결과가 비어 있어도 "없다"는 뜻이 아니므로 빈 상태 문구 대신 실패 안내와 `다시 시도`를 보인다(SQ-7).
+   * 다시 입력하거나 화면에 돌아와도 다시 찾는다.
    */
   @observable private failed = false;
   @observable private hasMore = false;
-  @observable private topSearches: string[] = [];
-  @observable private loadingTopSearches = false;
   // 받은 페이지 수이자 다음에 받을 페이지 번호.
   private page = 0;
   private loadMoreFailedAt = 0;
@@ -230,7 +226,11 @@ class SearchWarehouse {
 
   public async searchMore() {
     // 새 검색이 진행 중이면 지금 목록은 곧 바뀐다. 다른 검색의 다음 페이지를 섞지 않는다.
-    if (!this.hasMore || this.loading) {
+    if (
+      !this.hasMore ||
+      this.loading ||
+      !canRetryLoadMore(this.loadMoreFailedAt)
+    ) {
       return;
     }
 
@@ -263,11 +263,6 @@ class SearchWarehouse {
         this.setLoading(false);
       }
     }
-  }
-
-  /** 목록 끝에 닿았을 때 다음 쪽을 불러도 되는지. 방금 실패했으면 잠시 쉰다. */
-  public canRetryLoadMore() {
-    return Date.now() - this.loadMoreFailedAt >= LOAD_MORE_RETRY_DELAY_MS;
   }
 
   public async executeSearch({ isConfirmed = false }: SearchOptions = {}) {
@@ -489,6 +484,11 @@ class SearchWarehouse {
     return !this.loading && !this.pending && !this.failed;
   }
 
+  /** 검색에 실패해 안내와 `다시 시도`를 보일 때. 다시 찾는 동안은 아니다. */
+  public isFailed() {
+    return this.failed && !this.loading && !this.pending;
+  }
+
   public isEmpty() {
     return !this.result.length;
   }
@@ -614,35 +614,6 @@ class SearchWarehouse {
 
   public back(_?: Gear[]) {
     this.navigation.back();
-  }
-
-  public async loadTopSearches() {
-    if (this.topSearches.length > 0) {
-      return;
-    }
-
-    this.setLoadingTopSearches(true);
-    const searches = await this.searchDispatcher.getTopSearches();
-    this.setTopSearches(searches);
-    this.setLoadingTopSearches(false);
-  }
-
-  @action
-  private setTopSearches(value: string[]) {
-    this.topSearches = value;
-  }
-
-  @action
-  private setLoadingTopSearches(value: boolean) {
-    this.loadingTopSearches = value;
-  }
-
-  public getTopSearches() {
-    return this.topSearches;
-  }
-
-  public isLoadingTopSearches() {
-    return this.loadingTopSearches;
   }
 
   public searchByKeyword(keyword: string) {

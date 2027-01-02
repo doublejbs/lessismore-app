@@ -3,6 +3,7 @@ import { ImperativeRouter } from 'expo-router';
 import Gear from '@/model/gear/Gear';
 import { toGearInBag } from '@/model/gear/OwnedGear';
 import BrowseSort from '@/model/search/BrowseSort';
+import { canRetryLoadMore } from '@/model/search/LoadMoreRetry';
 import SearchStore from '@/model/search/SearchStore';
 import SearchWarehouse from '@/model/search/SearchWarehouse';
 import Firebase from '@/model/firebase/Firebase';
@@ -35,6 +36,12 @@ const WEIGHT_FILTER_POPULAR = 6;
 
 const WEIGHT_FILTER_NEW_ARRIVAL = 4;
 
+interface FeedPage {
+  readonly gears: Gear[];
+  // 받지 못한 버킷이 있는데 보일 장비도 없다. 일부만 실패했으면 받은 것을 보인다(SQ-7).
+  readonly isFailed: boolean;
+}
+
 // FD-4: 장비 피드 도메인 모델. 버킷별 browse 쿼리를 병렬로 소싱하고 비율 기반 인터리브로 items를 구성한다.
 // 결과 카드의 창고추가/제거/상세이동은 SearchWarehouse에 위임한다(Browse.ts 미러).
 class Feed implements GearRowActions {
@@ -58,6 +65,8 @@ class Feed implements GearRowActions {
   @observable private refreshing = false;
   @observable private hasMore = true;
   @observable private initialized = false;
+  // 마지막 재구성이 실패해 보일 목록이 없는 상태(SQ-7).
+  @observable private failed = false;
   @observable private filterCategory: string | null = null;
   // WH-2/FD-3 2차(세분) 카테고리 필터 — null이면 그룹 전체
   @observable private filterFineCategory: string | null = null;
@@ -73,6 +82,9 @@ class Feed implements GearRowActions {
   private topBrands: FeedBrandInterest[] = [];
   private coldStart = true;
   private requestId = 0;
+  // 보유 표시를 다시 읽는 요청의 일련번호. 목록 요청을 밀어내지 않도록 `requestId`와 나눈다.
+  private ownedSeq = 0;
+  private loadMoreFailedAt = 0;
   private disposeLoginReaction: () => void;
 
   protected constructor(
@@ -284,44 +296,76 @@ class Feed implements GearRowActions {
     const id = ++this.requestId;
 
     this.setLoading(true);
+    // 이 요청이 밀어낸 새로고침은 자기 표시를 끄지 않고 돌아간다.
+    this.setRefreshing(false);
     // 필터·정렬 변경 시 기존 목록을 비워 스켈레톤을 노출하고, 새 목록은 최상단부터 렌더한다
     // (FlatList가 리마운트되어 스크롤이 맨 위로 리셋된다). 당겨서 새로고침(refresh)은 이 경로를 쓰지 않는다.
     this.setItems([]);
     this.resetPagingState();
     this.buckets = this.buildBuckets();
 
-    const interleaved = await this.fetchAndInterleave(id);
+    const { gears, isFailed } = await this.fetchAndInterleave(id);
 
     if (id !== this.requestId) {
       return;
     }
 
-    this.setItems(interleaved);
-    this.setHasMore(this.computeHasMore());
+    this.setItems(gears);
+    this.setFailed(isFailed);
+    // 실패한 빈 목록이 끝에 닿았다고 스스로 다시 부르지 않게 한다 — `다시 시도`가 이 재구성을 다시 한다.
+    this.setHasMore(!isFailed && this.computeHasMore());
     this.setLoading(false);
   }
 
   public async refresh() {
+    if (this.refreshing) {
+      return;
+    }
+
     const id = ++this.requestId;
+    const { buckets, seed, interleaveRound, seenIds } = this;
 
     this.setRefreshing(true);
+    // 이 요청이 밀어낸 다음 쪽 요청은 로딩을 끄지 않고 돌아간다.
+    this.setLoading(false);
     this.seed = createSeed();
     this.resetPagingState();
     this.buckets = this.buildBuckets();
 
-    const interleaved = await this.fetchAndInterleave(id);
+    const { gears, isFailed } = await this.fetchAndInterleave(id);
 
     if (id !== this.requestId) {
       return;
     }
 
-    this.setItems(interleaved);
-    this.setHasMore(this.computeHasMore());
+    if (isFailed) {
+      // 보던 목록과 이어 받을 자리를 그대로 되돌린다.
+      this.buckets = buckets;
+      this.seed = seed;
+      this.interleaveRound = interleaveRound;
+      this.seenIds = seenIds;
+
+      // 보일 목록이 없으면 안내를 띄우고, 빈 목록이 스스로 다시 부르지 않게 한다.
+      if (this.isEmpty()) {
+        this.setFailed(true);
+        this.setHasMore(false);
+      }
+    } else {
+      this.setItems(gears);
+      this.setFailed(false);
+      this.setHasMore(this.computeHasMore());
+    }
+
     this.setRefreshing(false);
   }
 
   public async loadMore() {
-    if (!this.hasMore || this.loading || this.refreshing) {
+    if (
+      !this.hasMore ||
+      this.loading ||
+      this.refreshing ||
+      !canRetryLoadMore(this.loadMoreFailedAt)
+    ) {
       return;
     }
 
@@ -329,13 +373,17 @@ class Feed implements GearRowActions {
 
     this.setLoading(true);
 
-    const interleaved = await this.fetchAndInterleave(id);
+    const { gears, isFailed } = await this.fetchAndInterleave(id);
 
     if (id !== this.requestId) {
       return;
     }
 
-    this.appendItems(interleaved);
+    if (isFailed) {
+      this.loadMoreFailedAt = Date.now();
+    }
+
+    this.appendItems(gears);
     this.setHasMore(this.computeHasMore());
     this.setLoading(false);
   }
@@ -391,24 +439,27 @@ class Feed implements GearRowActions {
   }
 
   // 각 버킷의 다음 페이지를 병렬 로드하고(hasMore·큐 잔량 고려) 비율 기반 인터리브를 수행한다.
-  private async fetchAndInterleave(id: number): Promise<Gear[]> {
-    await this.fetchNextPages(id);
+  private async fetchAndInterleave(id: number): Promise<FeedPage> {
+    const isAllFetched = await this.fetchNextPages(id);
 
     if (id !== this.requestId) {
-      return [];
+      return { gears: [], isFailed: false };
     }
 
-    return this.interleave();
+    const gears = this.interleave();
+
+    return { gears, isFailed: !isAllFetched && gears.length === 0 };
   }
 
-  // 큐가 비었고 아직 페이지가 남은 버킷만 병렬로 다음 페이지를 가져온다.
-  private async fetchNextPages(id: number) {
+  // 큐가 비었고 아직 페이지가 남은 버킷만 병렬로 다음 페이지를 가져온다. 모두 받았는지 돌려준다.
+  // 받지 못한 버킷은 페이지를 그대로 둬 다음 차례에 같은 페이지를 다시 받는다.
+  private async fetchNextPages(id: number): Promise<boolean> {
     const targets = this.buckets.filter(
       bucket => !bucket.hasQueued() && bucket.canFetchMore()
     );
 
     if (targets.length === 0) {
-      return;
+      return true;
     }
 
     const responses = await Promise.all(
@@ -419,24 +470,29 @@ class Feed implements GearRowActions {
           );
 
           return { bucket, response };
-        } catch {
-          return {
-            bucket,
-            response: { gears: [] as Gear[], hasMore: false },
-          };
+        } catch (error) {
+          console.error('Error in Feed.fetchNextPages:', error);
+
+          return { bucket, response: null };
         }
       })
     );
 
     if (id !== this.requestId) {
-      return;
+      return false;
     }
 
     responses.forEach(({ bucket, response }) => {
+      if (!response) {
+        return;
+      }
+
       bucket.advancePage();
       bucket.setHasMore(response.hasMore);
       bucket.enqueue(this.filterCandidates(response.gears));
     });
+
+    return responses.every(({ response }) => response !== null);
   }
 
   // 제외 규칙 적용: 보유 장비, 이미 노출된 id 중복.
@@ -526,10 +582,10 @@ class Feed implements GearRowActions {
       return;
     }
 
-    const id = ++this.requestId;
+    const seq = ++this.ownedSeq;
     const ownedIds = await this.loadOwnedIds();
 
-    if (id !== this.requestId) {
+    if (seq !== this.ownedSeq) {
       return;
     }
 
@@ -680,6 +736,11 @@ class Feed implements GearRowActions {
     return this.loading;
   }
 
+  /** 피드를 불러오지 못해 안내와 `다시 시도`를 보일 때. 다시 받는 동안은 아니다. */
+  public isFailed() {
+    return this.failed && !this.loading;
+  }
+
   public isRefreshing() {
     return this.refreshing;
   }
@@ -728,7 +789,7 @@ class Feed implements GearRowActions {
   private resetPagingState() {
     this.interleaveRound = 0;
     this.seenIds = new Set<string>();
-    this.buckets.forEach(bucket => bucket.reset());
+    this.loadMoreFailedAt = 0;
   }
 
   @action
@@ -744,6 +805,11 @@ class Feed implements GearRowActions {
   @action
   private setLoading(value: boolean) {
     this.loading = value;
+  }
+
+  @action
+  private setFailed(value: boolean) {
+    this.failed = value;
   }
 
   @action

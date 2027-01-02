@@ -24,6 +24,7 @@ import FeedRankingSectionView from './FeedRankingSectionView';
 import useFeedRankingSectionState from './useFeedRankingSectionState';
 import SearchWarehouse from '@/model/search/SearchWarehouse';
 import FeedGridCellView from './FeedGridCellView';
+import SearchLoadFailedView from '@/components/search/SearchLoadFailedView';
 import app from '@/model/app/App';
 import AdPlacement from '@/model/ads/AdPlacement';
 import AdListEntryKind from '@/model/ads/AdListEntryKind';
@@ -103,6 +104,7 @@ const FeedView: FC<Props> = ({
   const isLoading = feed.isLoading();
   const isRefreshing = feed.isRefreshing();
   const isEmpty = feed.isEmpty();
+  const isFailed = feed.isFailed();
   // AD-1: 광고는 탐색 피드에만 둔다 — 장비 추가 검색(담기 도구)으로 쓰일 때는 두지 않는다.
   const { slotList, viewabilityConfig, handleViewableItemsChanged } =
     useAdSlotListState({
@@ -137,6 +139,10 @@ const FeedView: FC<Props> = ({
   const handleRefresh = useCallback(() => {
     app.getAnalyticsManager()?.logClick('feed_refresh');
     feed.refresh();
+  }, [feed]);
+
+  const handleRetry = useCallback(() => {
+    void feed.reload();
   }, [feed]);
 
   const renderItem = useCallback(
@@ -190,12 +196,19 @@ const FeedView: FC<Props> = ({
   const renderEmpty = useCallback(() => {
     return (
       <View style={styles.emptyContainer}>
-        <PretendardText style={styles.emptyText}>
-          {app.getL10n().t('feed.empty')}
-        </PretendardText>
+        {isFailed ? (
+          <SearchLoadFailedView
+            message={app.getL10n().t('feed.loadFailed')}
+            onRetry={handleRetry}
+          />
+        ) : (
+          <PretendardText style={styles.emptyText}>
+            {app.getL10n().t('feed.empty')}
+          </PretendardText>
+        )}
       </View>
     );
-  }, []);
+  }, [isFailed, handleRetry]);
 
   // 최초 로딩(초기화 전 또는 데이터 없이 로딩 중)에는 행 골격 스켈레톤으로 화면을 채운다.
   // isInitialized가 초기 렌더에서 false이므로, 로드가 빨라도 스켈레톤이 먼저 보인다.
