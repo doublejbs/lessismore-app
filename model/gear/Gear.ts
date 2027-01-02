@@ -34,7 +34,7 @@ const capitalizeFirstLetter = (value: string) => {
   return value.charAt(0).toUpperCase() + value.slice(1);
 };
 
-// Firestore 문서·Algolia hit의 느슨한 데이터를 GearExtra로 정규화한다.
+// Firestore 문서·검색 hit의 느슨한 데이터를 GearExtra로 정규화한다.
 // 문자열/객체 타입 가드를 통과한 값만 포함하고, 빈 값은 키를 생략한다.
 //
 // **imageUrl은 여기서 담지 않는다.** 같은 필드라도 문서 경로에 따라 의미가 달라서,

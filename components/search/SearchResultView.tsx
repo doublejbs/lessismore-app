@@ -15,10 +15,12 @@ import GearAddMode from '@/model/gear/GearAddMode';
 import SearchEmptySource from '@/model/search/SearchEmptySource';
 import SearchEmptyButtonVariant from '@/model/search/SearchEmptyButtonVariant';
 import Feed from '@/model/feed/Feed';
+import app from '@/model/app/App';
 import FeedView from '../feed/FeedView';
 import FeedFilterBarView from '../feed/FeedFilterBarView';
 import SearchResultContentView from './SearchResultContentView';
 import SearchEmptyCustomAddView from './SearchEmptyCustomAddView';
+import SearchLoadFailedView from './SearchLoadFailedView';
 import SearchCustomAddFloatingButtonView from './SearchCustomAddFloatingButtonView';
 import useSearchEmptyCustomAdd from './useSearchEmptyCustomAdd';
 
@@ -80,6 +82,7 @@ const SearchResultView: FC<Props> = ({
 }) => {
   const keyword = searchWarehouse.getKeyword();
   const isEmpty = searchWarehouse.isEmpty();
+  const isFailed = searchWarehouse.isFailed();
   const canLoadMore = searchWarehouse.canLoadMore();
   const result = searchWarehouse.getResult();
   const insets = useSafeAreaInsets();
@@ -108,9 +111,11 @@ const SearchResultView: FC<Props> = ({
   );
 
   const handleLoadMore = () => {
-    if (searchWarehouse.canRetryLoadMore()) {
-      searchWarehouse.searchMore();
-    }
+    void searchWarehouse.searchMore();
+  };
+
+  const handleRetry = () => {
+    void searchWarehouse.executeSearch();
   };
 
   // FD-2: 키워드가 없으면 검색 홈(SR-6) 대신 장비 피드를 렌더한다.
@@ -127,14 +132,14 @@ const SearchResultView: FC<Props> = ({
     );
   }
 
-  // SR-12: 결과 그리드가 그려지는 동안만 플로팅 버튼을 띄운다. 결과 유무로만 갈라 디바운스·요청 중
+  // SR-12: 결과 그리드가 그려지는 동안과 검색에 실패했을 때(SQ-7)만 플로팅 버튼을 띄운다. 결과 유무로만 갈라 디바운스·요청 중
   // 직전 결과가 남아 있는 구간에도 그대로 두고(깜빡임 방지), 0건 빈 상태(SR-11)와 담기 모드(OB-13)엔 두지 않는다.
   // 패딩 없는 바깥 컨테이너에 띄운다 — 오른쪽을 화면 패딩에 맞춰 그리드 정렬선과 같게 한다.
   const isEmptyStateShown = isEmpty && searchWarehouse.isSettled();
   const isCustomAddButtonShown =
     !isEmptyStateShown &&
     keyword.trim().length > 0 &&
-    result.length > 0 &&
+    (result.length > 0 || isFailed) &&
     gearAddContext?.mode !== GearAddMode.Pick;
 
   const render = () => {
@@ -154,6 +159,16 @@ const SearchResultView: FC<Props> = ({
                 : handlePressCustomAdd
             }
           />
+        );
+      }
+      case isFailed: {
+        return (
+          <View style={styles.failedContainer}>
+            <SearchLoadFailedView
+              message={app.getL10n().t('search.loadFailed')}
+              onRetry={handleRetry}
+            />
+          </View>
         );
       }
       default: {
@@ -199,6 +214,10 @@ const styles = StyleSheet.create({
     flex: 1,
     // 피드 그리드와 같은 값(FD-2) — 검색어를 넣는 순간 좌우 여백이 달라지면 목록이 흔들린다.
     paddingHorizontal: AcgLayout.screenPadding,
+  },
+  // 키보드가 올라와 있어도 가리지 않게 가운데가 아니라 위쪽에 둔다(`SearchEmptyCustomAddView`와 같은 자리).
+  failedContainer: {
+    paddingVertical: 48,
   },
   flatListContent: {
     flexGrow: 1,

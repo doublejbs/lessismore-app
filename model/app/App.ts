@@ -5,6 +5,7 @@ import GearStore from '../store/GearStore';
 import BagRouteStore from '../store/BagRouteStore';
 import BagPointStore from '../store/BagPointStore';
 import BagStore from '../store/BagStore';
+import CatalogSearchClient from '../search/CatalogSearchClient';
 import SearchStore from '../search/SearchStore';
 import AlertManager from '../alert/AlertManager';
 import ToastManager from '../toast/ToastManager';
@@ -71,6 +72,8 @@ class App {
     this.networkStatus,
     this.l10n
   );
+  // 장비·커뮤니티 검색이 함께 쓰는 검색 함수 연결(SQ-7).
+  private readonly catalogSearchClient = new CatalogSearchClient();
   // 3D 코스 리플레이 진입 데이터(RR-1). 메모리뿐이고 의존성이 없어 초기화 전에도 쓸 수 있다.
   private readonly routeReplayStore = RouteReplayStore.new();
   // SUB-3·SUB-11: `useless 플러스` 구독 상태. SDK 설정은 Firebase 초기화 뒤(로그인 uid를 알고 나서) 한다.
@@ -143,6 +146,7 @@ class App {
 
     this.initializing = true;
 
+    this.catalogSearchClient.warm();
     await this.l10n.initialize();
     await this.weightUnitStore.initialize();
     await this.networkStatus.initialize();
@@ -154,8 +158,10 @@ class App {
     this.gearStore = new GearStore(this.firebase, bagStore);
     this.setBagStore(bagStore);
     this.bagTemplateStore = new BagTemplateStore(this.firebase, this.gearStore);
-    this.searchStore = new SearchStore(this.firebase);
-    this.communitySearchStore = new CommunitySearchStore();
+    this.searchStore = new SearchStore(this.firebase, this.catalogSearchClient);
+    this.communitySearchStore = new CommunitySearchStore(
+      this.catalogSearchClient
+    );
     this.alertManager = AlertManager.new();
     this.toastManager = ToastManager.new();
     this.logInAlertManager = LogInAlertManager.new(this.firebase);

@@ -1,39 +1,27 @@
-import { SearchResponse } from 'algoliasearch';
-import { liteClient } from 'algoliasearch/lite';
-import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY } from './AlgoliaConfig';
-
-interface CommunityPostSearchHit {
-  objectID: string;
-}
+import CatalogSearchClient from './CatalogSearchClient';
+import { MAX_QUERY_LENGTH } from './CatalogSearchQuery';
 
 class CommunitySearchStore {
-  private readonly searchClient = liteClient(
-    ALGOLIA_APP_ID,
-    ALGOLIA_SEARCH_API_KEY
-  );
+  public constructor(private readonly searchClient: CatalogSearchClient) {}
 
   public async searchPosts(
     query: string,
     page: number
   ): Promise<{ postIds: string[]; hasMore: boolean; totalHits: number }> {
-    const { results } = await this.searchClient.search<CommunityPostSearchHit>({
-      requests: [
-        {
-          indexName: 'useless-community-posts',
-          query,
-          page,
-          hitsPerPage: 20,
-          filters: 'status:published',
-          attributesToRetrieve: ['objectID'],
-        },
-      ],
-    });
-    const response = results[0] as SearchResponse<CommunityPostSearchHit>;
+    const [response] = await this.searchClient.search<object>([
+      {
+        indexName: 'useless-community-posts',
+        query: query.slice(0, MAX_QUERY_LENGTH),
+        page,
+        hitsPerPage: 20,
+        filters: 'status:published',
+      },
+    ]);
 
     return {
       postIds: response.hits.map(hit => hit.objectID),
-      hasMore: (response.page ?? page) + 1 < (response.nbPages ?? 0),
-      totalHits: response.nbHits ?? 0,
+      hasMore: response.page + 1 < response.nbPages,
+      totalHits: response.nbHits,
     };
   }
 }

@@ -95,13 +95,6 @@ class FeedBucket {
     return this.queue.splice(0, count);
   }
 
-  // 페이지·hasMore·큐를 초기 상태로 되돌린다(새로고침·필터 변경).
-  public reset() {
-    this.page = 0;
-    this.hasMore = true;
-    this.queue = [];
-  }
-
   // 큐만 비우고 페이지 진행은 유지한다.
   public clearQueue() {
     this.queue = [];

@@ -6,8 +6,6 @@ import {
   query,
   where,
 } from '@firebase/firestore';
-import { SearchForHits, SearchResponse } from 'algoliasearch';
-import { Hit, liteClient } from 'algoliasearch/lite';
 import Gear, { toGearExtra, toOwnerGearExtra } from '../gear/Gear';
 import GearFilter from '../gear/GearFilter';
 import { toOwnedGear } from '../gear/OwnedGear';
@@ -17,13 +15,18 @@ import GearType from '../gear/GearType';
 import BrowseSort from './BrowseSort';
 import { CatalogQuery } from '../gear-import/CatalogGearMatcher';
 import { toBrandNameSearchQuery } from './BrandNameSearchQuery';
-import { CatalogSearchQuery } from './CatalogSearchQuery';
+import { CatalogSearchQuery, MAX_QUERY_LENGTH } from './CatalogSearchQuery';
 import { toJapaneseSearchQuery } from './JapaneseSearchQuery';
 import { toKoreanSearchQuery } from './KoreanSearchQuery';
 import SearchFallbackKind from './SearchFallbackKind';
 import { SearchFallback, SearchFilters, SearchResult } from './SearchResult';
 import { canRemoveWords, getSimilarSearchText } from './SimilarSearchQuery';
-import { ALGOLIA_APP_ID, ALGOLIA_SEARCH_API_KEY } from './AlgoliaConfig';
+import CatalogSearchClient from './CatalogSearchClient';
+import {
+  SearchHit,
+  SearchRequest,
+  SearchResponse,
+} from './CatalogSearchProtocol';
 
 const BROWSE_INDEX_NAME = 'useless-gear-search';
 
@@ -40,42 +43,20 @@ const getBrowseSortIndexName = (sort: BrowseSort): string => {
 
 const BROWSE_HITS_PER_PAGE = 100;
 
-// 사용자가 친 말이 아닌 요청은 검색 통계에 남기지 않는다.
-const UNTRACKED_PARAMS = { analytics: false, clickAnalytics: false };
-
-// 인덱스(`useless-gear-search`)의 `paginationLimitedTo`와 같은 값이다.
+// 검색 서버가 한 조건에서 넘겨주는 최대 건수(SQ-5)와 같은 값이다.
 // 이 상한보다 뒤 페이지를 요청하면 에러가 아니라 빈 결과(`hits: []`·`nbHits: 0`·`nbPages: 0`)가
 // 돌아오고, 상한 안에서는 `nbPages`가 상한으로 클램프돼 응답만 봐서는 실제 총량을 알 수 없다.
 // 그래서 페이지 상한은 응답이 아니라 이 상수로 계산한다(FD-3).
-const ALGOLIA_PAGINATION_LIMIT = 1000;
+const PAGINATION_LIMIT = 1000;
 
 // 한 필터 조합에서 실제로 넘길 수 있는 최대 페이지 수.
-const MAX_BROWSE_PAGES = Math.floor(
-  ALGOLIA_PAGINATION_LIMIT / BROWSE_HITS_PER_PAGE
-);
+const MAX_BROWSE_PAGES = Math.floor(PAGINATION_LIMIT / BROWSE_HITS_PER_PAGE);
 
 // `가벼운순` 2단 조회용 numericFilter — 0g(무게 미입력)을 실제 무게와 분리한다(FD-3).
 const WEIGHT_ASC_MEASURED_FILTER = 'weight>0';
 const WEIGHT_ASC_UNMEASURED_FILTER = 'weight=0';
 
 const CATALOG_HITS_PER_QUERY = 60;
-
-// 견주기와 창고 저장에 쓰는 필드만 받는다.
-const CATALOG_ATTRIBUTES = [
-  'name',
-  'nameKorean',
-  'nameJapanese',
-  'company',
-  'companyKorean',
-  'color',
-  'colorKorean',
-  'size',
-  'sizeKorean',
-  'weight',
-  'category',
-  'groupId',
-  'specs',
-];
 
 export interface CatalogSearchResult {
   readonly gears: Gear[];
@@ -84,46 +65,17 @@ export interface CatalogSearchResult {
 }
 
 class SearchStore {
-  private readonly searchClient = liteClient(
-    ALGOLIA_APP_ID,
-    ALGOLIA_SEARCH_API_KEY
-  );
-
   // FD-3 `가벼운순` 1단(실제 무게)의 페이지 수 = 2단(0g)이 시작되는 경계.
   // 경계는 요청 page와 무관하고 필터 조합(카테고리 + 브랜드)만으로 정해지므로 조합별로 한 번만 계산해
   // 재사용한다. 키를 필터 조합으로 잡는 이유도 그것 — 필터가 달라지면 1단 총건수가 달라진다.
-  // 페이지마다 다시 계산하면 `weight>0`의 nbHits가 비exhaustive 추정치라 값이 흔들려 경계가 밀리고,
+  // 페이지마다 다시 계산하면 그 사이 장비가 늘거나 준 만큼 `weight>0`의 nbHits가 달라져 경계가 밀리고,
   // Browse.appendResult가 중복 제거를 하지 않으므로 같은 장비가 두 번 붙어 React key까지 중복된다.
   private readonly weightAscMeasuredPages = new Map<string, number>();
 
-  public constructor(private readonly firebase: Firebase) {}
-
-  public async getTopSearches(): Promise<string[]> {
-    try {
-      const response = await fetch(
-        'https://analytics.algolia.com/2/searches?index=useless-gear-search&limit=10&orderBy=searchCount&direction=desc',
-        {
-          headers: {
-            'X-Algolia-Application-Id': ALGOLIA_APP_ID,
-            'X-Algolia-API-Key': ALGOLIA_SEARCH_API_KEY,
-          },
-        }
-      );
-
-      if (!response.ok) {
-        console.error('Failed to fetch top searches:', response.status);
-        return [];
-      }
-
-      const data = await response.json();
-      return (
-        data.searches?.map((item: { search: string }) => item.search) || []
-      );
-    } catch (error) {
-      console.error('Error fetching top searches:', error);
-      return [];
-    }
-  }
+  public constructor(
+    private readonly firebase: Firebase,
+    private readonly searchClient: CatalogSearchClient
+  ) {}
 
   // 카테고리 + 브랜드(OR 그룹) facetFilters — browse·searchList가 공유한다(FD-3/SR-1).
   private buildFacetFilters(category?: string, brands?: string[]): string[][] {
@@ -163,18 +115,22 @@ class SearchStore {
     filters?: SearchFilters,
     fallback: SearchFallback | null = null
   ): Promise<SearchResult> {
-    const keyword = value.trim();
-    const request = {
+    const keyword = value.trim().slice(0, MAX_QUERY_LENGTH);
+    const facetFilters = this.buildFacetFilters(
+      filters?.category,
+      filters?.brands
+    );
+    const request: SearchRequest = {
       indexName: BROWSE_INDEX_NAME,
       query: keyword,
       page: index,
       hitsPerPage: 100,
-      facetFilters: this.buildFacetFilters(filters?.category, filters?.brands),
+      facetFilters,
     };
 
     if (fallback) {
       return this.toSearchResult(
-        await this.search([
+        await this.searchClient.search<GearType>([
           this.buildFallbackRequest(request, fallback.kind, fallback.query),
         ]),
         fallback
@@ -183,16 +139,13 @@ class SearchStore {
 
     const convertedQuery =
       toJapaneseSearchQuery(keyword) ?? toBrandNameSearchQuery(keyword);
-    const responses = await this.search(
+    const responses = await this.searchClient.search<GearType>(
       convertedQuery
         ? [
             request,
             {
               ...request,
-              ...this.buildConvertedSearchParams(
-                convertedQuery,
-                request.facetFilters
-              ),
+              ...this.buildConvertedSearchParams(convertedQuery, facetFilters),
             },
           ]
         : [request]
@@ -209,14 +162,6 @@ class SearchStore {
     return this.toSearchResult(responses, null);
   }
 
-  private async search(
-    requests: SearchForHits[]
-  ): Promise<SearchResponse<GearType>[]> {
-    const { results } = await this.searchClient.search<GearType>({ requests });
-
-    return results as SearchResponse<GearType>[];
-  }
-
   private async toSearchResult(
     responses: readonly SearchResponse<GearType>[],
     fallback: SearchFallback | null
@@ -226,20 +171,19 @@ class SearchStore {
         this.mapHitsToGearType(this.mergeHits(responses))
       ),
       hasMore: responses.some(({ page, nbPages }) => {
-        return (page ?? 0) + 1 < (nbPages ?? 0);
+        return page + 1 < nbPages;
       }),
       fallback,
     };
   }
 
   private buildFallbackRequest(
-    request: SearchForHits,
+    request: SearchRequest,
     kind: SearchFallbackKind,
     text: string
-  ): SearchForHits {
+  ): SearchRequest {
     return {
       ...request,
-      ...UNTRACKED_PARAMS,
       query: text,
       ...(kind === SearchFallbackKind.Similar
         ? { removeWordsIfNoResults: 'lastWords' as const }
@@ -251,14 +195,14 @@ class SearchStore {
   // 실패하면 원래 검색의 0건으로 끝낸다.
   private async searchFallback(
     keyword: string,
-    request: SearchForHits
+    request: SearchRequest
   ): Promise<{
     response: SearchResponse<GearType>;
     fallback: SearchFallback;
   } | null> {
     const correctedText = toKoreanSearchQuery(keyword);
     const similarQuery = correctedText ?? keyword;
-    const requests: SearchForHits[] = [];
+    const requests: SearchRequest[] = [];
 
     if (correctedText) {
       requests.push(
@@ -287,7 +231,7 @@ class SearchStore {
     let responses: SearchResponse<GearType>[];
 
     try {
-      responses = await this.search(requests);
+      responses = await this.searchClient.search<GearType>(requests);
     } catch (error) {
       console.error('Error in SearchStore.searchFallback:', error);
 
@@ -328,7 +272,7 @@ class SearchStore {
       : null;
   }
 
-  // 카탈로그 표기로 바꾼 검색어의 요청 값(SR-14·SR-15). 사용자가 친 말이 아니므로 검색 통계에 남기지 않는다.
+  // 카탈로그 표기로 바꾼 검색어의 요청 값(SR-14·SR-15).
   private buildConvertedSearchParams(
     {
       text,
@@ -341,12 +285,11 @@ class SearchStore {
   ) {
     return {
       query: text,
-      optionalWords: [...optionalWords],
+      optionalWords,
       facetFilters:
         companies.length > 0
           ? [...facetFilters, companies.map(company => `company:${company}`)]
           : facetFilters,
-      ...UNTRACKED_PARAMS,
       // 표에서 고른 온전한 말이라 이어질 글자나 오타를 짐작하지 않는다(`cot`이 `cotton`에,
       // `altra`가 `ultra`에 걸린다). 긴 말은 카탈로그의 다른 표기(`western`의 `Westen`)를 찾게 둔다.
       ...(isExact
@@ -355,7 +298,9 @@ class SearchStore {
             minWordSizefor1Typo: 7,
             minWordSizefor2Typos: 9,
             // `shorts`는 옷이고 `short`는 길이다.
-            ignorePlurals: /\bshorts\b/.test(text) ? false : ['en' as const],
+            ignorePlurals: /\bshorts\b/.test(text)
+              ? (false as const)
+              : ['en' as const],
           }
         : {}),
       // 브랜드는 따옴표로 묶여 온다.
@@ -374,14 +319,14 @@ class SearchStore {
   // 앞선 검색의 결과를 앞에 두고 같은 장비는 한 번만 남긴다.
   private mergeHits(
     responses: readonly SearchResponse<GearType>[]
-  ): Hit<GearType>[] {
+  ): SearchHit<GearType>[] {
     const [first, ...rest] = responses;
 
     if (rest.length === 0) {
       return first.hits;
     }
 
-    const hits = new Map<string, Hit<GearType>>();
+    const hits = new Map<string, SearchHit<GearType>>();
 
     responses
       .flatMap(response => response.hits)
@@ -412,26 +357,21 @@ class SearchStore {
       );
     }
 
-    const { results } = await this.searchClient.search<GearType>({
-      requests: [
-        {
-          indexName: getBrowseSortIndexName(sort),
-          query: '',
-          page,
-          hitsPerPage: BROWSE_HITS_PER_PAGE,
-          facetFilters,
-        },
-      ],
-    });
-    const {
-      hits,
-      page: resultPage,
-      nbPages,
-    } = results[0] as SearchResponse<GearType>;
+    const [response] = await this.searchClient.search<GearType>([
+      {
+        indexName: getBrowseSortIndexName(sort),
+        query: '',
+        page,
+        hitsPerPage: BROWSE_HITS_PER_PAGE,
+        facetFilters,
+      },
+    ]);
 
     return {
-      gears: await this.convertWithMyGears(this.mapHitsToGearType(hits)),
-      hasMore: (resultPage ?? 0) + 1 < (nbPages ?? 0),
+      gears: await this.convertWithMyGears(
+        this.mapHitsToGearType(response.hits)
+      ),
+      hasMore: response.page + 1 < response.nbPages,
     };
   }
 
@@ -516,19 +456,16 @@ class SearchStore {
     facetFilters: string[][],
     filterKey: string
   ): Promise<number> {
-    const { results } = await this.searchClient.search<GearType>({
-      requests: [
-        this.buildWeightAscRequest(
-          facetFilters,
-          WEIGHT_ASC_MEASURED_FILTER,
-          0,
-          0
-        ),
-      ],
-    });
-    const { nbHits } = results[0] as SearchResponse<GearType>;
+    const [{ nbHits }] = await this.searchClient.search<GearType>([
+      this.buildWeightAscRequest(
+        facetFilters,
+        WEIGHT_ASC_MEASURED_FILTER,
+        0,
+        0
+      ),
+    ]);
 
-    return this.cacheMeasuredPages(filterKey, nbHits ?? 0);
+    return this.cacheMeasuredPages(filterKey, nbHits);
   }
 
   // 이 필터 조합의 첫 요청 — 1단 히트와 경계 계산용 건수(1단·2단)를 한 번의 HTTP 호출에 함께 싣는다.
@@ -539,34 +476,30 @@ class SearchStore {
     filterKey: string,
     page: number
   ): Promise<{ gears: Gear[]; hasMore: boolean }> {
-    const { results } = await this.searchClient.search<GearType>({
-      requests: [
-        this.buildWeightAscRequest(
-          facetFilters,
-          WEIGHT_ASC_MEASURED_FILTER,
-          page,
-          BROWSE_HITS_PER_PAGE
-        ),
-        this.buildWeightAscRequest(
-          facetFilters,
-          WEIGHT_ASC_MEASURED_FILTER,
-          0,
-          0
-        ),
-        this.buildWeightAscRequest(
-          facetFilters,
-          WEIGHT_ASC_UNMEASURED_FILTER,
-          0,
-          0
-        ),
-      ],
-    });
-    const measured = results[0] as SearchResponse<GearType>;
-    const measuredCount = results[1] as SearchResponse<GearType>;
-    const unmeasuredCount = results[2] as SearchResponse<GearType>;
+    const responses = await this.searchClient.search<GearType>([
+      this.buildWeightAscRequest(
+        facetFilters,
+        WEIGHT_ASC_MEASURED_FILTER,
+        page,
+        BROWSE_HITS_PER_PAGE
+      ),
+      this.buildWeightAscRequest(
+        facetFilters,
+        WEIGHT_ASC_MEASURED_FILTER,
+        0,
+        0
+      ),
+      this.buildWeightAscRequest(
+        facetFilters,
+        WEIGHT_ASC_UNMEASURED_FILTER,
+        0,
+        0
+      ),
+    ]);
+    const [measured, measuredCount, unmeasuredCount] = responses;
     const measuredPages = this.cacheMeasuredPages(
       filterKey,
-      measuredCount.nbHits ?? 0
+      measuredCount.nbHits
     );
 
     // 이 조합의 1단이 요청 page보다 짧았다 — 함께 받아 온 히트는 버리고 2단으로 넘긴다.
@@ -579,7 +512,7 @@ class SearchStore {
         this.mapHitsToGearType(measured.hits)
       ),
       // 1단에 남은 페이지가 있거나 이어 붙일 0g이 하나라도 있으면 더 불러올 수 있다.
-      hasMore: page + 1 < measuredPages || (unmeasuredCount.nbHits ?? 0) > 0,
+      hasMore: page + 1 < measuredPages || unmeasuredCount.nbHits > 0,
     };
   }
 
@@ -612,8 +545,7 @@ class SearchStore {
       );
     }
 
-    const { results } = await this.searchClient.search<GearType>({ requests });
-    const measured = results[0] as SearchResponse<GearType>;
+    const [measured, unmeasuredCount] = await this.searchClient.search<GearType>(requests);
     const gears = await this.convertWithMyGears(
       this.mapHitsToGearType(measured.hits)
     );
@@ -622,9 +554,7 @@ class SearchStore {
       return { gears, hasMore: true };
     }
 
-    const unmeasuredCount = results[1] as SearchResponse<GearType>;
-
-    return { gears, hasMore: (unmeasuredCount.nbHits ?? 0) > 0 };
+    return { gears, hasMore: unmeasuredCount.nbHits > 0 };
   }
 
   // 2단(0g) 페이지. `page`는 1단 경계를 뺀 2단 내부 인덱스다.
@@ -637,19 +567,16 @@ class SearchStore {
       return { gears: [], hasMore: false };
     }
 
-    const { results } = await this.searchClient.search<GearType>({
-      requests: [
-        this.buildWeightAscRequest(
-          facetFilters,
-          WEIGHT_ASC_UNMEASURED_FILTER,
-          unmeasuredPage,
-          BROWSE_HITS_PER_PAGE
-        ),
-      ],
-    });
-    const { hits, nbPages } = results[0] as SearchResponse<GearType>;
+    const [{ hits, nbPages }] = await this.searchClient.search<GearType>([
+      this.buildWeightAscRequest(
+        facetFilters,
+        WEIGHT_ASC_UNMEASURED_FILTER,
+        unmeasuredPage,
+        BROWSE_HITS_PER_PAGE
+      ),
+    ]);
     // 2단 자체 페이지네이션을 따르되 상한으로 함께 클램프한다.
-    const unmeasuredPages = Math.min(nbPages ?? 0, MAX_BROWSE_PAGES);
+    const unmeasuredPages = Math.min(nbPages, MAX_BROWSE_PAGES);
 
     return {
       gears: await this.convertWithMyGears(this.mapHitsToGearType(hits)),
@@ -657,57 +584,30 @@ class SearchStore {
     };
   }
 
-  public async getNewArrivals(count: number = 20): Promise<Gear[]> {
-    const { results } = await this.searchClient.search<GearType>({
-      requests: [
-        {
-          indexName: `${BROWSE_INDEX_NAME}_createDate_desc`,
-          query: '',
-          page: 0,
-          hitsPerPage: count,
-        },
-      ],
-    });
-    const { hits } = results[0] as SearchResponse<GearType>;
-
-    return this.convertWithMyGears(this.mapHitsToGearType(hits));
-  }
-
   /**
    * 여러 이름을 요청 하나로 찾는다(GE-10). 결과는 `queries`와 같은 순서다. 실패는 던진다.
    *
-   * 사용자가 친 검색어가 아니므로 검색 통계에 남기지 않는다. 보유 여부는 부르는 쪽이 이미 읽은
-   * 창고로 가려서 `convertWithMyGears`(창고 재조회)를 거치지 않는다.
+   * 보유 여부는 부르는 쪽이 이미 읽은 창고로 가려서 `convertWithMyGears`(창고 재조회)를 거치지 않는다.
    */
   public async searchCatalogGears(
     queries: readonly CatalogQuery[]
   ): Promise<CatalogSearchResult[]> {
-    const { results } = await this.searchClient.search<GearType>({
-      requests: queries.map(({ text, optionalWords, companies }) => ({
+    const responses = await this.searchClient.search<GearType>(
+      queries.map(({ text, optionalWords, companies }) => ({
         indexName: BROWSE_INDEX_NAME,
         query: text,
-        optionalWords: [...optionalWords],
+        optionalWords,
         ...(companies.length > 0
           ? { facetFilters: [companies.map(company => `company:${company}`)] }
           : {}),
         hitsPerPage: CATALOG_HITS_PER_QUERY,
-        attributesToRetrieve: CATALOG_ATTRIBUTES,
-        attributesToHighlight: [],
-        analytics: false,
-        clickAnalytics: false,
-      })),
-    });
+      }))
+    );
 
-    return results.map(result => {
-      const { hits, nbHits } = result as SearchResponse<GearType>;
-
-      return {
-        gears: this.mapHitsToGearType(hits).map(item =>
-          this.toCatalogGear(item)
-        ),
-        isComplete: (nbHits ?? Number.POSITIVE_INFINITY) <= hits.length,
-      };
-    });
+    return responses.map(({ hits, nbHits }) => ({
+      gears: this.mapHitsToGearType(hits).map(item => this.toCatalogGear(item)),
+      isComplete: nbHits <= hits.length,
+    }));
   }
 
   // 빠진 값은 빈 문자열로 채운다 — Firestore는 undefined를 거부한다.
@@ -731,7 +631,7 @@ class SearchStore {
     );
   }
 
-  private mapHitsToGearType(hits: Hit<GearType>[]): GearType[] {
+  private mapHitsToGearType(hits: SearchHit<GearType>[]): GearType[] {
     return hits.map(hit => {
       const {
         name,

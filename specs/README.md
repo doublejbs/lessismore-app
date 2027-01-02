@@ -22,10 +22,11 @@
 | [Packing.md](Packing.md) | `PK` | 패킹 모드 — 출발 전 짐 싸기 체크 |
 | [BagShare.md](BagShare.md) | `BS` | 배낭 필름 카드 공유 — 사진 위에 무게·거리·속도·날짜를 얹은 SNS 이미지 |
 | ~~ShareImage.md~~ | `SI` | **[폐기]** 레디샷(배낭 이미지 생성·공유) — 진입점이 모두 사라져 도달 불가 상태로 방치되다 2026-07-21 코드·스펙 제거. `SI` 프리픽스는 재사용하지 않는다 |
-| [Search.md](Search.md) | `SR` | 검색 — Algolia 검색 / 인기 장비 순위 / 창고·배낭 추가 |
+| [Search.md](Search.md) | `SR` | 검색 — 카탈로그 검색 / 인기 장비 순위 / 창고·배낭 추가 |
+| [CatalogSearch.md](CatalogSearch.md) | `SQ` | 장비 검색 서버 — Firebase 함수가 카탈로그를 메모리에서 검색 `[제안]` |
 | [Auth.md](Auth.md) | `AU` | 로그인 / 약관 동의 / 정보 탭 / 회원 탈퇴 |
 | [AppLifecycle.md](AppLifecycle.md) | `APP` | 앱 초기화 / OTA / 전역 알림(Alert·Toast) / 탭 구조 |
-| [DataModel.md](DataModel.md) | `DM` | Firestore·Storage·Algolia 데이터 계약 (모든 스펙의 공통 참조) |
+| [DataModel.md](DataModel.md) | `DM` | Firestore·Storage·검색 데이터 계약 (모든 스펙의 공통 참조) |
 | [Analytics.md](Analytics.md) | `AN` | 클릭 로그 지표 — Firebase Analytics 이벤트 수집 |
 | [Notification.md](Notification.md) | `NT` | 알림 — 로컬 리마인더(여행 D-1/여행 기록) + 재방문 리마인더 + 원격 푸시(수동 공지 · **주말 날씨 브리핑 NT-11** `[제안]`) |
 | [Feed.md](Feed.md) | `FD` | 장비 피드 — 개인화 둘러보기(탐색 탭) + 카테고리·브랜드 필터 |

@@ -1,4 +1,4 @@
-# 데이터 모델 (Firestore / Storage / Algolia)
+# 데이터 모델 (Firestore / Storage / 검색)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -10,7 +10,7 @@
 ## 1. 개요
 
 앱 데이터는 Firebase 프로젝트 **`lessismore-7e070`** 의 Firestore / Storage / Auth 에 저장되고,
-장비 카탈로그 검색은 **Algolia** 인덱스가 담당한다. 이 문서가 모든 컬렉션 경로·필드의 단일 정의처다.
+장비 카탈로그 검색은 Firebase 함수 **`catalogSearch`**가 담당한다(DM-10). 이 문서가 모든 컬렉션 경로·필드의 단일 정의처다.
 다른 스펙에서는 경로 이름만 적고 필드 정의는 이 문서를 링크한다.
 
 ### 장비 이미지 정책 (2026-07-28 결정 → **2026-07-29 개정**)
@@ -38,7 +38,7 @@
   - ~~**`[미해결]` 앱 밖 표면**: 공유 링크(`{WEB_BASE_URL}/bag-share/{bagId}`)를 실제로 여는 웹 랜딩은 **별도 레포**(`lessismore`)이고 Firestore를 직접 읽는다. 이 앱의 조회 차단이 거기엔 적용되지 않으므로, **그쪽에서도 장비 `imageUrl`을 렌더하지 않는지 확인해야 비공개 원칙이 완성된다.** 2026-07-28 제거 작업의 잔여 항목으로도 남아 있었다.~~ **해소(2026-08-14)**: 웹 레포(`lessismore`)를 확인해 장비 `imageUrl`을 렌더하던 표면인 장비 공유 랜딩(`/gear-share/:id`)에서 렌더를 제거했다(웹 레포 커밋 4068e33 — `GearShareView`·`GearShare` 모델에서 제거, 앱 상세 문법 정합 + '앱으로 보기' 딥링크 추가와 함께). 이로써 앱 밖 웹 랜딩도 장비 `imageUrl`을 렌더하지 않아 비공개 원칙이 앱 안팎에서 완성됐다([GearDetail.md](GearDetail.md) GD-7 웹 랜딩 서술 참고).
 - **표시 지점은 "본인이 보는 장비 행" 전부**다. 공용 행 컴포넌트(`GearView`)를 쓰는 화면이 자동으로 포함되므로 화면을 하나씩 열거하는 대신 규칙으로 정의한다 — 창고 목록([Warehouse.md](Warehouse.md) WH-1), 배낭 상세 장비 행([BagDetail.md](BagDetail.md) BD-1), 배낭 편집(BD-4)·패킹([Packing.md](Packing.md))·사용 기록(BD-5)의 장비 행, 검색·탐색의 **목록 행**([Search.md](Search.md) SR), 그리고 장비 상세([GearDetail.md](GearDetail.md) GD-1·GD-13).
   - **행과 카드를 구분한다.** 피드의 2컬럼 **카드**(FD-2)는 이미지 없는 텍스트 카드를 유지한다 — 무게가 카드의 시각 앵커인 구조라 썸네일이 들어가면 위계가 무너진다. 검색·탐색은 카드가 아니라 같은 `GearView` **행**을 쓰므로 썸네일이 나온다.
-  - 검색 결과는 **보유 장비일 때만** 사진이 붙는다. 카탈로그 조회(Algolia)에는 이미지가 없고, 본인 창고에서 이미 읽어 온 값을 이어 붙이는 방식이라 추가 조회가 없다. 같은 장비가 창고에서는 사진이 있고 검색에서는 없는 불일치를 막기 위한 것이다.
+  - 검색 결과는 **보유 장비일 때만** 사진이 붙는다. 카탈로그 조회(검색 함수)에는 이미지가 없고, 본인 창고에서 이미 읽어 온 값을 이어 붙이는 방식이라 추가 조회가 없다. 같은 장비가 창고에서는 사진이 있고 검색에서는 없는 불일치를 막기 위한 것이다.
 - 업로드 UI는 장비 상세(GD-13)에만 둔다. Storage 경로는 DM-9.
 - **소유권은 문서 경로가 아니라 Storage 경로로 판별한다.** `users/{uid}/gears/{id}.imageUrl`이 있다고 본인 사진인 것이 아니다 — 2026-07-28 이전 `GearStore.register()`가 카탈로그 문서를 통째로 복사해 사용자 문서에 저장했고, 그 페이로드에 **브랜드 크롤 이미지 URL이 함께 실렸다.** 카탈로그 이미지 42,369개 대 개인 업로드 819개라 사용자 문서에 남은 값은 오히려 크롤 URL이 다수다. 따라서 Firebase 다운로드 URL에 인코딩된 객체 경로가 **`{userId}/`로 시작할 때만** 본인 사진으로 인정한다(DM-9 경로표). 우리 버킷이 아닌 URL·`/o/` 세그먼트가 없는 URL·디코딩 실패·빈 값은 전부 "본인 것 아님"으로 떨어뜨린다. 이 판별은 **표시(읽기)와 Storage 파일 삭제가 같은 함수를 공유**한다(`model/gear-image/GearImageOwnership.ts`) — 읽기 쪽이 느슨하면 남의 저작물이 본인 사진인 척 표시되고, 삭제 쪽이 느슨하면 전 사용자 공용 크롤 자산을 지워 복구할 수 없다.
 - **2024-12-08~2026-07-20에 올라온 기존 업로드(84명·819개 파일)는 삭제하지 않고 그대로 되살린다.** 폐기 기간에도 `users/{uid}/gears.imageUrl` 값을 지우지 않았고, **제거 코드가 사용자에게 배포된 적이 없어**(2026-07-29 확인 — `main` 미포함, 스토어 공개판 1.1.7/2026-07-06, OTA 최신 번들 커밋 2026-06-08) **실제 유실은 0건이다.** 읽기를 복원하면 그대로 다시 보인다.
@@ -79,7 +79,7 @@
 | `users/{uid}` | 사용자 문서 (약관 동의, 닉네임, 보유 배낭 ID) | `Firebase.ts` |
 | `users/{uid}/gears/{gearId}` | 사용자 창고의 장비 | `GearStore` |
 | `users/{uid}/bagTemplates/{templateId}` | 배낭 템플릿 — 날짜 없는 재사용 장비 구성 (DM-26) `[제안]` | 배낭 템플릿 ([BagTemplate.md](BagTemplate.md)) |
-| `gear/{gearId}` | 전체 장비 카탈로그 (공용) | `GearStore`, Algolia 동기화 원본 |
+| `gear/{gearId}` | 전체 장비 카탈로그 (공용) | `GearStore`, 검색 파일의 원본(DM-10) |
 | ~~`gear/{gearId}/images/{imageId}`~~ | **[폐기]** 장비 공유 이미지 갤러리 — 장비 이미지 미제공 원칙(§1). 기존 문서 정리는 §1 운영 절차 | — |
 | `bag/{bagId}` | 배낭 (소유자 무관 단일 컬렉션) | `BagStore` |
 | `gear-rank/{gearId}` | 장비 인기도 (보유 count) | `GearStore`(증감), `GearRankStore`(조회) |
@@ -1147,35 +1147,35 @@
 - 개인 장비 경로와 커뮤니티 경로 사이 복사·폴백은 없다. 다운로드 URL만 보고 공개 사진으로 인정하지 않고
   `storagePath`가 해당 작성자의 `/community/{userId}/{postId}/` 아래인지 함께 검증한다.
 
-## 5. Algolia (DM-10)
+## 5. 검색 (DM-10)
+
+장비와 커뮤니티 검색은 Firebase 함수 `catalogSearch`(asia-northeast3)가 맡는다. 검색·정렬 규칙과 요청 제한은 [CatalogSearch.md](CatalogSearch.md)가 정본이고, 여기에는 앱이 기대는 값만 적는다.
+
+> [이력] 2027-01-02까지 Algolia(App ID `BWS6CWRXRM`, 같은 이름의 인덱스와 정렬 replica 4개)를 앱이 직접 불렀다. 인덱스와 동기화 확장은 앱 전환이 안정될 때까지 남겨 둔다(SQ 5장).
+
+### 장비 `useless-gear-search`
 
 | 항목 | 값 |
 | --- | --- |
-| App ID | `BWS6CWRXRM` |
-| 인덱스 | `useless-gear-search` |
-| API 키 | 클라이언트 코드에 포함된 search-only 공개 키 (`model/search/SearchStore.ts`) |
-| 페이지 크기 | `hitsPerPage: 100` |
-| 동기화 | Firestore `/gear` 쓰기 → Firebase 익스텐션이 자동 동기화 |
-| 검색 속성 | `searchableAttributes`에 `nameKorean` 포함 — `name`이 비어도 한글 검색 동작 (인덱스 설정은 Algolia 대시보드 관리라 코드로는 검증 불가, CLAUDE.md 기록 기준). `nameJapanese`는 없다 — 일본어 검색어는 앱이 영문으로 바꿔 함께 찾는다([Search.md](Search.md) SR-14) |
+| 호출 | `model/search/CatalogSearchClient.ts` — `POST {requests}` → `{results}`, 키 없음 |
+| 이름(`indexName`) | 관련도순 `useless-gear-search`, 정렬은 `_count_desc`·`_createDate_desc`·`_weight_asc`·`_weight_desc`를 붙인다 |
+| 페이지 크기 | `hitsPerPage: 100`, 한 조건에서 최대 1,000건 |
+| 반영 | 새 장비는 5분 안에, 수정·삭제·인기 수치는 다음 날(SQ-1·SQ-2) |
+| 앱의 응답 재사용 | 같은 요청은 앱을 켜 둔 동안 다시 보내지 않는다(최근 100개). 새 장비가 이미 찾은 검색어에 보이려면 앱을 다시 켜야 한다 |
+| 일본어 | 검색어는 앱이 영문으로 바꿔 함께 찾는다([Search.md](Search.md) SR-14) |
 
-검색 hit에서 사용하는 필드: `objectID`, `name`, `nameKorean`, `nameJapanese`, `company`, `companyKorean`, `weight`, `color`, `category`.
-(`imageUrl`은 장비 이미지 미제공 원칙(§1)으로 hit에서 더 이상 읽지 않는다 — 인덱스에 남아 있어도 무시.)
+검색 hit에서 사용하는 필드: `objectID`, `name`, `nameKorean`, `nameJapanese`, `company`, `companyKorean`, `weight`, `color`, `colorKorean`, `size`, `sizeKorean`, `category`, `groupId`, `specs`.
+장비 이미지 미제공 원칙(§1)에 따라 `imageUrl`은 오지 않고 앱도 읽지 않는다.
 hit → `Gear` 변환 시 `useless: []`, `used: []`, `bags: []`, `createDate: Date.now()`를 로컬에서 채운다.
 
-인기 검색어: Algolia Analytics API (`/2/searches?index=useless-gear-search&limit=10&orderBy=searchCount&direction=desc`).
-
-### 커뮤니티 게시글 인덱스 `useless-community-posts` (2026-09-04, [Community.md](Community.md) CM-14)
+### 커뮤니티 게시글 `useless-community-posts` ([Community.md](Community.md) CM-14)
 
 | 항목 | 값 |
 | --- | --- |
-| 인덱스 | `useless-community-posts` |
-| 동기화 | Firestore `community-posts` → `firestore-algolia-search` 익스텐션 두 번째 인스턴스(`firestore-algolia-search-community`, asia-northeast3, 기존 문서 백필 포함) |
-| 인덱스 필드 | `title`, `body`, `authorName`, `authorId`, `type`, `status`, `hasBagSnapshot`, `hasPoll`, `createdAt` — 카드 렌더용 무거운 필드(`images`, `bagSnapshot`, `poll`)는 넣지 않는다 |
-| 검색 속성 | `searchableAttributes`: `title`, `body`, `authorName` (순서 = 가중치) |
-| 필터 속성 | `attributesForFaceting`: `filterOnly(status)`, `filterOnly(hasBagSnapshot)`, `filterOnly(hasPoll)`, `filterOnly(authorId)`. 클라이언트는 항상 `status:published`를 붙인다 |
-| 히트 사용 | `objectID`(= 게시글 문서 ID)만 쓴다. 카드 렌더는 `objectID` 목록을 Firestore `community-posts`에서 `documentId() in` 10개 단위로 다시 읽어 `CommunityPost`로 만들고 히트 순서를 유지한다(삭제·숨김으로 못 읽은 ID는 건너뜀) |
+| 호출 | 장비와 같은 함수·같은 클라이언트 |
+| 검색 대상 | 공개 글의 `title` > `body` > `authorName` 순(SQ-8). 앱은 항상 `filters: status:published`를 붙인다 |
+| 히트 사용 | `objectID`(= 게시글 문서 ID)만 온다. 카드 렌더는 `objectID` 목록을 Firestore `community-posts`에서 `documentId() in` 10개 단위로 다시 읽어 `CommunityPost`로 만들고 히트 순서를 유지한다(삭제·숨김으로 못 읽은 ID는 건너뜀) |
 | 페이지 | `hitsPerPage: 20`, `page` 증가로 더 보기 |
-| 제한 | 본문 5,000자(한글 ≈ 15KB)는 Algolia 레코드 크기 제한(플랜별 10KB~100KB)에 걸릴 수 있다 — 동기화 실패가 보이면 변환 함수로 `body`를 잘라 넣는다(미해결) |
 
 ## 6. 일관성 규칙 (DM-11)
 

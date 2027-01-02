@@ -9,7 +9,7 @@ export const GEAR_THUMBNAIL_SIZE = 44;
 
 interface Props {
   // 사용자가 올린 본인 사진 URL(`users/{uid}/gears/{id}.imageUrl`).
-  // 카탈로그·Algolia·공유 배낭 경로는 데이터 레이어에서 이미 비워 오므로(DataModel §1 비공개 원칙)
+  // 카탈로그·검색·공유 배낭 경로는 데이터 레이어에서 이미 비워 오므로(DataModel §1 비공개 원칙)
   // 뷰는 값의 출처를 따지지 않고 "있으면 그린다"만 지킨다.
   imageUrl: string | undefined;
   // 배치 전용(간격·투명도). 크기·radius는 이 컴포넌트가 단독으로 관리해야 행 높이 계약
